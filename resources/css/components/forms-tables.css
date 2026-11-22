@@ -192,6 +192,12 @@
     transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
 }
 
+@media (max-width: 639.98px) {
+    .fc-btn {
+        min-height: 2.75rem;
+    }
+}
+
 .fc-btn-primary {
     background: linear-gradient(135deg, var(--color-cyan-deep), #0369A1);
     border-color: var(--color-border-strong);

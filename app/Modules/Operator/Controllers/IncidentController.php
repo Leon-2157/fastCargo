@@ -18,11 +18,19 @@ class IncidentController extends Controller
      */
     public function index(Request $request)
     {
+        $profile = Auth::guard('operator')->user()?->operatorProfile;
+
         $incidents = OpsIncidentEscalation::with(['cargoBooking.route', 'reporter.user'])
+            ->where(function ($query) use ($profile): void {
+                if ($profile?->id) {
+                    $query->orWhere('reporter_operator_id', $profile->id);
+                }
+                $query->orWhereHas('cargoBooking', fn ($bookingQuery) => $bookingQuery->forOperatorHub($profile));
+            })
             ->latest()
             ->paginate(15);
 
-        return view('operator.incident.index', [
+        return view('operator.incident_escalations.index', [
             'role' => 'operator',
             'incidents' => $incidents,
         ]);
@@ -33,9 +41,22 @@ class IncidentController extends Controller
      */
     public function create(string $bookingId)
     {
-        $booking = OpsCargoBooking::with(['route.originPort', 'route.destinationPort'])->findOrFail($bookingId);
+        $profile = Auth::guard('operator')->user()?->operatorProfile;
 
-        return view('operator.incident.create', [
+        $booking = OpsCargoBooking::forOperatorHub($profile)
+            ->with(['originHub', 'destinationHub', 'route.originPort', 'route.destinationPort', 'escrowLedger', 'invoices'])
+            ->findOrFail($bookingId);
+
+        $terminalStatuses = [OpsCargoBooking::STATUS_DELIVERED, OpsCargoBooking::STATUS_CANCELLED, OpsCargoBooking::STATUS_FAILED];
+        $isRefunded = $booking->escrowLedger?->isFrozenOrRefunded()
+            || $booking->invoices->contains(fn ($inv) => in_array($inv->payment_status, ['REFUNDED', 'PARTIALLY_REFUNDED'], true));
+
+        if (in_array($booking->cargo_status, $terminalStatuses, true) || $isRefunded) {
+            return redirect()->route('operator.incidents.index')
+                ->with('error', "Cannot file operational incident for booking {$booking->tracking_number} in terminal ({$booking->cargo_status}) or refunded status.");
+        }
+
+        return view('operator.incident_escalations.create', [
             'role' => 'operator',
             'booking' => $booking,
         ]);
@@ -54,12 +75,25 @@ class IncidentController extends Controller
         ]);
 
         $operatorProfile = Auth::guard('operator')->user()->operatorProfile;
+        $booking = OpsCargoBooking::forOperatorHub($operatorProfile)
+            ->with(['escrowLedger', 'invoices'])
+            ->findOrFail($validated['cargo_booking_id']);
+
+        $terminalStatuses = [OpsCargoBooking::STATUS_DELIVERED, OpsCargoBooking::STATUS_CANCELLED, OpsCargoBooking::STATUS_FAILED];
+        $isRefunded = $booking->escrowLedger?->isFrozenOrRefunded()
+            || $booking->invoices->contains(fn ($inv) => in_array($inv->payment_status, ['REFUNDED', 'PARTIALLY_REFUNDED'], true));
+
+        if (in_array($booking->cargo_status, $terminalStatuses, true) || $isRefunded) {
+            return back()->withInput()->withErrors([
+                'cargo_booking_id' => "Cannot file operational incident for booking {$booking->tracking_number} in terminal ({$booking->cargo_status}) or refunded status.",
+            ]);
+        }
         $ticketNo = 'ESC-'.date('Ymd').'-'.strtoupper(Str::random(4));
 
         $incident = OpsIncidentEscalation::create([
             'id' => Str::uuid()->toString(),
             'incident_ticket_no' => $ticketNo,
-            'cargo_booking_id' => $validated['cargo_booking_id'],
+            'cargo_booking_id' => $booking->id,
             'reporter_operator_id' => $operatorProfile->id,
             'incident_type' => $validated['incident_type'],
             'requested_amount' => $validated['requested_amount'] ?? 0,
@@ -67,18 +101,18 @@ class IncidentController extends Controller
             'admin_notes' => $validated['description'],
         ]);
 
-        // If WEATHER_HOLD or DAMAGE_CLAIM, update booking status
+        // Update booking status when incident triggers a cargo hold.
         if (in_array($validated['incident_type'], ['WEATHER_HOLD', 'DAMAGE_CLAIM'])) {
-            $booking = OpsCargoBooking::find($validated['cargo_booking_id']);
             $status = ($validated['incident_type'] === 'WEATHER_HOLD') ? 'WEATHER_HOLD' : 'CLAIM_HOLD';
             $booking->update(['cargo_status' => $status]);
 
+            $originPort = $booking->originHub ?? $booking->route?->originPort;
             OpsTrackingEvent::create([
                 'cargo_booking_id' => $booking->id,
                 'event_name' => "Field Incident Escalated [Ticket: {$ticketNo}]: {$validated['incident_type']}",
                 'current_status' => $status,
-                'latitude' => $booking->route?->originPort?->latitude ?? -6.1050,
-                'longitude' => $booking->route?->originPort?->longitude ?? 106.8847,
+                'latitude' => $originPort?->latitude ?? -6.1050,
+                'longitude' => $originPort?->longitude ?? 106.8847,
                 'operator_id' => $operatorProfile->id,
                 'event_timestamp' => now(),
             ]);
@@ -99,10 +133,18 @@ class IncidentController extends Controller
      */
     public function show(string $id)
     {
+        $profile = Auth::guard('operator')->user()?->operatorProfile;
+
         $incident = OpsIncidentEscalation::with(['cargoBooking.route', 'reporter.user'])
+            ->where(function ($query) use ($profile): void {
+                if ($profile?->id) {
+                    $query->orWhere('reporter_operator_id', $profile->id);
+                }
+                $query->orWhereHas('cargoBooking', fn ($bookingQuery) => $bookingQuery->forOperatorHub($profile));
+            })
             ->findOrFail($id);
 
-        return view('operator.incident.show', [
+        return view('operator.incident_escalations.show', [
             'role' => 'operator',
             'incident' => $incident,
         ]);

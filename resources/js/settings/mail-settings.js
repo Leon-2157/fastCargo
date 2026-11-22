@@ -6,6 +6,9 @@ export function initMailSettings(ctx = {}) {
     const badgeMailStatus = document.getElementById('badge-mail-status');
     const presetBtn = document.getElementById('btn-preset-resend');
 
+    const initialSmtpClass = badgeMailStatus?.dataset.smtpClass || badgeMailStatus?.className || 'fc-badge fc-badge-crimson';
+    const initialSmtpHtml = badgeMailStatus?.dataset.smtpHtml || badgeMailStatus?.innerHTML || '';
+
     function toggleMailDriverFields() {
         if (!mailMailerSelect) return;
         const isLog = mailMailerSelect.value === 'log';
@@ -16,9 +19,14 @@ export function initMailSettings(ctx = {}) {
         if (badgeMailDriver) {
             badgeMailDriver.textContent = `Driver: ${isLog ? 'LOG' : 'SMTP'}`;
         }
-        if (badgeMailStatus && isLog) {
-            badgeMailStatus.className = 'badge bg-info text-dark';
-            badgeMailStatus.innerHTML = '<i class="fas fa-file-alt me-1"></i> Local Log Active';
+        if (badgeMailStatus) {
+            if (isLog) {
+                badgeMailStatus.className = 'fc-badge fc-badge-cyan';
+                badgeMailStatus.innerHTML = '<i class="fas fa-file-alt" aria-hidden="true"></i> Local Log Active';
+            } else {
+                badgeMailStatus.className = initialSmtpClass;
+                badgeMailStatus.innerHTML = initialSmtpHtml;
+            }
         }
     }
 
@@ -38,22 +46,19 @@ export function initMailSettings(ctx = {}) {
 
             const preset = ctx.mailPreset || {};
             const fields = [
-                ['mail_host', presetBtn.dataset.host ?? preset.host],
-                ['mail_port', presetBtn.dataset.port ?? preset.port ?? '465'],
-                ['mail_encryption', presetBtn.dataset.encryption ?? preset.encryption ?? 'ssl'],
-                ['mail_username', presetBtn.dataset.username ?? preset.username],
-                ['mail_from_address', presetBtn.dataset.fromAddress ?? preset.fromAddress ?? preset.from_address],
+                ['mail_host', presetBtn.dataset.host ?? preset.host ?? ''],
+                ['mail_port', presetBtn.dataset.port ?? preset.port ?? '587'],
+                ['mail_encryption', presetBtn.dataset.encryption ?? preset.encryption ?? 'tls'],
+                ['mail_username', presetBtn.dataset.username ?? preset.username ?? ''],
+                ['mail_from_address', presetBtn.dataset.fromAddress ?? preset.fromAddress ?? preset.from_address ?? ''],
                 ['mail_from_name', presetBtn.dataset.fromName ?? preset.fromName ?? preset.from_name ?? 'FastCargo'],
             ];
 
             fields.forEach(([id, value]) => {
                 const input = document.getElementById(id);
                 if (!input) return;
-                const resolved = value !== undefined && value !== null && String(value) !== ''
-                    ? String(value)
-                    : (input.getAttribute('placeholder') || '');
-                if (resolved) {
-                    input.value = resolved;
+                if (value !== undefined && value !== null && String(value) !== '') {
+                    input.value = String(value);
                 }
             });
 

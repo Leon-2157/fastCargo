@@ -34,7 +34,7 @@ class ReportExportController extends Controller
             'audit' => DB::table('adm_immutable_audit_trails')->count(),
         ];
 
-        return view('admin.report.index', [
+        return view('admin.reports.index', [
             'role' => 'admin',
             'counts' => $counts,
         ]);

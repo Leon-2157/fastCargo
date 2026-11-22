@@ -43,7 +43,7 @@ class AuditTrailController extends Controller
             ->orderBy('action')
             ->pluck('action');
 
-        return view('admin.audit.index', [
+        return view('admin.immutable_audit_trails.index', [
             'role' => 'admin',
             'trails' => $trails,
             'availableActions' => $availableActions,

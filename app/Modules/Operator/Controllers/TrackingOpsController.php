@@ -3,6 +3,7 @@
 namespace App\Modules\Operator\Controllers;
 
 use App\Modules\Shared\Models\OpsCargoBooking;
+use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\OpsTrackingEvent;
 use App\Modules\Shared\Services\EscrowSettlementService;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
@@ -21,12 +22,16 @@ class TrackingOpsController extends Controller
      */
     public function index(Request $request)
     {
-        $bookings = OpsCargoBooking::with(['route.originPort', 'route.destinationPort', 'trackingEvents' => fn ($q) => $q->latest('event_timestamp')->take(1)])
+        $profile = Auth::guard('operator')->user()?->operatorProfile;
+
+        $bookings = OpsCargoBooking::forOperatorHub($profile)
+            ->paidSettled()
+            ->with(['originHub', 'destinationHub', 'route.originPort', 'route.destinationPort', 'trackingEvents' => fn ($q) => $q->latest('event_timestamp')->take(1)])
             ->whereNotIn('cargo_status', ['DELIVERED', 'CANCELLED'])
             ->latest()
             ->paginate(15);
 
-        return view('operator.tracking.index', [
+        return view('operator.tracking_events.index', [
             'role' => 'operator',
             'bookings' => $bookings,
         ]);
@@ -44,8 +49,19 @@ class TrackingOpsController extends Controller
             'longitude' => 'required|numeric',
         ]);
 
-        $booking = OpsCargoBooking::findOrFail($id);
         $operatorProfile = Auth::guard('operator')->user()->operatorProfile;
+        $booking = OpsCargoBooking::forOperatorHub($operatorProfile)
+            ->with(['escrowLedger', 'invoices', 'shipmentLegs'])
+            ->findOrFail($id);
+
+        if (
+            in_array($booking->cargo_status, [OpsCargoBooking::STATUS_FAILED, OpsCargoBooking::STATUS_CANCELLED, OpsCargoBooking::STATUS_DELIVERED, OpsCargoBooking::STATUS_CLAIM_HOLD], true)
+            || $booking->escrowLedger?->isFrozenOrRefunded()
+            || $booking->invoices->contains(fn ($inv) => $inv->isRefundedOrPartial() || $inv->payment_status === 'CANCELLED')
+            || $booking->shipmentLegs->contains('status', OpsShipmentLeg::STATUS_FAILED)
+        ) {
+            return back()->with('error', "Cannot append transit milestone: consignment {$booking->tracking_number} is halted, failed, delivered, or refunded.");
+        }
 
         // 1. Create tracking event
         OpsTrackingEvent::create([

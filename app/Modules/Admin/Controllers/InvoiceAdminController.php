@@ -6,6 +6,7 @@ use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\PaymentTransaction;
 use App\Modules\Shared\Services\AuditLogService;
 use App\Modules\Shared\Services\EscrowSettlementService;
+use App\Modules\Shared\WhatsApp\WaNotificationService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,7 +25,7 @@ class InvoiceAdminController extends Controller
      */
     public function index(Request $request): View
     {
-        $query = AdmInvoice::with(['company', 'booking.route'])->latest();
+        $query = AdmInvoice::with(['user', 'booking.route', 'booking.shipper'])->latest();
 
         if ($request->filled('status') && $request->status !== 'ALL') {
             if ($request->status === 'UNPAID') {
@@ -38,8 +39,9 @@ class InvoiceAdminController extends Controller
             $term = trim((string) $request->search);
             $query->where(function ($q) use ($term) {
                 $q->where('invoice_number', 'LIKE', "%{$term}%")
-                    ->orWhereHas('company', function ($cq) use ($term) {
-                        $cq->where('company_name', 'LIKE', "%{$term}%");
+                    ->orWhereHas('user', function ($uq) use ($term) {
+                        $uq->where('name', 'LIKE', "%{$term}%")
+                            ->orWhere('email', 'LIKE', "%{$term}%");
                     })
                     ->orWhereHas('booking', function ($bq) use ($term) {
                         $bq->where('tracking_number', 'LIKE', "%{$term}%");
@@ -49,7 +51,7 @@ class InvoiceAdminController extends Controller
 
         $invoices = $query->paginate(15)->withQueryString();
 
-        return view('admin.invoice.index', [
+        return view('admin.invoices.index', [
             'role' => 'admin',
             'invoices' => $invoices,
         ]);
@@ -61,7 +63,10 @@ class InvoiceAdminController extends Controller
     public function show(string $id): View
     {
         $invoice = AdmInvoice::with([
-            'company.user',
+            'user.addresses',
+            'booking.shipper',
+            'booking.originHub',
+            'booking.destinationHub',
             'booking.route.originPort',
             'booking.route.destinationPort',
             'booking.items',
@@ -69,7 +74,7 @@ class InvoiceAdminController extends Controller
             'paymentTransactions' => fn ($q) => $q->latest(),
         ])->findOrFail($id);
 
-        return view('admin.invoice.show', [
+        return view('admin.invoices.show', [
             'role' => 'admin',
             'invoice' => $invoice,
         ]);
@@ -80,10 +85,14 @@ class InvoiceAdminController extends Controller
      */
     public function markPaid(Request $request, string $id): RedirectResponse
     {
-        $invoice = AdmInvoice::with(['company', 'booking'])->findOrFail($id);
+        $invoice = AdmInvoice::with(['user', 'booking'])->findOrFail($id);
 
-        if ($invoice->payment_status === 'PAID_SETTLED') {
+        if ($invoice->payment_status === AdmInvoice::STATUS_PAID_SETTLED) {
             return back()->with('info', "Invoice {$invoice->invoice_number} is already marked as PAID & SETTLED.");
+        }
+
+        if ($invoice->isRefundedOrPartial() || $invoice->payment_status === AdmInvoice::STATUS_CANCELLED) {
+            return back()->with('warning', "Invoice {$invoice->invoice_number} is {$invoice->payment_status} and cannot be manually settled.");
         }
 
         $previousStatus = $invoice->payment_status;
@@ -100,7 +109,7 @@ class InvoiceAdminController extends Controller
         PaymentTransaction::create([
             'id' => Str::uuid()->toString(),
             'invoice_id' => $invoice->id,
-            'payer_user_id' => $invoice->company?->user_id ?? $admin?->id,
+            'payer_user_id' => $invoice->user_id ?? $invoice->booking?->shipper_id ?? $admin?->id,
             'payment_gateway' => 'MANUAL_TRANSFER',
             'payment_channel' => 'BANK_WIRE_SETTLEMENT',
             'transaction_ref' => $txRef,
@@ -114,6 +123,10 @@ class InvoiceAdminController extends Controller
         ]);
 
         $escrow = $this->escrowService->fundEscrowFromPaidInvoice($invoice);
+
+        if ($invoice->booking) {
+            WaNotificationService::notifyCountryPreAlert($invoice->booking);
+        }
 
         AuditLogService::record(
             'INVOICE_MARKED_PAID_MANUAL',

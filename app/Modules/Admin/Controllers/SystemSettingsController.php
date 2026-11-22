@@ -35,7 +35,7 @@ class SystemSettingsController extends Controller
         $ai = $this->aiSettings->buildConfig();
         $payg = $this->paymentSettings->buildConfig();
 
-        return view('admin.settings.index', [
+        return view('admin.system_settings.index', [
             'role' => 'admin',
             'settings' => AdmSystemSetting::all()->keyBy('key'),
             'aiConfig' => $ai['aiConfig'],

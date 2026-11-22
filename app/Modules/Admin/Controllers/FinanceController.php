@@ -23,23 +23,31 @@ class FinanceController extends Controller
      */
     public function index(Request $request): View
     {
-        $totalPaid = (float) AdmInvoice::where('payment_status', 'PAID_SETTLED')->sum('total_invoice_amount');
-        $totalUnpaid = (float) AdmInvoice::whereIn('payment_status', ['UNPAID', 'PENDING'])->sum('total_invoice_amount');
-        $totalEscrow = (float) AdmEscrowLedger::sum('total_paid_amount');
+        $totalPaid = (float) AdmInvoice::where('payment_status', AdmInvoice::STATUS_PAID_SETTLED)->sum('total_invoice_amount');
+        $totalUnpaid = (float) AdmInvoice::whereIn('payment_status', [AdmInvoice::STATUS_UNPAID, 'PENDING', AdmInvoice::STATUS_OVERDUE])->sum('total_invoice_amount');
+        $totalRefunded = (float) AdmEscrowLedger::sum('refunded_amount');
+        $totalDemurrage = (float) AdmEscrowLedger::sum('demurrage_amount');
+        $totalEscrow = (float) AdmEscrowLedger::whereNotIn('escrow_status', [
+            AdmEscrowLedger::STATUS_REFUNDED,
+            AdmEscrowLedger::STATUS_PARTIAL_REFUNDED,
+            'PARTIALLY_REFUNDED',
+        ])->sum('total_paid_amount');
 
         $platformCut = round($totalPaid * 0.12, 2); // 12% Platform Revenue Fee
-        $operatorPool = round($totalPaid * 0.78, 2); // 78% Operator Haulage Share
+        $operatorPool = round(($totalPaid * 0.78) + $totalDemurrage, 2); // 78% Operator Haulage Share + Demurrage
         $portDues = round($totalPaid * 0.10, 2); // 10% Tax & Port Dues
 
-        $recentTransactions = PaymentTransaction::with(['invoice.company'])
+        $recentTransactions = PaymentTransaction::with(['invoice.user'])
             ->latest()
             ->take(10)
             ->get();
 
-        return view('admin.finance.index', [
+        return view('admin.escrow_ledgers.index', [
             'role' => 'admin',
             'totalPaid' => $totalPaid,
             'totalUnpaid' => $totalUnpaid,
+            'totalRefunded' => $totalRefunded,
+            'totalDemurrage' => $totalDemurrage,
             'totalEscrow' => $totalEscrow,
             'platformCut' => $platformCut,
             'operatorPool' => $operatorPool,
@@ -53,11 +61,17 @@ class FinanceController extends Controller
      */
     public function escrow(Request $request): View
     {
-        $escrows = AdmEscrowLedger::with(['cargoBooking.route', 'cargoBooking.shipper'])
+        $escrows = AdmEscrowLedger::with([
+            'cargoBooking.route',
+            'cargoBooking.shipper',
+            'cargoBooking.revenueSplit',
+            'legPayouts.shipmentLeg',
+            'legPayouts.operatorProfile.user',
+        ])
             ->latest()
             ->paginate(15);
 
-        return view('admin.finance.escrow', [
+        return view('admin.escrow_ledgers.escrow', [
             'role' => 'admin',
             'escrows' => $escrows,
         ]);
@@ -75,8 +89,8 @@ class FinanceController extends Controller
         $escrow = AdmEscrowLedger::with('cargoBooking')->findOrFail($id);
         $milestone = (int) $validated['milestone'];
 
-        if ($escrow->escrow_status === AdmEscrowLedger::STATUS_DISPUTE_FROZEN) {
-            return back()->with('error', 'Cannot release milestone while escrow ledger is frozen under dispute.');
+        if ($escrow->isFrozenOrRefunded()) {
+            return back()->with('error', "Cannot release milestone while escrow ledger is {$escrow->escrow_status}.");
         }
 
         $before = [

@@ -4,6 +4,7 @@ namespace App\Modules\Operator\Controllers;
 
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsEpod;
+use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\OpsTrackingEvent;
 use App\Modules\Shared\Services\EscrowSettlementService;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
@@ -23,10 +24,13 @@ class EpodController extends Controller
      */
     public function showForm(string $id)
     {
-        $booking = OpsCargoBooking::with(['route.originPort', 'route.destinationPort', 'shipper'])
+        $profile = Auth::guard('operator')->user()?->operatorProfile;
+
+        $booking = OpsCargoBooking::forOperatorHub($profile)
+            ->with(['route.originPort', 'route.destinationPort', 'shipper'])
             ->findOrFail($id);
 
-        return view('operator.epod.form', [
+        return view('operator.epods.form', [
             'role' => 'operator',
             'booking' => $booking,
         ]);
@@ -45,10 +49,21 @@ class EpodController extends Controller
             'signature_data' => 'nullable|string',
         ]);
 
-        $booking = OpsCargoBooking::findOrFail($id);
         $operatorProfile = Auth::guard('operator')->user()->operatorProfile;
+        $booking = OpsCargoBooking::forOperatorHub($operatorProfile)
+            ->with(['escrowLedger', 'invoices', 'shipmentLegs'])
+            ->findOrFail($id);
 
-        // Simpan tanda tangan digital PNG jika tersedia
+        if (
+            in_array($booking->cargo_status, [OpsCargoBooking::STATUS_FAILED, OpsCargoBooking::STATUS_CANCELLED, OpsCargoBooking::STATUS_CLAIM_HOLD], true)
+            || $booking->escrowLedger?->isFrozenOrRefunded()
+            || $booking->invoices->contains(fn ($inv) => $inv->isRefundedOrPartial() || $inv->payment_status === 'CANCELLED')
+            || $booking->shipmentLegs->contains('status', OpsShipmentLeg::STATUS_FAILED)
+        ) {
+            return back()->with('error', "ePOD capture blocked: consignment {$booking->tracking_number} is halted, failed, or financially refunded.");
+        }
+
+        // Persist base64 recipient signature PNG when provided by the canvas widget.
         $signaturePath = null;
         if (! empty($validated['signature_data']) && str_contains($validated['signature_data'], 'data:image')) {
             $base64 = substr($validated['signature_data'], strpos($validated['signature_data'], ',') + 1);
@@ -72,10 +87,22 @@ class EpodController extends Controller
             ]
         );
 
-        // 2. Mark booking as DELIVERED
+        // 2. Mark booking and any open final delivery leg as DELIVERED / COMPLETED
+        $now = now();
         $booking->update([
             'cargo_status' => 'DELIVERED',
         ]);
+
+        $booking->shipmentLegs()
+            ->where('status', '!=', OpsShipmentLeg::STATUS_COMPLETED)
+            ->orderByDesc('sequence_order')
+            ->limit(1)
+            ->update([
+                'status' => OpsShipmentLeg::STATUS_COMPLETED,
+                'arrived_at' => $now,
+                'handed_over_at' => $now,
+                'assigned_operator_id' => $operatorProfile?->id,
+            ]);
 
         // 3. Create Delivered Tracking Event
         OpsTrackingEvent::create([

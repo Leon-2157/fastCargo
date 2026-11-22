@@ -1,24 +1,6 @@
+import { ALERT_TONES, byId, escapeHtml, bindOnce, withBusyButton, postJson } from './settings-helpers.js';
+
 const STORAGE_KEY = 'fastcargo_ai_selected_view';
-const byId = (id) => document.getElementById(id);
-const escapeHtml = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[c]);
-
-function bindOnce(el, event, handler) {
-    if (!el || el.dataset.fcBound === '1') return;
-    el.dataset.fcBound = '1';
-    el.addEventListener(event, handler);
-}
-
-async function withBusyButton(btn, label, fn) {
-    const orig = btn.innerHTML;
-    btn.disabled = true;
-    btn.innerHTML = `<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> ${label}`;
-    try {
-        return await fn();
-    } finally {
-        btn.disabled = false;
-        btn.innerHTML = orig;
-    }
-}
 
 export function focusTestButton() {
     const btnTestAi = byId('btnTestAiConnection');
@@ -54,8 +36,10 @@ export function initLlmSettings(ctx = {}) {
     const updateSaveButtonState = () => {
         if (!btnSaveAi) return;
         const blocked = aiFormIsDirty && !aiConnectionVerified;
-        btnSaveAi.classList.toggle('btn-secondary', blocked);
-        btnSaveAi.classList.toggle('btn-primary', !blocked);
+        btnSaveAi.classList.toggle('fc-btn-ghost', blocked);
+        btnSaveAi.classList.toggle('opacity-60', blocked);
+        btnSaveAi.classList.toggle('cursor-not-allowed', blocked);
+        btnSaveAi.classList.toggle('fc-btn-primary', !blocked);
         btnSaveAi.toggleAttribute('disabled', blocked);
         if (blocked) btnSaveAi.setAttribute('title', 'Run Test Connection first to verify configuration changes');
         else btnSaveAi.removeAttribute('title');
@@ -63,16 +47,12 @@ export function initLlmSettings(ctx = {}) {
 
     const showFeedback = (variant, iconClass, title, message) => {
         if (!testFeedback) return;
-        testFeedback.className = `alert alert-${variant} py-2 px-3 small mb-3`;
+        testFeedback.className = `alert flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs mb-4 ${ALERT_TONES[variant] || ALERT_TONES.info}`;
         const prefix = title ? `<strong>${title}:</strong> ` : '';
-        testFeedback.innerHTML = `<i class="${iconClass} me-2"></i> ${prefix}${escapeHtml(message)}`;
+        testFeedback.innerHTML = `<i class="${iconClass} mt-0.5 shrink-0" aria-hidden="true"></i> <span>${prefix}${escapeHtml(message)}</span>`;
         testFeedback.classList.remove('d-none');
     };
 
-    const postJson = async (url, method, body) => {
-        const res = await fetch(url, { method, headers, body: JSON.stringify(body) });
-        return { ok: res.ok, data: await res.json() };
-    };
     const engineList = (engine) => byId(engine === 'google_gemini_api' ? 'dropdownGeminiModelList' : 'dropdownCustomModelList');
 
     try {
@@ -114,26 +94,26 @@ export function initLlmSettings(ctx = {}) {
         await withBusyButton(btnSaveAi, 'Saving...', async () => {
             const payload = Object.fromEntries(new FormData(formAiSettings).entries());
             try {
-                const { data } = await postJson(updateUrl, 'POST', payload);
+                const { data } = await postJson(updateUrl, 'POST', headers, payload);
                 if (data.success) {
-                    showFeedback('success', 'fas fa-check-circle', 'Saved', data.message || 'AI configuration settings saved successfully.');
+                    showFeedback('success', 'fas fa-check-circle text-emerald-glow', 'Saved', data.message || 'AI configuration settings saved successfully.');
                     aiFormIsDirty = false;
                     updateSaveButtonState();
                 } else {
-                    showFeedback('danger', 'fas fa-times-circle', 'Failed', data.message || 'Failed to save configuration.');
+                    showFeedback('danger', 'fas fa-times-circle text-crimson-glow', 'Failed', data.message || 'Failed to save configuration.');
                 }
             } catch (err) {
-                showFeedback('danger', 'fas fa-exclamation-triangle', 'Error', err.message || 'Failed to contact server.');
+                showFeedback('danger', 'fas fa-exclamation-triangle text-crimson-glow', 'Error', err.message || 'Failed to contact server.');
             }
         });
     });
 
     bindOnce(btnTestAi, 'click', async () => {
         await withBusyButton(btnTestAi, 'Testing...', async () => {
-            showFeedback('info', 'fas fa-spinner fa-spin', '', 'Contacting AI endpoint for real-time verification...');
+            showFeedback('info', 'fas fa-circle-notch fa-spin text-cyan-glow', '', 'Contacting AI endpoint for real-time verification...');
             const val = (id) => byId(id)?.value || '';
             try {
-                const { data } = await postJson(aiTestUrl, 'POST', {
+                const { data } = await postJson(aiTestUrl, 'POST', headers, {
                     provider: providerSelect ? providerSelect.value : 'gemini',
                     gemini_api_key: val('gemini_api_key'),
                     gemini_model: val('gemini_model'),
@@ -143,10 +123,10 @@ export function initLlmSettings(ctx = {}) {
                     custom_ai_model: val('custom_ai_model'),
                 });
                 aiConnectionVerified = Boolean(data.success);
-                showFeedback(data.success ? 'success' : 'danger', data.success ? 'fas fa-check-circle' : 'fas fa-times-circle', data.success ? 'Connected' : 'Connection Failed', data.message);
+                showFeedback(data.success ? 'success' : 'danger', data.success ? 'fas fa-check-circle text-emerald-glow' : 'fas fa-times-circle text-crimson-glow', data.success ? 'Connected' : 'Connection Failed', data.message);
             } catch (err) {
                 aiConnectionVerified = false;
-                showFeedback('danger', 'fas fa-exclamation-triangle', 'Error', err.message || 'Failed to contact server.');
+                showFeedback('danger', 'fas fa-exclamation-triangle text-crimson-glow', 'Error', err.message || 'Failed to contact server.');
             } finally {
                 updateSaveButtonState();
             }
@@ -165,8 +145,10 @@ export function initLlmSettings(ctx = {}) {
         if (label) label.textContent = modelName;
         engineList(engine)?.querySelectorAll('.model-item a').forEach((a) => {
             const active = a.dataset.model === modelName;
-            a.classList.toggle('active', active);
-            a.classList.toggle('fw-semibold', active);
+            a.classList.toggle('bg-cyan-glow/15', active);
+            a.classList.toggle('text-cyan-glow', active);
+            a.classList.toggle('font-semibold', active);
+            a.classList.toggle('text-ink-secondary', !active);
         });
         if (!isGemini) {
             [['custom_ai_max_completion_tokens', completion], ['custom_ai_max_output_tokens', output], ['custom_ai_max_tokens', max]].forEach(([id, v]) => {
@@ -180,7 +162,7 @@ export function initLlmSettings(ctx = {}) {
 
     function syncExternalAiSelects(engine, modelName, add) {
         const optVal = `${engine}::${modelName}`;
-        const optLabel = `[${engine === 'google_gemini_api' ? 'Google Gemini API' : 'OpenAI Compatible'}] ${modelName}`;
+        const optLabel = `[${engine === 'google_gemini_api' ? 'Primary REST LLM' : 'OpenAI Compatible'}] ${modelName}`;
         ['wa_ai_provider', 'mail_ai_provider'].forEach((id) => {
             const sel = byId(id);
             if (!sel) return;
@@ -211,7 +193,7 @@ export function initLlmSettings(ctx = {}) {
     function openAddAiModelModal(engine) {
         const resolved = engine || (providerSelect?.value === 'gemini' ? 'google_gemini_api' : 'openai_compatible');
         const titleEl = byId('modalAddAiTitleText');
-        if (titleEl) titleEl.textContent = `Add New AI Model (${resolved === 'google_gemini_api' ? 'Google Gemini API' : 'OpenAI Compatible'})`;
+        if (titleEl) titleEl.textContent = `Add New AI Model (${resolved === 'google_gemini_api' ? 'Primary REST LLM' : 'OpenAI Compatible'})`;
         [['add_model_target_engine', resolved], ['new_model_name', ''], ['new_model_completion_tokens', '4096'], ['new_model_output_tokens', '2048'], ['new_model_max_tokens', '8192']].forEach(([id, v]) => {
             if (byId(id)) byId(id).value = v;
         });
@@ -232,17 +214,17 @@ export function initLlmSettings(ctx = {}) {
             const outputVal = parseInt(byId('new_model_output_tokens')?.value, 10) || 2048;
             const maxVal = parseInt(byId('new_model_max_tokens')?.value, 10) || 8192;
             try {
-                const { ok, data } = await postJson(aiModelsAddUrl, 'POST', { engine, model: modelName, completion_tokens: completionVal, output_tokens: outputVal, max_tokens: maxVal });
+                const { ok, data } = await postJson(aiModelsAddUrl, 'POST', headers, { engine, model: modelName, completion_tokens: completionVal, output_tokens: outputVal, max_tokens: maxVal });
                 if (!ok || !data.success) { setModalAlert(data?.message || 'Failed to add model.'); return; }
                 const targetList = engineList(engine);
                 if (targetList) {
                     const li = document.createElement('li');
-                    li.className = 'd-flex align-items-center justify-content-between px-2 py-1 model-item';
+                    li.className = 'flex items-center justify-between gap-1 px-1 py-0.5 model-item';
                     li.dataset.engine = engine;
                     li.dataset.model = modelName;
                     const esc = escapeHtml(modelName);
                     const eng = escapeHtml(engine);
-                    li.innerHTML = `<a class="dropdown-item py-1 px-2 text-truncate rounded flex-grow-1 me-1" style="min-width:0;" href="#" data-action="select-model" data-engine="${eng}" data-model="${esc}" data-completion="${completionVal}" data-output="${outputVal}" data-max="${maxVal}">${esc}</a><button type="button" class="btn btn-sm btn-link text-danger text-decoration-none p-1 ms-1 btn-delete-ai-model" data-action="delete-model" data-engine="${eng}" data-model="${esc}" title="Remove model ${esc}" aria-label="Remove model ${esc}"><i class="fas fa-trash-alt" aria-hidden="true"></i></button>`;
+                    li.innerHTML = `<a class="flex-1 min-w-0 min-h-[44px] flex items-center rounded-lg px-2.5 py-2 text-xs text-ink-secondary hover:bg-surface-2 hover:text-ink-primary transition" href="#" data-action="select-model" data-engine="${eng}" data-model="${esc}" data-completion="${completionVal}" data-output="${outputVal}" data-max="${maxVal}"><span class="truncate">${esc}</span></a><button type="button" class="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-[#FDA4AF] hover:bg-crimson-glow/15 hover:text-white transition btn-delete-ai-model" data-action="delete-model" data-engine="${eng}" data-model="${esc}" title="Remove model ${esc}" aria-label="Remove model ${esc}"><i class="fas fa-trash-alt" aria-hidden="true"></i></button>`;
                     targetList.appendChild(li);
                     selectAiModel(engine, modelName, completionVal, outputVal, maxVal);
                 }
@@ -263,7 +245,7 @@ export function initLlmSettings(ctx = {}) {
         const deleteBtns = targetList.querySelectorAll('button[data-action="delete-model"]');
         deleteBtns.forEach((b) => { b.disabled = true; });
         try {
-            const { ok, data } = await postJson(aiModelsDeleteUrl, 'DELETE', { engine, model: modelName });
+            const { ok, data } = await postJson(aiModelsDeleteUrl, 'DELETE', headers, { engine, model: modelName });
             if (!ok || !data.success) { alert(data?.message || 'Failed to remove model.'); return; }
             const removedActive = byId(engine === 'google_gemini_api' ? 'gemini_model' : 'custom_ai_model')?.value === modelName;
             targetList.querySelectorAll('.model-item').forEach((item) => { if (item.dataset.model === modelName) item.remove(); });

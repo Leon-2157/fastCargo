@@ -3,6 +3,7 @@
 namespace App\Modules\Admin\Controllers;
 
 use App\Modules\Shared\Models\AdmOperatorInvitation;
+use App\Modules\Shared\Models\OpsOperatorProfile;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Services\AuditLogService;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
@@ -19,13 +20,14 @@ class OperatorInvitationController extends Controller
      */
     public function index(Request $request): View
     {
-        $query = AdmOperatorInvitation::with('assignedHub')->latest();
+        $query = AdmOperatorInvitation::with(['assignedHub', 'proposedBy'])->latest();
 
         if ($request->filled('status') && $request->status !== 'ALL') {
             $query->where('status', $request->status);
         }
 
         $invitations = $query->paginate(15)->withQueryString();
+        $hubs = Port::activeApproved()->orderBy('country_code')->orderBy('name')->get(['id', 'name', 'city', 'country_code']);
 
         $stats = [
             'pending' => AdmOperatorInvitation::where('status', AdmOperatorInvitation::STATUS_PENDING_REVIEW)->count(),
@@ -34,11 +36,66 @@ class OperatorInvitationController extends Controller
             'rejected' => AdmOperatorInvitation::where('status', AdmOperatorInvitation::STATUS_REJECTED)->count(),
         ];
 
-        return view('admin.invitation.index', [
+        return view('admin.operator_invitations.index', [
             'role' => 'admin',
             'invitations' => $invitations,
+            'hubs' => $hubs,
             'stats' => $stats,
         ]);
+    }
+
+    /**
+     * Create a direct Admin invitation for either Country Operator (ON) or Hub Officer (PJH).
+     */
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255'],
+            'phone' => ['required', 'string', 'max:50'],
+            'assigned_scope_level' => ['required', 'in:COUNTRY_OPERATOR,HUB_OPERATOR'],
+            'assigned_country_code' => ['required', 'string', 'size:2', 'regex:/^[A-Za-z]{2}$/'],
+            'assigned_hub_id' => ['nullable', 'required_if:assigned_scope_level,HUB_OPERATOR', 'string', 'exists:ports,id'],
+            'assigned_role_tier' => ['nullable', 'in:OPERATOR_DOMESTIC,OPERATOR_INTERNATIONAL'],
+        ]);
+
+        $scopeLevel = $validated['assigned_scope_level'];
+        $countryCode = strtoupper(trim($validated['assigned_country_code']));
+        $hubId = $scopeLevel === OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR ? null : $validated['assigned_hub_id'];
+        $hub = $hubId ? Port::find($hubId) : null;
+        $roleTier = $validated['assigned_role_tier']
+            ?? ($scopeLevel === OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR ? 'OPERATOR_INTERNATIONAL' : 'OPERATOR_DOMESTIC');
+
+        $invitation = AdmOperatorInvitation::create([
+            'id' => Str::uuid()->toString(),
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'phone' => $validated['phone'],
+            'hub_name' => $hub ? $hub->name : "{$countryCode} National Desk",
+            'city' => $hub ? $hub->city : $countryCode,
+            'status' => AdmOperatorInvitation::STATUS_PENDING_REVIEW,
+            'assigned_scope_level' => $scopeLevel,
+            'assigned_country_code' => $countryCode,
+            'assigned_hub_id' => $hubId,
+            'assigned_role_tier' => $roleTier,
+        ]);
+
+        $registrationUrl = $this->issueInvitation($invitation, $hubId, $roleTier, $scopeLevel, $countryCode);
+
+        AuditLogService::record(
+            'OPERATOR_DIRECT_INVITED',
+            'adm_operator_invitations',
+            (string) $invitation->id,
+            null,
+            [
+                'scope_level' => $scopeLevel,
+                'country_code' => $countryCode,
+                'assigned_hub_id' => $hubId,
+            ],
+            $request
+        );
+
+        return back()->with('success', "Direct invitation issued. Registration URL: {$registrationUrl}");
     }
 
     /**
@@ -46,10 +103,10 @@ class OperatorInvitationController extends Controller
      */
     public function show(string $id): View
     {
-        $invitation = AdmOperatorInvitation::with(['assignedHub', 'invitedByAdmin'])->findOrFail($id);
-        $hubs = Port::orderBy('name')->get(['id', 'name', 'city', 'country_code']);
+        $invitation = AdmOperatorInvitation::with(['assignedHub', 'invitedByAdmin', 'proposedBy'])->findOrFail($id);
+        $hubs = Port::orderBy('country_code')->orderBy('name')->get(['id', 'name', 'city', 'country_code']);
 
-        return view('admin.invitation.show', [
+        return view('admin.operator_invitations.show', [
             'role' => 'admin',
             'invitation' => $invitation,
             'hubs' => $hubs,
@@ -68,15 +125,34 @@ class OperatorInvitationController extends Controller
         }
 
         $validated = $request->validate([
+            'assigned_scope_level' => ['nullable', 'in:COUNTRY_OPERATOR,HUB_OPERATOR'],
+            'assigned_country_code' => ['nullable', 'string', 'size:2', 'regex:/^[A-Za-z]{2}$/'],
             'assigned_hub_id' => ['nullable', 'string', 'exists:ports,id'],
             'assigned_role_tier' => ['nullable', 'string', 'in:OPERATOR_DOMESTIC,OPERATOR_INTERNATIONAL'],
         ]);
 
-        $previousStatus = $invitation->status;
-        $hubId = $validated['assigned_hub_id'] ?? $invitation->assigned_hub_id;
-        $roleTier = $validated['assigned_role_tier'] ?? 'OPERATOR_INTERNATIONAL';
+        $scopeLevel = $validated['assigned_scope_level']
+            ?? $invitation->assigned_scope_level
+            ?? OpsOperatorProfile::SCOPE_HUB_OPERATOR;
 
-        $registrationUrl = $this->issueInvitation($invitation, $hubId, $roleTier);
+        if ($scopeLevel === OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR) {
+            $countryCode = strtoupper(trim((string) ($validated['assigned_country_code'] ?? $invitation->assigned_country_code ?? '')));
+            if (! preg_match('/^[A-Z]{2}$/', $countryCode)) {
+                return back()->withErrors(['assigned_country_code' => 'A valid 2-letter ISO country code is required for Country Operator (ON).'])->withInput();
+            }
+            $hubId = null;
+        } else {
+            $hubId = $validated['assigned_hub_id'] ?? $invitation->assigned_hub_id;
+            $hubCountry = $hubId ? Port::where('id', $hubId)->value('country_code') : null;
+            $rawCc = $validated['assigned_country_code'] ?? $invitation->assigned_country_code ?? $hubCountry ?? 'ID';
+            $countryCode = strtoupper(trim((string) $rawCc));
+        }
+
+        $previousStatus = $invitation->status;
+        $roleTier = $validated['assigned_role_tier']
+            ?? ($scopeLevel === OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR ? 'OPERATOR_INTERNATIONAL' : ($invitation->assigned_role_tier ?: 'OPERATOR_INTERNATIONAL'));
+
+        $registrationUrl = $this->issueInvitation($invitation, $hubId, $roleTier, $scopeLevel, $countryCode);
 
         AuditLogService::record(
             'OPERATOR_APPLICATION_APPROVED',
@@ -86,6 +162,8 @@ class OperatorInvitationController extends Controller
             [
                 'status' => AdmOperatorInvitation::STATUS_INVITATION_SENT,
                 'email' => $invitation->email,
+                'assigned_scope_level' => $scopeLevel,
+                'assigned_country_code' => $countryCode,
                 'assigned_hub_id' => $hubId,
                 'assigned_role_tier' => $roleTier,
             ],
@@ -152,9 +230,11 @@ class OperatorInvitationController extends Controller
         }
 
         $hubId = $invitation->assigned_hub_id;
+        $scopeLevel = $invitation->assigned_scope_level ?: OpsOperatorProfile::SCOPE_HUB_OPERATOR;
+        $countryCode = $invitation->assigned_country_code;
         $roleTier = $invitation->assigned_role_tier ?: 'OPERATOR_INTERNATIONAL';
 
-        $registrationUrl = $this->issueInvitation($invitation, $hubId, $roleTier);
+        $registrationUrl = $this->issueInvitation($invitation, $hubId, $roleTier, $scopeLevel, $countryCode);
 
         AuditLogService::record(
             'OPERATOR_INVITATION_RESENT',
@@ -174,14 +254,21 @@ class OperatorInvitationController extends Controller
     /**
      * Issue or renew a 7-day onboarding invitation token and queue the WhatsApp alert.
      */
-    private function issueInvitation(AdmOperatorInvitation $invitation, ?string $hubId, string $roleTier): string
-    {
+    private function issueInvitation(
+        AdmOperatorInvitation $invitation,
+        ?string $hubId,
+        string $roleTier,
+        string $scopeLevel = OpsOperatorProfile::SCOPE_HUB_OPERATOR,
+        ?string $countryCode = null
+    ): string {
         $token = Str::random(40);
 
         $invitation->update([
             'status' => AdmOperatorInvitation::STATUS_INVITATION_SENT,
             'invitation_token' => $token,
             'expires_at' => now()->addDays(7),
+            'assigned_scope_level' => $scopeLevel,
+            'assigned_country_code' => $countryCode,
             'assigned_hub_id' => $hubId,
             'assigned_role_tier' => $roleTier,
             'invited_by_admin_id' => auth('admin')->id(),

@@ -28,66 +28,66 @@ export function initWhatsappSettings(ctx = {}) {
 
     function renderOffline() {
         wagBadgeEl.innerHTML =
-            '<span class="badge bg-danger px-2 py-1 small"><i class="fas fa-plug me-1"></i> Offline</span>';
+            '<span class="fc-badge fc-badge-crimson"><i class="fas fa-plug" aria-hidden="true"></i> Offline</span>';
         if (wagDetailStatus) {
-            wagDetailStatus.className = 'fw-bold small text-danger';
-            wagDetailStatus.innerHTML = '<i class="fas fa-times-circle me-1"></i> Offline / Disconnected';
+            wagDetailStatus.className = 'text-xs font-semibold text-[#FDA4AF]';
+            wagDetailStatus.innerHTML = '<i class="fas fa-times-circle mr-1" aria-hidden="true"></i> Offline / Disconnected';
         }
         if (wagDetailPhone) {
-            wagDetailPhone.innerHTML = '<span class="text-muted fst-italic">Not Connected</span>';
+            wagDetailPhone.innerHTML = '<span class="text-ink-muted italic">Not Connected</span>';
         }
         if (wagDetailPairedAt) {
-            wagDetailPairedAt.innerHTML = '<i class="far fa-clock me-1"></i> Awaiting scan';
+            wagDetailPairedAt.innerHTML = '<i class="far fa-clock mr-1" aria-hidden="true"></i> Awaiting scan';
         }
         wagLeftBox.innerHTML =
-            '<div class="text-danger mb-2"><i class="fas fa-plug fa-3x"></i></div>' +
-            '<span class="badge bg-danger px-2 py-1 mb-1 small">waG Offline</span>' +
-            '<div class="text-muted" style="font-size: 10px;">Service unreachable</div>';
+            '<div class="text-[#FDA4AF] mb-2"><i class="fas fa-plug fa-2x" aria-hidden="true"></i></div>' +
+            '<span class="fc-badge fc-badge-crimson mb-1.5">waG Offline</span>' +
+            '<div class="text-[11px] text-ink-muted">Service unreachable</div>';
     }
 
     function renderConnected(data) {
         wagBadgeEl.innerHTML =
-            '<span class="badge bg-success px-2 py-1 small"><i class="fas fa-check-circle me-1"></i> Connected</span>';
+            '<span class="fc-badge fc-badge-emerald"><i class="fas fa-check-circle" aria-hidden="true"></i> Connected</span>';
         const rawPhone = data.user?.phone ? String(data.user.phone) : '';
         const userPhone = rawPhone ? `+${rawPhone}` : '';
         const userName = data.user?.name || (rawPhone ? `WhatsApp (${userPhone})` : 'Device Connected');
 
         if (wagDetailStatus) {
-            wagDetailStatus.className = 'fw-bold small text-success';
-            wagDetailStatus.innerHTML = '<i class="fas fa-check-circle me-1"></i> Online';
+            wagDetailStatus.className = 'text-xs font-semibold text-[#6EE7B7]';
+            wagDetailStatus.innerHTML = '<i class="fas fa-check-circle mr-1" aria-hidden="true"></i> Online';
         }
         if (wagDetailPhone) {
             wagDetailPhone.innerHTML = userPhone
-                ? `<code>${escapeHtml(userPhone)}</code>`
-                : '<span class="text-muted fst-italic">Connected</span>';
+                ? `<code class="font-mono text-xs text-ink-primary">${escapeHtml(userPhone)}</code>`
+                : '<span class="text-ink-muted italic">Connected</span>';
         }
         if (wagDetailPairedAt && data.paired_at) {
-            wagDetailPairedAt.innerHTML = `<i class="far fa-clock me-1"></i> ${escapeHtml(data.paired_at)}`;
+            wagDetailPairedAt.innerHTML = `<i class="far fa-clock mr-1" aria-hidden="true"></i> ${escapeHtml(data.paired_at)}`;
         }
         wagLeftBox.innerHTML =
-            '<div class="text-success mb-2"><i class="fab fa-whatsapp fa-3x"></i></div>' +
-            '<span class="badge bg-success px-2 py-1 mb-1 small"><i class="fas fa-check-circle me-1"></i> Session Connected</span>' +
-            `<div class="small fw-bold text-dark mb-0" style="font-size: 11px;">${escapeHtml(userName)}</div>` +
-            `<code class="text-muted" style="font-size: 10px;">${escapeHtml(userPhone)}</code>`;
+            '<div class="text-[#6EE7B7] mb-2"><i class="fab fa-whatsapp fa-2x" aria-hidden="true"></i></div>' +
+            '<span class="fc-badge fc-badge-emerald mb-1.5"><i class="fas fa-check-circle" aria-hidden="true"></i> Session Connected</span>' +
+            `<div class="text-xs font-semibold text-ink-primary">${escapeHtml(userName)}</div>` +
+            `<code class="font-mono text-[11px] text-ink-secondary mt-0.5">${escapeHtml(userPhone)}</code>`;
     }
 
     function renderPairingQr(data) {
         wagBadgeEl.innerHTML =
-            '<span class="badge bg-warning text-dark px-2 py-1 small"><i class="fas fa-qrcode me-1"></i> Pairing Needed</span>';
+            '<span class="fc-badge fc-badge-amber"><i class="fas fa-qrcode" aria-hidden="true"></i> Pairing Needed</span>';
         if (wagDetailStatus) {
-            wagDetailStatus.className = 'fw-bold small text-warning';
-            wagDetailStatus.innerHTML = '<i class="fas fa-hourglass-half me-1"></i> Awaiting Pairing';
+            wagDetailStatus.className = 'text-xs font-semibold text-[#FCD34D]';
+            wagDetailStatus.innerHTML = '<i class="fas fa-hourglass-half mr-1" aria-hidden="true"></i> Awaiting Pairing';
         }
         if (wagDetailPhone) {
-            wagDetailPhone.innerHTML = '<span class="text-muted fst-italic">Not Connected</span>';
+            wagDetailPhone.innerHTML = '<span class="text-ink-muted italic">Not Connected</span>';
         }
         if (wagDetailPairedAt) {
-            wagDetailPairedAt.innerHTML = '<i class="far fa-clock me-1"></i> Awaiting scan';
+            wagDetailPairedAt.innerHTML = '<i class="far fa-clock mr-1" aria-hidden="true"></i> Awaiting scan';
         }
         wagLeftBox.innerHTML =
-            `<div class="p-1 bg-white rounded border mb-1 d-flex align-items-center justify-content-center" style="width: 122px; height: 122px;">${data.qr_svg}</div>` +
-            '<div class="fw-bold text-dark" style="font-size: 11px;"><i class="fas fa-qrcode me-1 text-primary"></i> Scan WhatsApp QR</div>' +
-            '<div class="text-muted" style="font-size: 9.5px;">Open WhatsApp &gt; Linked Devices</div>';
+            `<div class="p-2 bg-white rounded-xl border border-border-strong mb-2 inline-flex items-center justify-center w-[132px] h-[132px] [&_svg]:w-full [&_svg]:h-full">${data.qr_svg}</div>` +
+            '<div class="text-xs font-semibold text-ink-primary"><i class="fas fa-qrcode mr-1 text-cyan-glow" aria-hidden="true"></i> Scan WhatsApp QR</div>' +
+            '<div class="text-[11px] text-ink-muted mt-0.5">Open WhatsApp &gt; Linked Devices</div>';
     }
 
     function checkWagStatus() {

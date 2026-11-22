@@ -66,6 +66,14 @@
     color: var(--color-cyan-glow);
 }
 
+@media (max-width: 639.98px) {
+    .fc-style-switcher-btn {
+        display: flex;
+        align-items: center;
+        min-height: 2.75rem;
+    }
+}
+
 .maplibregl-popup-content {
     background: rgba(10, 15, 29, 0.94) !important;
     backdrop-filter: blur(16px);

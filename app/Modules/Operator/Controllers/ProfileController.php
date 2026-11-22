@@ -2,6 +2,7 @@
 
 namespace App\Modules\Operator\Controllers;
 
+use App\Modules\Operator\Services\OperatorAssignmentService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
@@ -16,7 +17,7 @@ class ProfileController extends Controller
         $user = Auth::guard('operator')->user();
         $profile = $user->operatorProfile;
 
-        return view('operator.profile.show', [
+        return view('operator.operator_profiles.show', [
             'role' => 'operator',
             'user' => $user,
             'profile' => $profile,
@@ -49,10 +50,21 @@ class ProfileController extends Controller
         $profile = $user->operatorProfile;
 
         if ($profile) {
+            $nextDuty = ! $profile->is_on_duty;
             $profile->update([
-                'is_on_duty' => ! $profile->is_on_duty,
+                'is_on_duty' => $nextDuty,
             ]);
-            $msg = $profile->is_on_duty ? 'You are now marked ON DUTY.' : 'You are now marked OFF DUTY.';
+
+            $transferredCount = 0;
+            if ($nextDuty && $profile->isHubOperator()) {
+                $transferredCount = app(OperatorAssignmentService::class)->transferFallbackWorkToHubOperator($profile);
+            }
+
+            $msg = $nextDuty
+                ? ($transferredCount > 0
+                    ? "You are now marked ON DUTY ({$transferredCount} pending fallback shipments transferred to your station)."
+                    : 'You are now marked ON DUTY.')
+                : 'You are now marked OFF DUTY.';
 
             return back()->with('success', $msg);
         }

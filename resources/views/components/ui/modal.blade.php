@@ -18,7 +18,7 @@
 
 <div
     id="{{ $id }}"
-    {{ $attributes->merge(['class' => 'modal fixed inset-0 z-50 overflow-y-auto p-4 sm:p-6']) }}
+    {{ $attributes->merge(['class' => 'modal fixed inset-0 z-[1055] overflow-y-auto p-4 sm:p-6']) }}
     tabindex="-1"
     role="dialog"
     aria-modal="true"

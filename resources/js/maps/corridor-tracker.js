@@ -213,8 +213,8 @@ export function initLiveCorridorMap(options = {}) {
                 const legBadge = document.querySelector(`[data-leg-status-id="${leg.id}"]`);
                 if (!legBadge) return;
                 legBadge.textContent = leg.status;
-                legBadge.className = `badge ${
-                    leg.status === 'COMPLETED' ? 'bg-success' : leg.status === 'IN_TRANSIT' ? 'bg-info text-dark' : leg.status === 'ARRIVED_HUB' ? 'bg-primary' : 'bg-secondary'
+                legBadge.className = `fc-badge ${
+                    leg.status === 'COMPLETED' ? 'fc-badge-emerald' : leg.status === 'IN_TRANSIT' ? 'fc-badge-cyan' : leg.status === 'ARRIVED_HUB' ? 'fc-badge-amber' : 'fc-badge-slate'
                 }`;
             });
         }

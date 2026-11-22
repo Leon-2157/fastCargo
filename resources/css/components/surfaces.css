@@ -88,7 +88,8 @@
     box-shadow: 0 0 18px -6px rgba(56, 189, 248, 0.45);
 }
 
-/* Vanilla UI runtime states for modals, dropdowns, and collapse panels. */
+/* Vanilla UI runtime states for modals, dropdowns, and collapse panels.
+   Keep root elements free of conflicting display utilities or z-* < 1055 on .modal. */
 .modal {
     display: none;
     position: fixed;
