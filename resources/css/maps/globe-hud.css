@@ -1,0 +1,238 @@
+.fc-globe-canvas,
+.cockpit-map-canvas {
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 480px;
+    background-color: var(--color-canvas);
+    z-index: 1;
+}
+
+.maplibregl-ctrl-group {
+    background: rgba(10, 15, 29, 0.88) !important;
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--color-border-hairline) !important;
+    border-radius: 0.625rem !important;
+    box-shadow: var(--shadow-hud) !important;
+    overflow: hidden;
+}
+
+.maplibregl-ctrl-group button {
+    background-color: transparent !important;
+    color: var(--color-ink-primary) !important;
+    border-bottom-color: var(--color-border-subtle) !important;
+}
+
+.maplibregl-ctrl-group button:hover { background-color: rgba(56, 189, 248, 0.16) !important; }
+.maplibregl-ctrl-icon { filter: invert(0.92); }
+
+.maplibregl-ctrl-attrib {
+    background: rgba(5, 8, 17, 0.72) !important;
+    color: var(--color-ink-muted) !important;
+    font-size: 10px !important;
+}
+
+.maplibregl-ctrl-attrib a { color: var(--color-cyan-glow) !important; }
+
+.fc-style-switcher {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.375rem;
+    background: rgba(10, 15, 29, 0.88);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--color-border-hairline);
+    border-radius: 0.625rem;
+    box-shadow: var(--shadow-hud);
+}
+
+.fc-style-switcher-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--color-ink-secondary);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    padding: 0.25rem 0.5625rem;
+    border-radius: 0.4375rem;
+    text-align: left;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.fc-style-switcher-btn:hover { background: var(--color-surface-2); color: var(--color-ink-primary); }
+
+.fc-style-switcher-btn.is-active {
+    background: rgba(56, 189, 248, 0.18);
+    border-color: var(--color-border-strong);
+    color: var(--color-cyan-glow);
+}
+
+.maplibregl-popup-content {
+    background: rgba(10, 15, 29, 0.94) !important;
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--color-border-strong) !important;
+    border-radius: 0.75rem !important;
+    padding: 0.75rem 0.875rem !important;
+    color: var(--color-ink-primary) !important;
+    box-shadow: var(--shadow-hud) !important;
+}
+
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: rgba(10, 15, 29, 0.94) !important; }
+.maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: rgba(10, 15, 29, 0.94) !important; }
+.maplibregl-popup-close-button { color: var(--color-ink-muted) !important; font-size: 16px; padding: 2px 6px; }
+
+.fc-vehicle-marker { background: transparent; border: 0; pointer-events: auto; }
+
+.fc-vehicle-rotator {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    transition: transform 0.35s linear;
+}
+
+.vessel-sonar-ping {
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: 32px;
+    height: 32px;
+    margin: -16px 0 0 -16px;
+    border-radius: 9999px;
+    border: 2px solid rgba(56, 189, 248, 0.8);
+    animation: fc-beacon-pulse 2.4s infinite cubic-bezier(0.215, 0.61, 0.355, 1);
+    pointer-events: none;
+}
+
+.ais-live-telemetry-hud {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    z-index: 20;
+    width: 270px;
+    padding: 14px 16px;
+    border-radius: 0.75rem;
+    background: rgba(10, 15, 29, 0.9);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--color-border-strong);
+    color: var(--color-ink-primary);
+    box-shadow: var(--shadow-hud);
+}
+
+.ais-hud-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--color-border-subtle);
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+}
+
+.ais-hud-title {
+    font-family: var(--font-display);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    color: var(--color-cyan-glow);
+    text-transform: uppercase;
+    margin: 0;
+}
+
+.ais-live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid var(--color-emerald-glow);
+    color: #6EE7B7;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 9999px;
+}
+
+.ais-live-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 9999px;
+    background: var(--color-emerald-glow);
+    box-shadow: 0 0 8px var(--color-emerald-glow);
+    animation: fc-live-blink 1.5s infinite ease-in-out;
+}
+
+.ais-hud-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    margin-bottom: 6px;
+}
+
+.ais-hud-label { color: var(--color-ink-muted); }
+.ais-hud-value { font-weight: 600; color: var(--color-ink-primary); font-variant-numeric: tabular-nums; }
+.ais-hud-progress-bar-bg { background: rgba(148, 163, 184, 0.16); height: 5px; border-radius: 9999px; overflow: hidden; }
+
+.ais-hud-progress-bar-fill {
+    background: linear-gradient(90deg, var(--color-cyan-deep), var(--color-cyan-glow));
+    height: 100%;
+    border-radius: 9999px;
+    transition: width 0.3s ease;
+}
+
+.cockpit-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.cockpit-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-ink-secondary);
+}
+
+.cockpit-legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    border: 2px solid rgba(248, 250, 252, 0.9);
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
+    display: inline-block;
+}
+
+.cockpit-tile-notice,
+[data-tile-fallback] {
+    position: absolute;
+    bottom: 0.625rem;
+    left: 0.625rem;
+    z-index: 25;
+    background: rgba(10, 15, 29, 0.92);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    color: #FCD34D;
+    border-radius: 0.4375rem;
+    padding: 0.3125rem 0.625rem;
+    font-size: 0.75rem;
+}
+
+[data-fc-stream-badge] {
+    position: absolute;
+    bottom: 12px;
+    left: 12px;
+    z-index: 25;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 9999px;
+    font-size: 11px;
+    font-weight: 600;
+    backdrop-filter: blur(8px);
+    box-shadow: var(--shadow-hud);
+}
+
+@media (max-width: 1199.98px) { .fc-globe-canvas, .cockpit-map-canvas { min-height: 360px; height: 360px; } }
+@media (max-width: 767.98px) { .fc-globe-canvas, .cockpit-map-canvas { min-height: 300px; height: 300px; } }

@@ -1,0 +1,136 @@
+@theme {
+    --color-canvas: #050811;
+    --color-surface-0: #0A0F1D;
+    --color-surface-1: rgba(15, 23, 42, 0.78);
+    --color-surface-2: rgba(30, 41, 59, 0.65);
+    --color-surface-3: rgba(51, 65, 85, 0.72);
+
+    --color-cyan-glow: #38BDF8;
+    --color-cyan-deep: #0284C7;
+    --color-emerald-glow: #10B981;
+    --color-emerald-deep: #059669;
+    --color-indigo-glow: #818CF8;
+    --color-indigo-deep: #6366F1;
+    --color-amber-glow: #F59E0B;
+    --color-amber-deep: #D97706;
+    --color-crimson-glow: #F43F5E;
+    --color-crimson-deep: #E11D48;
+
+    --color-ink-primary: #F8FAFC;
+    --color-ink-secondary: #CBD5E1;
+    --color-ink-muted: #94A3B8;
+
+    --color-border-hairline: rgba(56, 189, 248, 0.18);
+    --color-border-strong: rgba(56, 189, 248, 0.38);
+    --color-border-subtle: rgba(148, 163, 184, 0.16);
+
+    --font-display: 'Space Grotesk', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+    --shadow-hud: 0 18px 42px -12px rgba(2, 6, 23, 0.78);
+    --shadow-glow-cyan: 0 0 24px -4px rgba(56, 189, 248, 0.28);
+    --animate-beacon: fc-beacon-pulse 2.2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    --animate-live-blink: fc-live-blink 1.6s ease-in-out infinite;
+}
+
+:root {
+    color-scheme: dark;
+    --fc-canvas: var(--color-canvas);
+    --fc-surface-0: var(--color-surface-0);
+    --fc-surface-1: var(--color-surface-1);
+    --fc-surface-2: var(--color-surface-2);
+    --fc-accent: var(--color-cyan-glow);
+    --fc-accent-strong: var(--color-cyan-deep);
+    --fc-emerald: var(--color-emerald-glow);
+    --fc-indigo: var(--color-indigo-glow);
+    --fc-amber: var(--color-amber-glow);
+    --fc-crimson: var(--color-crimson-glow);
+    --fc-border: var(--color-border-hairline);
+    --fc-border-strong: var(--color-border-strong);
+    --fc-text: var(--color-ink-primary);
+    --fc-text-secondary: var(--color-ink-secondary);
+    --fc-text-muted: var(--color-ink-muted);
+}
+
+@layer base {
+    html,
+    body {
+        background-color: var(--color-canvas);
+        color: var(--color-ink-primary);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6,
+    .font-display {
+        font-family: var(--font-display);
+        letter-spacing: -0.02em;
+    }
+
+    code,
+    kbd,
+    pre,
+    samp,
+    .font-mono {
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+.tabular-nums,
+.fc-tabular,
+.cockpit-tabular {
+    font-variant-numeric: tabular-nums;
+}
+
+@keyframes fc-beacon-pulse {
+    0% {
+        transform: scale(0.45);
+        opacity: 0.9;
+    }
+    70% {
+        transform: scale(2.1);
+        opacity: 0.22;
+    }
+    100% {
+        transform: scale(2.7);
+        opacity: 0;
+    }
+}
+
+@keyframes fc-live-blink {
+    0%,
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.42;
+        transform: scale(0.85);
+    }
+}
+
+@keyframes fc-radar-sweep {
+    0% {
+        transform: rotate(0deg);
+    }
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fc-beacon,
+    .ais-live-dot,
+    .vessel-sonar-ping {
+        animation: none !important;
+    }
+}

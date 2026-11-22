@@ -1,0 +1,157 @@
+.fc-glass-panel,
+.fc-glass-card {
+    background: var(--color-surface-1);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid var(--color-border-hairline);
+    border-radius: 0.875rem;
+    box-shadow: var(--shadow-hud);
+    color: var(--color-ink-primary);
+}
+
+.fc-surface-elevated {
+    background: var(--color-surface-2);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 0.75rem;
+}
+
+.fc-hud-shell {
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.88) 0%, rgba(10, 15, 29, 0.84) 100%);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid var(--color-border-hairline);
+    box-shadow: var(--shadow-hud), var(--shadow-glow-cyan);
+}
+
+.fc-floating-hud {
+    background: rgba(5, 8, 17, 0.82);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--color-border-strong);
+    border-radius: 0.75rem;
+    box-shadow: var(--shadow-hud);
+}
+
+.fc-orbital-grid {
+    background-color: var(--color-surface-0);
+    background-image:
+        radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.11), transparent 55%),
+        linear-gradient(to right, rgba(56, 189, 248, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.05) 1px, transparent 1px);
+    background-size: 100% 100%, 40px 40px, 40px 40px;
+}
+
+.fc-radar-mesh {
+    background-color: var(--color-canvas);
+    background-image:
+        radial-gradient(circle at 75% 20%, rgba(16, 185, 129, 0.08), transparent 45%),
+        radial-gradient(circle at 20% 80%, rgba(56, 189, 248, 0.08), transparent 50%),
+        linear-gradient(to right, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+}
+
+.fc-sidebar-dock {
+    background: rgba(5, 8, 17, 0.9);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-right: 1px solid var(--color-border-hairline);
+}
+
+.fc-topbar-hud {
+    background: rgba(10, 15, 29, 0.86);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--color-border-hairline);
+}
+
+.fc-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.5625rem 0.875rem;
+    border-radius: 0.625rem;
+    color: var(--color-ink-secondary);
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+    border: 1px solid transparent;
+}
+
+.fc-nav-item:hover {
+    background: var(--color-surface-2);
+    color: var(--color-ink-primary);
+}
+
+.fc-nav-item.is-active {
+    background: rgba(56, 189, 248, 0.12);
+    border-color: var(--color-border-strong);
+    color: var(--color-cyan-glow);
+    box-shadow: 0 0 18px -6px rgba(56, 189, 248, 0.45);
+}
+
+/* Vanilla UI runtime states for modals, dropdowns, and collapse panels. */
+.modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 1055;
+    overflow-x: hidden;
+    overflow-y: auto;
+    outline: 0;
+}
+
+.modal.show {
+    display: block;
+}
+
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1050;
+    background-color: rgba(2, 6, 23, 0.78);
+    backdrop-filter: blur(4px);
+}
+
+.fc-modal-panel {
+    background: rgba(10, 15, 29, 0.96);
+    border: 1px solid var(--color-border-strong);
+    border-radius: 0.875rem;
+    box-shadow: var(--shadow-hud);
+    color: var(--color-ink-primary);
+}
+
+.dropdown-menu {
+    display: none;
+}
+
+.dropdown-menu.show {
+    display: block;
+}
+
+.collapse:not(.show) {
+    display: none;
+}
+
+/* Scrollbar styling for dark tactical viewports and scrollable drawers. */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(56, 189, 248, 0.28) var(--color-surface-0);
+}
+
+*::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+
+*::-webkit-scrollbar-track {
+    background: var(--color-surface-0);
+}
+
+*::-webkit-scrollbar-thumb {
+    background: rgba(56, 189, 248, 0.28);
+    border-radius: 9999px;
+    border: 1px solid var(--color-surface-0);
+}
+
+*::-webkit-scrollbar-thumb:hover {
+    background: rgba(56, 189, 248, 0.48);
+}
