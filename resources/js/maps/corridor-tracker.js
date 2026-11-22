@@ -236,8 +236,12 @@ export function initLiveCorridorMap(options = {}) {
         addHubMarker(currentPos, '#F43F5E', `Current Station: ${options.bookingStatus || 'BOOKED'}`);
     }
 
+    let isTerminalStatus = TERMINAL_STATUSES.has(String(options.bookingStatus || ''));
+    const badgeEl = ensureCornerStatusBadge(el.parentElement);
+    let stopSocket = () => {};
+
     const pollLiveSnapshot = async () => {
-        if (!options.pollUrl || document.visibilityState === 'hidden') return null;
+        if (isTerminalStatus || !options.pollUrl || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return null;
         try {
             const resp = await fetch(options.pollUrl, {
                 headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
@@ -247,37 +251,30 @@ export function initLiveCorridorMap(options = {}) {
             const snapshot = await resp.json();
             updateStatusBadges(snapshot);
             if (snapshot?.live) applyTelemetryFrame(snapshot.live);
+            if (snapshot && TERMINAL_STATUSES.has(String(snapshot.cargo_status || ''))) {
+                isTerminalStatus = true;
+                stopSocket?.();
+            }
             return snapshot;
         } catch {
             return null;
         }
     };
 
-    const isTerminalStatus = TERMINAL_STATUSES.has(String(options.bookingStatus || ''));
-    const badgeEl = ensureCornerStatusBadge(el.parentElement);
-
-    connectFleetSocket({
+    stopSocket = connectFleetSocket({
         pusherKey: options.pusherKey,
         pusherHost: options.pusherHost,
         pusherPort: options.pusherPort,
         statusBadgeEl: badgeEl,
-        pollFn: isTerminalStatus ? null : pollLiveSnapshot,
+        pollFn: !isTerminalStatus && options.pollUrl
+            ? () => (typeof document === 'undefined' || document.visibilityState !== 'hidden' ? pollLiveSnapshot() : null)
+            : null,
         pollIntervalMs: 1500,
         onEvent(data) {
             if (bookingId && String(data?.cargo_booking_id || '') !== bookingId) return;
             applyTelemetryFrame(data);
         },
     });
-
-    if (options.pollUrl && !isTerminalStatus) {
-        const pollTimer = setInterval(async () => {
-            if (document.visibilityState === 'hidden') return;
-            const snapshot = await pollLiveSnapshot();
-            if (snapshot && TERMINAL_STATUSES.has(String(snapshot.cargo_status || ''))) {
-                clearInterval(pollTimer);
-            }
-        }, 1500);
-    }
 
     return map;
 }
