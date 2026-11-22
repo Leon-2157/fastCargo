@@ -1,100 +1,135 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark scroll-smooth">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>@yield('title', 'FastCargo — ASEAN Cross-Border Freight & Logistics Operating System')</title>
   <meta name="description" content="FastCargo is the modern freight & multi-modal logistics operating system across 10 ASEAN countries. Multi-currency, escrow settlement, and real-time fleet telemetry.">
-  <meta name="theme-color" content="#0E1526">
+  <meta name="theme-color" content="#050811">
 
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/landing/css/vendor/bootstrap.min.css">
-  <link rel="stylesheet" href="/assets/landing/css/style.css">
-  <style>
-    body.page-dark { background: var(--ink); color: var(--on-dark); }
-    .site-header.site-header--solid {
-      background: rgba(14, 21, 38, .92);
-      backdrop-filter: saturate(180%) blur(12px);
-      -webkit-backdrop-filter: saturate(180%) blur(12px);
-      box-shadow: 0 1px 0 rgba(255, 255, 255, .08);
-    }
-    .site-header.site-header--solid.is-scrolled { background: rgba(244, 246, 250, .92); }
-    .btn-outline-light { border-color: rgba(255, 255, 255, .45); color: #fff; }
-    .btn-outline-light:hover { background: #fff; color: var(--ink); border-color: #fff; }
-    .btn-outline-info { border-color: rgba(56, 189, 248, .55); color: #7dd3fc; }
-    .btn-outline-info:hover { background: #38bdf8; color: var(--ink); border-color: #38bdf8; }
-    .landing-input {
-      background-color: #131c31 !important;
-      border-color: rgba(255, 255, 255, .24) !important;
-      color: #edf1f8 !important;
-    }
-    .landing-input::placeholder { color: #9aa7c2 !important; opacity: 1; }
-    .landing-input:focus {
-      background-color: #18233d !important;
-      border-color: var(--teal) !important;
-      box-shadow: 0 0 0 .2rem rgba(15, 181, 162, .25) !important;
-    }
-  </style>
+  @vite(['resources/css/app.css', 'resources/js/app.js'])
+  <link rel="stylesheet" href="/assets/vendor/fontawesome/css/all.min.css">
   @stack('styles')
 </head>
-<body class="@yield('body-class')">
 
-<a class="skip-link" href="#main">Skip to content</a>
+@php
+  $customerPortalUrl = rtrim((string) config('app.portal_urls.customer', 'http://customer.fastcargo.local:8080'), '/');
+@endphp
 
-<header class="site-header @yield('header-class')" id="siteHeader" data-header>
-  <div class="container header-inner">
-    <a class="brand" href="/" aria-label="FastCargo home">
-      <span class="brand-mark" aria-hidden="true">
-        <svg viewBox="0 0 32 32" width="30" height="30">
-          <path d="M4 8l12-5 12 5v16l-12 5-12-5V8z" fill="#3B82F6"/>
-          <path d="M16 3v26M4 8l12 7 12-7" stroke="#0E1526" stroke-width="2" fill="none"/>
-        </svg>
-      </span>
-      <span class="brand-word">FastCargo</span>
-    </a>
+<body id="top" class="bg-canvas text-ink-primary min-h-dvh flex flex-col antialiased selection:bg-cyan-glow/30 selection:text-ink-primary @yield('body-class')">
+  <a class="skip-link sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-surface-0 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-cyan-glow focus:ring-2 focus:ring-cyan-glow" href="#main">
+    Skip to content
+  </a>
 
-    <nav class="main-nav" id="primary-menu" aria-label="Primary">
-      <button class="nav-close" type="button" aria-label="Close menu" data-nav-close>
-        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+  <header id="siteHeader" data-header class="site-header sticky top-0 z-40 border-b border-border-hairline before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:bg-surface-0/85 before:backdrop-blur-xl @yield('header-class')">
+    <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 min-h-[68px]">
+      <a href="/" aria-label="FastCargo home" class="inline-flex min-h-[44px] items-center gap-2.5 rounded-lg pr-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow">
+        <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border-strong bg-cyan-glow/10 text-cyan-glow shadow-glow-cyan" aria-hidden="true">
+          <x-icon name="globe" :size="20" />
+        </span>
+        <span class="font-display text-lg font-bold tracking-tight text-ink-primary">FastCargo</span>
+      </a>
+
+      <nav id="primary-menu" aria-label="Primary" class="hidden [&.is-open]:flex fixed inset-0 z-50 overflow-y-auto md:overflow-visible flex-col justify-between bg-canvas/95 backdrop-blur-xl p-6 md:static md:inset-auto md:z-auto md:flex md:flex-row md:items-center md:gap-6 md:bg-transparent md:backdrop-blur-none md:p-0">
+        <div class="flex items-center justify-between border-b border-border-hairline pb-4 md:hidden">
+          <span class="font-display text-base font-bold text-ink-primary">Navigation</span>
+          <button
+            type="button"
+            aria-label="Close menu"
+            data-nav-close
+            class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-border-hairline bg-surface-2 text-ink-primary hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
+          >
+            <x-icon name="close" :size="20" />
+          </button>
+        </div>
+
+        <ul class="flex flex-col gap-2 py-6 md:flex-row md:items-center md:gap-1 md:py-0" role="list">
+          <li>
+            <a href="/#track" class="min-h-[44px] inline-flex w-full items-center rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary hover:bg-surface-2 hover:text-ink-primary transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow">
+              Track Shipment
+            </a>
+          </li>
+          <li>
+            <a href="/#services" class="min-h-[44px] inline-flex w-full items-center rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary hover:bg-surface-2 hover:text-ink-primary transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow">
+              ASEAN Routes
+            </a>
+          </li>
+          <li>
+            <a href="/#operator-apply" class="min-h-[44px] inline-flex w-full items-center rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary hover:bg-surface-2 hover:text-ink-primary transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow">
+              Join as Operator
+            </a>
+          </li>
+        </ul>
+
+        <div class="flex flex-col gap-2.5 border-t border-border-hairline pt-4 md:flex-row md:items-center md:border-t-0 md:pt-0">
+          <a
+            href="{{ $customerPortalUrl }}/login"
+            class="min-h-[44px] inline-flex items-center justify-center rounded-xl border border-border-hairline bg-surface-2 px-4 py-2 text-sm font-semibold text-ink-primary hover:border-border-strong hover:bg-surface-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
+          >
+            Sign In
+          </a>
+          <a
+            href="{{ $customerPortalUrl }}/register"
+            class="min-h-[44px] inline-flex items-center justify-center rounded-xl border border-cyan-glow/50 bg-[#0369A1] px-4 py-2 text-sm font-semibold text-white shadow-glow-cyan hover:bg-[#075985] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
+          >
+            Register Customer
+          </a>
+        </div>
+      </nav>
+
+      <button
+        type="button"
+        aria-label="Open menu"
+        aria-expanded="false"
+        aria-controls="primary-menu"
+        data-nav-toggle
+        class="md:hidden min-h-[44px] min-w-[44px] inline-flex items-center gap-2 rounded-xl border border-border-hairline bg-surface-2 px-3 py-2 text-xs font-semibold text-ink-primary hover:border-border-strong transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
+      >
+        <x-icon name="menu" :size="18" />
+        <span>Menu</span>
       </button>
-      <ul class="nav-list">
-        <li><a href="/#track">Track Shipment</a></li>
-        <li><a href="/#services">ASEAN Routes</a></li>
-        <li><a href="/#operator-apply">Join as Operator</a></li>
-      </ul>
-      <div class="nav-cta">
-        <a class="btn btn-ghost" href="{{ config('app.portal_urls.customer', 'http://customer.fastcargo.local:8080') }}/login">Sign In</a>
-        <a class="btn btn-primary" href="{{ config('app.portal_urls.customer', 'http://customer.fastcargo.local:8080') }}/register">Register Customer</a>
-      </div>
-    </nav>
+    </div>
+  </header>
 
-    <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="primary-menu" data-nav-toggle>
-      <span></span><span></span><span></span>
-    </button>
-  </div>
-</header>
+  <main id="main" class="flex-1 min-w-0">
+    @yield('content')
+  </main>
 
-<main id="main">
-  @yield('content')
-</main>
-
-<footer class="site-footer">
-  <div class="container">
-    <div class="footer-bottom d-flex justify-content-between align-items-center py-4 border-top border-secondary border-opacity-25">
-      <span class="text-light opacity-75">© 2026 FastCargo Enterprise. ASEAN Freight & Multi-Modal Logistics Operating System.</span>
-      <div class="footer-links">
-        <a href="/#top" class="text-light opacity-75 text-decoration-none me-3">Back to Top</a>
-        <a href="/#operator-apply" class="text-light opacity-75 text-decoration-none">Operator Program</a>
+  <footer class="site-footer border-t border-border-hairline bg-surface-0/90">
+    <div class="mx-auto flex max-w-7xl flex-col items-start justify-between gap-3 px-4 py-6 text-xs text-ink-muted sm:flex-row sm:items-center sm:px-6 lg:px-8">
+      <span>© 2026 FastCargo Enterprise. ASEAN Freight &amp; Multi-Modal Logistics Operating System.</span>
+      <div class="flex flex-wrap items-center gap-4">
+        <a href="/#top" class="min-h-[44px] inline-flex items-center text-ink-secondary hover:text-cyan-glow transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow rounded-md px-1">
+          Back to Top
+        </a>
+        <a href="/#operator-apply" class="min-h-[44px] inline-flex items-center text-ink-secondary hover:text-cyan-glow transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow rounded-md px-1">
+          Operator Program
+        </a>
       </div>
     </div>
-  </div>
-</footer>
+  </footer>
 
-<script src="/assets/landing/js/vendor/bootstrap.bundle.min.js"></script>
-<script src="/assets/landing/js/main.js"></script>
-@stack('scripts')
+  <script>
+    (function () {
+      const menu = document.getElementById('primary-menu');
+      const toggle = document.querySelector('[data-nav-toggle]');
+      const closeBtn = document.querySelector('[data-nav-close]');
+      if (!menu || !toggle) return;
+      const setOpen = (open) => {
+        menu.classList.toggle('is-open', open);
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        document.body.style.overflow = open ? 'hidden' : '';
+        if (open) closeBtn?.focus({ preventScroll: true });
+        else toggle.focus({ preventScroll: true });
+      };
+      toggle.addEventListener('click', () => setOpen(!menu.classList.contains('is-open')));
+      closeBtn?.addEventListener('click', () => setOpen(false));
+      menu.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => setOpen(false)));
+      document.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Escape' && menu.classList.contains('is-open')) setOpen(false);
+      });
+    })();
+  </script>
+  @stack('scripts')
 </body>
 </html>
-
