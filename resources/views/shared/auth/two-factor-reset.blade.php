@@ -1,95 +1,120 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
-  <title>Reset Two-Factor Authentication — FastCargo</title>
-  <link rel="stylesheet" href="/assets/dashboard/bootstrap/css/bootstrap.min.css">
-  <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.12.0/css/all.css">
-  <link rel="stylesheet" href="/assets/dashboard/css/styles.min.css?v=2">
-</head>
-<body class="bg-gradient-primary" style="background: linear-gradient(135deg, #0e1526 0%, #1e3a8a 100%);">
-<div class="container">
-  <div class="row justify-content-center">
-    <div class="col-md-8 col-lg-6 col-xl-5">
-      <div class="card shadow-lg my-5 border-0 rounded-4 overflow-hidden">
-        <div class="card-body p-4 p-md-5 text-center">
-          <div class="mb-3 text-warning">
-            <i class="fas fa-user-shield fa-3x"></i>
-          </div>
-          <h4 class="text-dark fw-bold mb-1">Reset Two-Factor Security</h4>
-          <p class="text-muted small">Lost your phone or authenticator app? Choose a verification channel to receive a 6-digit reset code.</p>
+@extends('layouts.auth')
 
-          @if($errors->any())
-            <div class="alert alert-danger small mb-3 text-start">
-              <ul class="mb-0 ps-3">
-                @foreach($errors->all() as $err)
-                  <li>{{ $err }}</li>
-                @endforeach
-              </ul>
-            </div>
-          @endif
+@section('title', 'Reset Two-Factor Authentication | FastCargo')
 
-          @if(session('success'))
-            <div class="alert alert-success small mb-3 text-start">
-              <i class="fas fa-check-circle me-1"></i> {{ session('success') }}
-            </div>
-          @endif
-
-          <form action="{{ $sendRoute }}" method="POST" class="text-start mt-4">
-            @csrf
-            <div class="mb-3">
-              <label class="form-label small fw-bold text-muted">Select Delivery Channel</label>
-
-              <!-- Option 1: Email -->
-              <div class="form-check p-3 border rounded mb-2 bg-light">
-                <input class="form-check-input" type="radio" name="channel" id="channel_email" value="EMAIL" checked>
-                <label class="form-check-label w-100 cursor-pointer" for="channel_email">
-                  <div class="d-flex align-items-center">
-                    <i class="fas fa-envelope text-primary fa-lg me-3"></i>
-                    <div>
-                      <div class="fw-bold text-dark">Email Verification</div>
-                      <div class="small text-muted">{{ $user->email }}</div>
-                    </div>
-                  </div>
-                </label>
-              </div>
-
-              <!-- Option 2: WhatsApp -->
-              @php
-                $hasPhone = !empty(trim((string)$user->phone));
-              @endphp
-              <div class="form-check p-3 border rounded bg-light {{ !$hasPhone ? 'opacity-50' : '' }}">
-                <input class="form-check-input" type="radio" name="channel" id="channel_wa" value="WHATSAPP" {{ !$hasPhone ? 'disabled' : '' }}>
-                <label class="form-check-label w-100 cursor-pointer" for="channel_wa">
-                  <div class="d-flex align-items-center">
-                    <i class="fab fa-whatsapp text-success fa-lg me-3"></i>
-                    <div>
-                      <div class="fw-bold text-dark">WhatsApp Instant OTP</div>
-                      <div class="small text-muted">
-                        {{ $hasPhone ? $user->phone : 'No mobile phone registered' }}
-                      </div>
-                    </div>
-                  </div>
-                </label>
-              </div>
-            </div>
-
-            <button type="submit" class="btn btn-primary w-100 py-2 fw-bold mt-2">
-              <i class="fas fa-paper-plane me-1"></i> Send 6-Digit Reset Code
-            </button>
-          </form>
-
-          <div class="mt-4 text-center">
-            <a href="{{ $challengeRoute }}" class="small text-decoration-none text-muted">
-              <i class="fas fa-arrow-left me-1"></i> Back to Authenticator Challenge
-            </a>
-          </div>
-        </div>
+@section('content')
+@php
+  $hasPhone = !empty(trim((string) $user->phone));
+  $guardTone = match ($guard ?? 'customer') {
+      'admin' => 'crimson',
+      'operator' => 'amber',
+      default => 'cyan',
+  };
+@endphp
+<div class="w-full max-w-md mx-auto">
+  <x-ui.card padding="p-6 sm:p-8">
+    <div class="flex items-center justify-between gap-3 pb-5 mb-6 border-b border-border-subtle">
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-glow/35 bg-amber-glow/10 text-amber-glow">
+          <x-icon name="shield" :size="20" />
+        </span>
+        <span class="font-display text-sm font-semibold tracking-tight text-ink-primary truncate">FastCargo</span>
       </div>
+      <x-ui.badge :tone="$guardTone" dot size="sm">{{ strtoupper((string) $guard) }} Recovery</x-ui.badge>
     </div>
-  </div>
-</div>
-</body>
-</html>
 
+    <div class="mb-6">
+      <h1 class="font-display text-xl sm:text-2xl font-semibold tracking-tight text-ink-primary">
+        Reset Two-Factor Security
+      </h1>
+      <p class="mt-1.5 text-sm text-ink-secondary">
+        Lost your phone or authenticator app? Choose a verification channel to receive a 6-digit reset code.
+      </p>
+    </div>
+
+    @if($errors->any())
+      <x-ui.alert type="danger" :dismissible="false" class="mb-5">
+        <ul class="list-disc pl-4 space-y-1">
+          @foreach($errors->all() as $err)
+            <li>{{ $err }}</li>
+          @endforeach
+        </ul>
+      </x-ui.alert>
+    @endif
+
+    @if(session('success'))
+      <x-ui.alert type="success" :dismissible="false" class="mb-5">
+        {{ session('success') }}
+      </x-ui.alert>
+    @endif
+
+    <form action="{{ $sendRoute }}" method="POST" class="space-y-4">
+      @csrf
+      <fieldset class="space-y-2.5">
+        <legend class="fc-label">Select Delivery Channel</legend>
+
+        <label
+          for="channel_email"
+          class="flex items-center gap-3.5 min-h-[60px] rounded-xl border border-border-subtle bg-surface-0/75 p-3.5 cursor-pointer transition hover:border-border-strong has-[:checked]:border-cyan-glow has-[:checked]:bg-cyan-glow/10"
+        >
+          <input
+            type="radio"
+            name="channel"
+            id="channel_email"
+            value="EMAIL"
+            {{ old('channel', 'EMAIL') === 'EMAIL' ? 'checked' : '' }}
+            class="h-4 w-4 shrink-0 border-border-strong bg-canvas text-cyan-glow focus:ring-2 focus:ring-cyan-glow focus:ring-offset-2 focus:ring-offset-canvas"
+          >
+          <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-cyan-glow/30 bg-cyan-glow/10 text-cyan-glow">
+            <i class="fas fa-envelope" aria-hidden="true"></i>
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm font-semibold text-ink-primary">Email Verification</span>
+            <span class="block font-mono text-xs text-ink-secondary truncate">{{ $user->email }}</span>
+          </span>
+        </label>
+
+        <label
+          for="channel_wa"
+          class="flex items-center gap-3.5 min-h-[60px] rounded-xl border border-border-subtle bg-surface-0/75 p-3.5 transition {{ $hasPhone ? 'cursor-pointer hover:border-border-strong has-[:checked]:border-emerald-glow has-[:checked]:bg-emerald-glow/10' : 'opacity-50 cursor-not-allowed' }}"
+        >
+          <input
+            type="radio"
+            name="channel"
+            id="channel_wa"
+            value="WHATSAPP"
+            {{ old('channel') === 'WHATSAPP' && $hasPhone ? 'checked' : '' }}
+            {{ !$hasPhone ? 'disabled' : '' }}
+            class="h-4 w-4 shrink-0 border-border-strong bg-canvas text-emerald-glow focus:ring-2 focus:ring-emerald-glow focus:ring-offset-2 focus:ring-offset-canvas"
+          >
+          <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-emerald-glow/30 bg-emerald-glow/10 text-emerald-glow">
+            <i class="fab fa-whatsapp" aria-hidden="true"></i>
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="block text-sm font-semibold text-ink-primary">WhatsApp Instant OTP</span>
+            <span class="block font-mono text-xs text-ink-secondary truncate">
+              {{ $hasPhone ? $user->phone : 'No mobile phone registered' }}
+            </span>
+          </span>
+        </label>
+      </fieldset>
+
+      <x-ui.button type="submit" variant="primary" size="lg" icon="send" class="w-full mt-2">
+        Send 6-Digit Reset Code
+      </x-ui.button>
+    </form>
+
+    <x-slot:footer>
+      <div class="text-center">
+        <a
+          href="{{ $challengeRoute }}"
+          class="inline-flex min-h-[44px] items-center gap-1.5 px-2 text-xs font-semibold text-ink-secondary hover:text-cyan-glow transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow rounded-md"
+        >
+          <span aria-hidden="true">&larr;</span>
+          <span>Back to Authenticator Challenge</span>
+        </a>
+      </div>
+    </x-slot:footer>
+  </x-ui.card>
+</div>
+@endsection

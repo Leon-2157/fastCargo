@@ -1,69 +1,90 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
-  <title>Enter 2FA Reset Code — FastCargo</title>
-  <link rel="stylesheet" href="/assets/dashboard/bootstrap/css/bootstrap.min.css">
-  <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.12.0/css/all.css">
-  <link rel="stylesheet" href="/assets/dashboard/css/styles.min.css?v=2">
-</head>
-<body class="bg-gradient-primary" style="background: linear-gradient(135deg, #0e1526 0%, #1e3a8a 100%);">
-<div class="container">
-  <div class="row justify-content-center">
-    <div class="col-md-8 col-lg-6 col-xl-5">
-      <div class="card shadow-lg my-5 border-0 rounded-4 overflow-hidden">
-        <div class="card-body p-4 p-md-5 text-center">
-          <div class="mb-3 text-primary">
-            <i class="fas fa-shield-alt fa-3x"></i>
-          </div>
-          <h4 class="text-dark fw-bold mb-1">Enter Verification Code</h4>
-          <p class="text-muted small">
-            We sent a 6-digit verification code to your
-            <strong>{{ $channel === 'WHATSAPP' ? 'WhatsApp ('.$user->phone.')' : 'Email ('.$user->email.')' }}</strong>.
-          </p>
+@extends('layouts.auth')
 
-          @if($errors->any())
-            <div class="alert alert-danger small mb-3 text-start">
-              <ul class="mb-0 ps-3">
-                @foreach($errors->all() as $err)
-                  <li>{{ $err }}</li>
-                @endforeach
-              </ul>
-            </div>
-          @endif
+@section('title', 'Enter 2FA Reset Code | FastCargo')
 
-          @if(session('success'))
-            <div class="alert alert-success small mb-3 text-start">
-              <i class="fas fa-check-circle me-1"></i> {{ session('success') }}
-            </div>
-          @endif
-
-          <form action="{{ $verifyRoute }}" method="POST" class="mt-4">
-            @csrf
-            <div class="mb-4">
-              <label class="form-label small text-muted visually-hidden" for="code">6-Digit Code</label>
-              <input type="text" id="code" name="code" class="form-control form-control-lg text-center font-monospace fs-3 py-2" placeholder="000000" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" autocomplete="one-time-code" autofocus required>
-              <div class="form-text small text-muted mt-2">
-                Code expires in 10 minutes.
-              </div>
-            </div>
-
-            <button type="submit" class="btn btn-primary w-100 py-2 fw-bold">
-              <i class="fas fa-check-circle me-1"></i> Verify &amp; Reset 2FA
-            </button>
-          </form>
-
-          <div class="mt-4 text-center">
-            <a href="{{ $resendRoute }}" class="small text-decoration-none text-muted">
-              <i class="fas fa-redo me-1"></i> Didn't receive code? Change method or resend
-            </a>
-          </div>
-        </div>
+@section('content')
+@php
+  $guardTone = match ($guard ?? 'customer') {
+      'admin' => 'crimson',
+      'operator' => 'amber',
+      default => 'cyan',
+  };
+@endphp
+<div class="w-full max-w-md mx-auto">
+  <x-ui.card padding="p-6 sm:p-8">
+    <div class="flex items-center justify-between gap-3 pb-5 mb-6 border-b border-border-subtle">
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cyan-glow/35 bg-cyan-glow/10 text-cyan-glow">
+          <x-icon name="shield" :size="20" />
+        </span>
+        <span class="font-display text-sm font-semibold tracking-tight text-ink-primary truncate">FastCargo</span>
       </div>
+      <x-ui.badge :tone="$guardTone" dot size="sm">{{ strtoupper((string) $guard) }} Reset OTP</x-ui.badge>
     </div>
-  </div>
-</div>
-</body>
-</html>
 
+    <div class="mb-6 text-center">
+      <h1 class="font-display text-xl sm:text-2xl font-semibold tracking-tight text-ink-primary">
+        Enter Verification Code
+      </h1>
+      <p class="mt-1.5 text-sm text-ink-secondary leading-relaxed">
+        We sent a 6-digit verification code to your
+        <strong class="font-semibold text-ink-primary break-all">{{ $channel === 'WHATSAPP' ? 'WhatsApp ('.$user->phone.')' : 'Email ('.$user->email.')' }}</strong>.
+      </p>
+    </div>
+
+    @if($errors->any())
+      <x-ui.alert type="danger" :dismissible="false" class="mb-5">
+        <ul class="list-disc pl-4 space-y-1">
+          @foreach($errors->all() as $err)
+            <li>{{ $err }}</li>
+          @endforeach
+        </ul>
+      </x-ui.alert>
+    @endif
+
+    @if(session('success'))
+      <x-ui.alert type="success" :dismissible="false" class="mb-5">
+        {{ session('success') }}
+      </x-ui.alert>
+    @endif
+
+    <form action="{{ $verifyRoute }}" method="POST" class="space-y-5">
+      @csrf
+      <div>
+        <label for="code" class="fc-label text-center">6-Digit Verification Code</label>
+        <input
+          type="text"
+          id="code"
+          name="code"
+          inputmode="numeric"
+          pattern="[0-9]{6}"
+          maxlength="6"
+          autocomplete="one-time-code"
+          placeholder="000000"
+          autofocus
+          required
+          class="w-full min-h-[56px] rounded-xl border border-border-strong bg-canvas/90 px-4 py-3 text-center font-mono tabular-nums text-2xl sm:text-3xl font-semibold tracking-[0.45em] text-ink-primary placeholder:text-ink-muted/40 transition focus:border-cyan-glow focus:outline-none focus:ring-2 focus:ring-cyan-glow/25"
+        >
+        <p class="mt-2 text-center text-xs text-ink-muted">
+          Code expires in 10 minutes.
+        </p>
+      </div>
+
+      <x-ui.button type="submit" variant="primary" size="lg" icon="check" class="w-full">
+        Verify &amp; Reset 2FA
+      </x-ui.button>
+    </form>
+
+    <x-slot:footer>
+      <div class="text-center">
+        <a
+          href="{{ $resendRoute }}"
+          class="inline-flex min-h-[44px] items-center px-2 text-xs font-semibold text-ink-secondary hover:text-cyan-glow transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow rounded-md"
+        >
+          Didn't receive code? Change method or resend
+        </a>
+      </div>
+    </x-slot:footer>
+  </x-ui.card>
+</div>
+@endsection

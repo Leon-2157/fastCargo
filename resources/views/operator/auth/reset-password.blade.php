@@ -1,76 +1,96 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
-  <title>Set New Password — FastCargo Operator Terminal</title>
-  <link rel="stylesheet" href="/assets/dashboard/bootstrap/css/bootstrap.min.css">
-  <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.12.0/css/all.css">
-  <link rel="stylesheet" href="/assets/dashboard/css/styles.min.css?v=2">
-</head>
-<body class="bg-gradient-primary" style="background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);">
-<div class="container">
-  <div class="row justify-content-center">
-    <div class="col-md-8 col-lg-6 col-xl-5">
-      <div class="card shadow-lg my-5 border-0 rounded-4 overflow-hidden" style="background: #ffffff;">
-        <div class="card-body p-4 p-md-5">
-          <div class="text-center mb-4">
-            <div class="mb-2 text-warning">
-              <i class="fas fa-key fa-3x"></i>
-            </div>
-            <h4 class="text-dark fw-bold mb-1">Set Operator Password</h4>
-            <span class="text-muted small">Update credentials for FastCargo Terminal Operations</span>
-          </div>
+@extends('layouts.auth')
 
-          @if($errors->any())
-            <div class="alert alert-danger small mb-3">
-              <ul class="mb-0 ps-3">
-                @foreach($errors->all() as $err)
-                  <li>{{ $err }}</li>
-                @endforeach
-              </ul>
-            </div>
-          @endif
+@section('title', 'Set New Password | FastCargo Operator Terminal')
 
-          <form action="{{ route('operator.password.update', [], false) }}" method="POST" class="user">
-            @csrf
-            <input type="hidden" name="token" value="{{ $token }}">
-
-            <div class="mb-3">
-              <label class="form-label small text-muted" for="email">Operator Identifier Email</label>
-              <input class="form-control form-control-user" type="email" id="email" name="email" value="{{ old('email', $email) }}" required autocomplete="email" readonly>
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label small text-muted" for="password">New Password</label>
-              <input class="form-control form-control-user" type="password" id="password" name="password" placeholder="Minimum 8 characters" autocomplete="new-password" required autofocus>
-              <div class="form-text small" style="font-size: 11px;">Must be at least 8 characters with letters and numbers.</div>
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label small text-muted" for="password_confirmation">Confirm New Password</label>
-              <input class="form-control form-control-user" type="password" id="password_confirmation" name="password_confirmation" placeholder="Re-enter password" autocomplete="new-password" required>
-            </div>
-
-            <div class="p-3 bg-light rounded-3 mb-3 border text-muted" style="font-size: 12px;">
-              <i class="fas fa-lock text-warning me-1"></i>
-              <strong>Security Protocol:</strong> Terminal Operators are subject to mandatory Two-Factor Authentication (2FA) verification during sign-in.
-            </div>
-
-            <button class="btn btn-warning text-dark d-block w-100 btn-user py-2 fw-bold" type="submit">
-              <i class="fas fa-check-circle me-1"></i> Update Credentials &amp; Continue
-            </button>
-          </form>
-
-          <hr class="my-4">
-          <div class="text-center small">
-            <a href="{{ route('operator.login', [], false) }}" class="fw-bold text-dark">Return to Terminal Login</a>
-          </div>
-        </div>
+@section('content')
+<div class="w-full max-w-md mx-auto">
+  <x-ui.card padding="p-6 sm:p-8">
+    <div class="flex items-center justify-between gap-3 pb-5 mb-6 border-b border-border-subtle">
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-glow/35 bg-amber-glow/10 text-amber-glow">
+          <x-icon name="shield" :size="20" />
+        </span>
+        <span class="font-display text-sm font-semibold tracking-tight text-ink-primary truncate">FastCargo</span>
       </div>
+      <x-ui.badge tone="amber" size="sm">Terminal Key Rotation</x-ui.badge>
     </div>
-  </div>
-</div>
-</body>
-</html>
 
+    <div class="mb-6">
+      <h1 class="font-display text-xl sm:text-2xl font-semibold tracking-tight text-ink-primary">
+        Set Operator Password
+      </h1>
+      <p class="mt-1.5 text-sm text-ink-secondary">
+        Update credentials for FastCargo Terminal Operations.
+      </p>
+    </div>
+
+    @if($errors->any())
+      <x-ui.alert type="danger" :dismissible="false" class="mb-5">
+        <ul class="list-disc pl-4 space-y-1">
+          @foreach($errors->all() as $err)
+            <li>{{ $err }}</li>
+          @endforeach
+        </ul>
+      </x-ui.alert>
+    @endif
+
+    <form action="{{ route('operator.password.update', [], false) }}" method="POST" class="space-y-4">
+      @csrf
+      <input type="hidden" name="token" value="{{ $token }}">
+
+      <x-ui.input
+        id="email"
+        name="email"
+        type="email"
+        label="Operator Identifier Email"
+        :value="old('email', $email)"
+        autocomplete="email"
+        readonly
+        required
+        class="bg-surface-0/70 text-ink-secondary cursor-not-allowed opacity-85"
+      />
+
+      <x-ui.input
+        id="password"
+        name="password"
+        type="password"
+        label="New Password"
+        placeholder="Minimum 8 characters"
+        hint="Use at least 8 characters with letters and numbers."
+        autocomplete="new-password"
+        required
+        autofocus
+      />
+
+      <x-ui.input
+        id="password_confirmation"
+        name="password_confirmation"
+        type="password"
+        label="Confirm New Password"
+        placeholder="Re-enter password"
+        autocomplete="new-password"
+        required
+      />
+
+      <x-ui.alert type="warning" title="Security Protocol" :dismissible="false">
+        Terminal Operators remain subject to mandatory Two-Factor Authentication (2FA) verification during sign-in.
+      </x-ui.alert>
+
+      <x-ui.button type="submit" variant="amber" size="lg" icon="check" class="w-full">
+        Update Credentials &amp; Continue
+      </x-ui.button>
+    </form>
+
+    <x-slot:footer>
+      <div class="text-center">
+        <a
+          href="{{ route('operator.login', [], false) }}"
+          class="inline-flex min-h-[44px] items-center px-2 text-xs font-semibold text-amber-glow hover:text-ink-primary transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-glow rounded-md"
+        >
+          Return to Terminal Login
+        </a>
+      </div>
+    </x-slot:footer>
+  </x-ui.card>
+</div>
+@endsection

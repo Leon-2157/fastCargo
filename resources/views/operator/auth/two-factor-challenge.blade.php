@@ -1,61 +1,83 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
-  <title>Operator Terminal 2FA — FastCargo Enterprise</title>
-  <link rel="stylesheet" href="/assets/dashboard/bootstrap/css/bootstrap.min.css">
-  <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.12.0/css/all.css">
-  <link rel="stylesheet" href="/assets/dashboard/css/styles.min.css?v=2">
-</head>
-<body class="bg-gradient-primary" style="background: linear-gradient(135deg, #090e17 0%, #111827 100%);">
-<div class="container">
-  <div class="row justify-content-center">
-    <div class="col-md-8 col-lg-6 col-xl-5">
-      <div class="card shadow-lg my-5 border-0 rounded-4 overflow-hidden">
-        <div class="card-body p-4 p-md-5 text-center">
-          <div class="mb-3 text-warning">
-            <i class="fas fa-key fa-3x"></i>
-          </div>
-          <h4 class="text-dark fw-bold mb-1">Operator Security Challenge</h4>
-          <p class="text-muted small">Enter the 6-digit cryptographic TOTP code from your mobile authenticator to unlock the terminal.</p>
+@extends('layouts.auth')
 
-          @if($errors->any())
-            <div class="alert alert-danger small mb-3 text-start">
-              <ul class="mb-0 ps-3">
-                @foreach($errors->all() as $err)
-                  <li>{{ $err }}</li>
-                @endforeach
-              </ul>
-            </div>
-          @endif
+@section('title', 'Operator Terminal 2FA | FastCargo Enterprise')
 
-          <form action="{{ route('operator.2fa.verify', [], false) }}" method="POST">
-            @csrf
-            <div class="mb-4">
-              <label class="form-label small text-muted visually-hidden" for="code">6-Digit TOTP Code</label>
-              <input type="text" id="code" name="code" class="form-control form-control-lg text-center font-monospace fs-3 py-2" placeholder="000000" maxlength="6" autocomplete="one-time-code" autofocus required>
-            </div>
-            <button type="submit" class="btn btn-warning text-dark w-100 py-2 fw-bold">
-              Verify Operator Session
-            </button>
-          </form>
-
-          <div class="mt-3 text-center">
-            <a href="{{ route('operator.2fa.reset', [], false) }}" class="small text-decoration-none text-muted">
-              <i class="fas fa-question-circle me-1"></i> Lost your authenticator app? Reset 2FA
-            </a>
-          </div>
-
-          <form action="{{ route('operator.logout', [], false) }}" method="POST" class="mt-3">
-            @csrf
-            <button type="submit" class="btn btn-sm btn-link text-muted">Terminate Session</button>
-          </form>
-        </div>
+@section('content')
+<div class="w-full max-w-md mx-auto">
+  <x-ui.card padding="p-6 sm:p-8">
+    <div class="flex items-center justify-between gap-3 pb-5 mb-6 border-b border-border-subtle">
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-glow/35 bg-amber-glow/10 text-amber-glow">
+          <x-icon name="radar" :size="20" />
+        </span>
+        <span class="font-display text-sm font-semibold tracking-tight text-ink-primary truncate">FastCargo</span>
       </div>
+      <x-ui.badge tone="amber" dot size="sm">Terminal 2FA</x-ui.badge>
     </div>
-  </div>
-</div>
-</body>
-</html>
 
+    <div class="mb-6 text-center">
+      <h1 class="font-display text-xl sm:text-2xl font-semibold tracking-tight text-ink-primary">
+        Operator Security Challenge
+      </h1>
+      <p class="mt-1.5 text-sm text-ink-secondary">
+        Enter the 6-digit TOTP code from your mobile authenticator to unlock the terminal.
+      </p>
+    </div>
+
+    @if($errors->any())
+      <x-ui.alert type="danger" :dismissible="false" class="mb-5">
+        <ul class="list-disc pl-4 space-y-1">
+          @foreach($errors->all() as $err)
+            <li>{{ $err }}</li>
+          @endforeach
+        </ul>
+      </x-ui.alert>
+    @endif
+
+    <form action="{{ route('operator.2fa.verify', [], false) }}" method="POST" class="space-y-5">
+      @csrf
+      <div>
+        <label for="code" class="fc-label text-center">6-Digit TOTP Code</label>
+        <input
+          type="text"
+          id="code"
+          name="code"
+          inputmode="numeric"
+          pattern="[0-9]{6}"
+          maxlength="6"
+          autocomplete="one-time-code"
+          placeholder="000000"
+          autofocus
+          required
+          class="w-full min-h-[56px] rounded-xl border border-amber-glow/40 bg-canvas/90 px-4 py-3 text-center font-mono tabular-nums text-2xl sm:text-3xl font-semibold tracking-[0.45em] text-ink-primary placeholder:text-ink-muted/40 transition focus:border-amber-glow focus:outline-none focus:ring-2 focus:ring-amber-glow/25"
+        >
+      </div>
+
+      <x-ui.button type="submit" variant="amber" size="lg" icon="check" class="w-full">
+        Verify Operator Session
+      </x-ui.button>
+    </form>
+
+    <x-slot:footer>
+      <div class="flex flex-col items-center gap-1 text-center">
+        <a
+          href="{{ route('operator.2fa.reset', [], false) }}"
+          class="inline-flex min-h-[44px] items-center px-2 text-xs font-medium text-ink-secondary hover:text-amber-glow transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-glow rounded-md"
+        >
+          Lost your authenticator app? Reset 2FA
+        </a>
+
+        <form action="{{ route('operator.logout', [], false) }}" method="POST">
+          @csrf
+          <button
+            type="submit"
+            class="inline-flex min-h-[44px] items-center px-3 text-xs font-semibold text-ink-muted hover:text-[#FDA4AF] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-glow rounded-md"
+          >
+            Terminate Session
+          </button>
+        </form>
+      </div>
+    </x-slot:footer>
+  </x-ui.card>
+</div>
+@endsection

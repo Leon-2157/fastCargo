@@ -1,77 +1,103 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
-  <title>Operator Terminal Login — FastCargo Enterprise</title>
-  <link rel="stylesheet" href="/assets/dashboard/bootstrap/css/bootstrap.min.css">
-  <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.12.0/css/all.css">
-  <link rel="stylesheet" href="/assets/dashboard/css/styles.min.css?v=2">
-</head>
-<body class="bg-gradient-primary" style="background: linear-gradient(135deg, #090e17 0%, #111827 100%);">
-<div class="container">
-  <div class="row justify-content-center">
-    <div class="col-md-8 col-lg-6 col-xl-5">
-      <div class="card shadow-lg my-5 border-0 rounded-4 overflow-hidden" style="background: #ffffff;">
-        <div class="card-body p-4 p-md-5">
-          <div class="text-center mb-4">
-            <div class="mb-2 text-warning">
-              <i class="fas fa-network-wired fa-3x"></i>
-            </div>
-            <h4 class="text-dark fw-bold mb-1">Operator Hub Gateway</h4>
-            <span class="text-muted small">Restricted VPN Access Terminal &amp; Field Station</span>
-          </div>
+@extends('layouts.auth')
 
-          <div class="alert alert-warning bg-warning bg-opacity-10 border-warning border-opacity-25 small mb-3 text-dark">
-            <i class="fas fa-lock me-1"></i> Access monitored via WireGuard / VPN network signature.
-          </div>
+@section('title', 'Operator Terminal Login | FastCargo Enterprise')
 
-          @if(session('status'))
-            <div class="alert alert-success small mb-3">{{ session('status') }}</div>
-          @endif
-
-          @if($errors->any())
-            <div class="alert alert-danger small mb-3">
-              <ul class="mb-0 ps-3">
-                @foreach($errors->all() as $err)
-                  <li>{{ $err }}</li>
-                @endforeach
-              </ul>
-            </div>
-          @endif
-
-          <form action="{{ route('operator.login', [], false) }}" method="POST" class="user">
-            @csrf
-            <div class="mb-3">
-              <label class="form-label small text-muted" for="email">Operator Email / Work Identifier</label>
-              <input class="form-control form-control-user" type="email" id="email" name="email" value="{{ old('email') }}" placeholder="operator@fastcargo.com" autocomplete="email" required autofocus>
-            </div>
-            <div class="mb-3">
-              <label class="form-label small text-muted" for="password">Password</label>
-              <input class="form-control form-control-user" type="password" id="password" name="password" placeholder="••••••••" autocomplete="current-password" required>
-            </div>
-            <div class="mb-3 d-flex justify-content-between align-items-center">
-              <div class="form-check small">
-                <input class="form-check-input" type="checkbox" name="remember" id="rememberMe">
-                <label class="form-check-label" for="rememberMe">Remember Terminal</label>
-              </div>
-              <a href="{{ route('operator.password.request', [], false) }}" class="small text-warning text-decoration-none fw-semibold">Forgot Password?</a>
-            </div>
-
-            <button class="btn btn-warning text-dark d-block w-100 btn-user py-2 fw-bold" type="submit">
-              Authenticate Operator
-            </button>
-          </form>
-
-          <hr class="my-4">
-          <div class="text-center text-muted small">
-            Registration is by Invitation Only. Received a link from Admin? Open the link in your email to finalize setup.
-          </div>
-        </div>
+@section('content')
+<div class="w-full max-w-md mx-auto">
+  <x-ui.card padding="p-6 sm:p-8">
+    <div class="flex items-center justify-between gap-3 pb-5 mb-6 border-b border-border-subtle">
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-glow/35 bg-amber-glow/10 text-amber-glow">
+          <x-icon name="radar" :size="20" />
+        </span>
+        <span class="font-display text-sm font-semibold tracking-tight text-ink-primary truncate">FastCargo</span>
       </div>
+      <x-ui.badge tone="amber" dot size="sm">VPN Terminal</x-ui.badge>
     </div>
-  </div>
-</div>
-</body>
-</html>
 
+    <div class="mb-5">
+      <h1 class="font-display text-xl sm:text-2xl font-semibold tracking-tight text-ink-primary">
+        Operator Hub Gateway
+      </h1>
+      <p class="mt-1.5 text-sm text-ink-secondary">
+        Restricted VPN Access Terminal &amp; Field Station
+      </p>
+    </div>
+
+    <x-ui.alert type="warning" :dismissible="false" class="mb-5">
+      Access monitored via WireGuard / VPN network signature.
+    </x-ui.alert>
+
+    @if(session('status'))
+      <x-ui.alert type="success" :dismissible="false" class="mb-5">
+        {{ session('status') }}
+      </x-ui.alert>
+    @endif
+
+    @if($errors->any())
+      <x-ui.alert type="danger" :dismissible="false" class="mb-5">
+        <ul class="list-disc pl-4 space-y-1">
+          @foreach($errors->all() as $err)
+            <li>{{ $err }}</li>
+          @endforeach
+        </ul>
+      </x-ui.alert>
+    @endif
+
+    <form action="{{ route('operator.login', [], false) }}" method="POST" class="space-y-4">
+      @csrf
+
+      <x-ui.input
+        id="email"
+        name="email"
+        type="email"
+        label="Operator Email / Work Identifier"
+        :value="old('email')"
+        placeholder="operator@fastcargo.com"
+        autocomplete="email"
+        required
+        autofocus
+      />
+
+      <x-ui.input
+        id="password"
+        name="password"
+        type="password"
+        label="Password"
+        placeholder="Enter your password"
+        autocomplete="current-password"
+        required
+      />
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <label for="rememberMe" class="inline-flex min-h-[44px] items-center gap-2.5 text-xs font-medium text-ink-secondary cursor-pointer select-none">
+          <input
+            type="checkbox"
+            name="remember"
+            id="rememberMe"
+            class="h-4 w-4 rounded border-border-strong bg-canvas text-amber-glow focus:ring-2 focus:ring-amber-glow focus:ring-offset-2 focus:ring-offset-canvas"
+          >
+          <span>Remember Terminal</span>
+        </label>
+
+        <a
+          href="{{ route('operator.password.request', [], false) }}"
+          class="inline-flex min-h-[44px] items-center px-1 text-xs font-semibold text-amber-glow hover:text-ink-primary transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-glow rounded-md"
+        >
+          Forgot Password?
+        </a>
+      </div>
+
+      <x-ui.button type="submit" variant="amber" size="lg" class="w-full mt-2">
+        Authenticate Operator
+      </x-ui.button>
+    </form>
+
+    <x-slot:footer>
+      <p class="text-center text-xs text-ink-muted leading-relaxed">
+        Registration is by invitation only. Open the invitation link from your administrator to finalize onboarding.
+      </p>
+    </x-slot:footer>
+  </x-ui.card>
+</div>
+@endsection

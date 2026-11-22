@@ -1,90 +1,128 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
-  <title>Customer Registration — FastCargo Enterprise</title>
-  <link rel="stylesheet" href="/assets/dashboard/bootstrap/css/bootstrap.min.css">
-  <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.12.0/css/all.css">
-  <link rel="stylesheet" href="/assets/dashboard/css/styles.min.css?v=2">
-</head>
-<body class="bg-gradient-primary" style="background: linear-gradient(135deg, #0e1526 0%, #1e3a8a 100%);">
-<div class="container">
-  <div class="row justify-content-center">
-    <div class="col-md-9 col-lg-7 col-xl-6">
-      <div class="card shadow-lg my-5 border-0 rounded-4 overflow-hidden" style="background: #ffffff;">
-        <div class="card-body p-4 p-md-5">
-          <div class="text-center mb-4">
-            <div class="mb-2 text-primary">
-              <i class="fas fa-box-open fa-3x"></i>
-            </div>
-            <h4 class="text-dark fw-bold mb-1">Create Customer Account</h4>
-            <span class="text-muted small">Instant retail freight booking &amp; cross-border tracking</span>
-          </div>
+@extends('layouts.auth')
 
-          @if($errors->any())
-            <div class="alert alert-danger small mb-3">
-              <ul class="mb-0 ps-3">
-                @foreach($errors->all() as $err)
-                  <li>{{ $err }}</li>
-                @endforeach
-              </ul>
-            </div>
-          @endif
+@section('title', 'Customer Registration | FastCargo Portal')
 
-          <form action="{{ route('customer.register', [], false) }}" method="POST" class="user">
-            @csrf
-            <input type="hidden" name="browser_timezone" id="browserTimezone" value="">
-
-            <div class="mb-3">
-              <label class="form-label small text-muted" for="name">Full Name / Primary Contact</label>
-              <input class="form-control form-control-user" type="text" id="name" name="name" value="{{ old('name') }}" placeholder="John Doe" autocomplete="name" required autofocus>
-            </div>
-            <div class="mb-3">
-              <label class="form-label small text-muted" for="email">Email Address</label>
-              <input class="form-control form-control-user" type="email" id="email" name="email" value="{{ old('email') }}" placeholder="john@example.com" autocomplete="email" required>
-            </div>
-            <div class="mb-3">
-              <label class="form-label small text-muted" for="phone">Mobile / WhatsApp Number</label>
-              <input class="form-control form-control-user" type="text" id="phone" name="phone" value="{{ old('phone') }}" placeholder="+628123456789" autocomplete="tel" required>
-            </div>
-            <div class="row g-2 mb-3">
-              <div class="col-sm-6">
-                <label class="form-label small text-muted" for="password">Password (min 8 chars)</label>
-                <input class="form-control form-control-user" type="password" id="password" name="password" placeholder="••••••••" autocomplete="new-password" required>
-              </div>
-              <div class="col-sm-6">
-                <label class="form-label small text-muted" for="password_confirmation">Confirm Password</label>
-                <input class="form-control form-control-user" type="password" id="password_confirmation" name="password_confirmation" placeholder="••••••••" autocomplete="new-password" required>
-              </div>
-            </div>
-
-            <div class="alert alert-info bg-light border-0 small text-muted py-2 mb-3">
-              <i class="fas fa-shield-alt text-primary me-1"></i> 2-Factor Authentication (TOTP QR) setup will be required on your first login for cargo escrow security.
-            </div>
-
-            <button class="btn btn-primary d-block w-100 btn-user py-2 fw-bold" type="submit">
-              Register Customer Account
-            </button>
-          </form>
-
-          <hr class="my-4">
-          <div class="text-center small">
-            Already have an account?
-            <a href="{{ route('customer.login', [], false) }}" class="fw-bold text-primary">Sign In</a>
-          </div>
-        </div>
+@section('content')
+<div class="w-full max-w-lg mx-auto">
+  <x-ui.card padding="p-6 sm:p-8">
+    <div class="flex items-center justify-between gap-3 pb-5 mb-6 border-b border-border-subtle">
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cyan-glow/35 bg-cyan-glow/10 text-cyan-glow">
+          <x-icon name="box" :size="20" />
+        </span>
+        <span class="font-display text-sm font-semibold tracking-tight text-ink-primary truncate">FastCargo</span>
       </div>
+      <x-ui.badge tone="cyan" dot size="sm">Account Onboarding</x-ui.badge>
     </div>
-  </div>
-</div>
 
+    <div class="mb-6">
+      <h1 class="font-display text-xl sm:text-2xl font-semibold tracking-tight text-ink-primary">
+        Create Customer Account
+      </h1>
+      <p class="mt-1.5 text-sm text-ink-secondary">
+        Register for retail freight booking and live ASEAN corridor tracking.
+      </p>
+    </div>
+
+    @if($errors->any())
+      <x-ui.alert type="danger" :dismissible="false" class="mb-5">
+        <ul class="list-disc pl-4 space-y-1">
+          @foreach($errors->all() as $err)
+            <li>{{ $err }}</li>
+          @endforeach
+        </ul>
+      </x-ui.alert>
+    @endif
+
+    <form action="{{ route('customer.register', [], false) }}" method="POST" class="space-y-4">
+      @csrf
+      <input type="hidden" name="browser_timezone" id="browserTimezone" value="">
+
+      <x-ui.input
+        id="name"
+        name="name"
+        type="text"
+        label="Full Name / Primary Contact"
+        :value="old('name')"
+        placeholder="John Doe"
+        autocomplete="name"
+        required
+        autofocus
+      />
+
+      <x-ui.input
+        id="email"
+        name="email"
+        type="email"
+        label="Email Address"
+        :value="old('email')"
+        placeholder="john@example.com"
+        autocomplete="email"
+        required
+      />
+
+      <x-ui.input
+        id="phone"
+        name="phone"
+        type="text"
+        label="Mobile / WhatsApp Number"
+        :value="old('phone')"
+        placeholder="+628123456789"
+        autocomplete="tel"
+        required
+      />
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <x-ui.input
+          id="password"
+          name="password"
+          type="password"
+          label="Password (min 8 chars)"
+          placeholder="Minimum 8 characters"
+          autocomplete="new-password"
+          required
+        />
+
+        <x-ui.input
+          id="password_confirmation"
+          name="password_confirmation"
+          type="password"
+          label="Confirm Password"
+          placeholder="Re-enter password"
+          autocomplete="new-password"
+          required
+        />
+      </div>
+
+      <x-ui.alert type="info" :dismissible="false">
+        Two-Factor Authentication (TOTP QR) setup is required on first sign-in for cargo escrow protection.
+      </x-ui.alert>
+
+      <x-ui.button type="submit" variant="primary" size="lg" class="w-full">
+        Register Customer Account
+      </x-ui.button>
+    </form>
+
+    <x-slot:footer>
+      <div class="flex flex-wrap items-center justify-center gap-1 text-xs text-ink-secondary">
+        <span>Already have an account?</span>
+        <a
+          href="{{ route('customer.login', [], false) }}"
+          class="inline-flex min-h-[44px] items-center px-1.5 font-semibold text-cyan-glow hover:text-ink-primary transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow rounded-md"
+        >
+          Sign In
+        </a>
+      </div>
+    </x-slot:footer>
+  </x-ui.card>
+</div>
+@endsection
+
+@push('scripts')
 <script>
   try {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (tz) document.getElementById('browserTimezone').value = tz;
   } catch (e) {}
 </script>
-</body>
-</html>
-
+@endpush
