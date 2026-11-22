@@ -152,7 +152,7 @@ class DomainProxyReadinessTest extends TestCase
     public function test_admin_settings_and_invoice_pdf_render_configured_domain_and_billing_email(): void
     {
         $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
-        $invoice = AdmInvoice::with(['company', 'booking.route'])->firstOrFail();
+        $invoice = AdmInvoice::with(['user', 'booking.shipper', 'booking.route'])->firstOrFail();
 
         config([
             'app.domains.operator' => 'operator.leonproject.my.id',
@@ -167,7 +167,7 @@ class DomainProxyReadinessTest extends TestCase
         $response->assertSee('operator.leonproject.my.id');
         $response->assertDontSee('operator.fastcargo.local');
 
-        $pdfHtml = view('customer.invoice.pdf', ['invoice' => $invoice])->render();
+        $pdfHtml = view('customer.invoices.pdf', ['invoice' => $invoice])->render();
         $this->assertStringContainsString('billing@leonproject.my.id', $pdfHtml);
         $this->assertStringNotContainsString('billing@fastcargo.com', $pdfHtml);
     }
@@ -193,5 +193,22 @@ class DomainProxyReadinessTest extends TestCase
         $operatorRequest->setLaravelSession(app('session')->driver());
         $operatorResponse = $middleware->handle($operatorRequest, fn (): Response => new Response('OK'));
         $this->assertSame(route('operator.2fa.challenge'), $operatorResponse->headers->get('Location'));
+    }
+
+    /**
+     * Test .env.example contract matches deployment hardening rules (D01-03, D01-06, D05-01, D05-02).
+     */
+    public function test_env_example_matches_deployment_contract(): void
+    {
+        $envExamplePath = base_path('.env.example');
+        $this->assertFileExists($envExamplePath);
+
+        $content = file_get_contents($envExamplePath);
+        $this->assertStringContainsString('OPERATOR_IP_WHITELIST_ENABLED=false', $content);
+        $this->assertStringContainsString('SESSION_DOMAIN=null', $content);
+        $this->assertStringContainsString('PAYG_ENABLED=true', $content);
+        $this->assertStringContainsString('PAYG_SERVICE_URL=http://payg:8085', $content);
+        $this->assertStringContainsString('PAYG_SECRET=', $content);
+        $this->assertStringContainsString('CUSTOM_AI_BASE_URL=http://host.containers.internal:20128/v1', $content);
     }
 }

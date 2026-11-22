@@ -5,28 +5,26 @@ namespace Tests\Feature;
 use App\Modules\Shared\Models\AdmEscrowLedger;
 use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\AdmRevenueSplit;
-use App\Modules\Shared\Models\Company;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsOperatorProfile;
+use App\Modules\Shared\Models\PaymentTransaction;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\Route;
 use App\Modules\Shared\Models\User;
-use App\Modules\Shared\Services\DanaPaymentGatewayService;
 use App\Modules\Shared\Services\EscrowSettlementService;
+use App\Modules\Shared\Services\PayGPaymentGatewayService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
-class DanaPaymentAndEscrowTest extends TestCase
+class PayGEscrowAndEpodTest extends TestCase
 {
     use DatabaseTransactions;
 
     protected User $customer;
 
     protected User $operator;
-
-    protected Company $company;
 
     protected OpsCargoBooking $booking;
 
@@ -40,26 +38,17 @@ class DanaPaymentAndEscrowTest extends TestCase
 
         $this->customer = User::create([
             'id' => Str::uuid()->toString(),
-            'name' => 'Dana Customer',
-            'email' => 'customer_dana_'.Str::random(6).'@example.com',
+            'name' => 'PayG Customer',
+            'email' => 'customer_payg_'.Str::random(6).'@example.com',
             'password' => bcrypt('password123'),
             'role' => 'CUSTOMER',
             'phone' => '628123456789',
         ]);
 
-        $this->company = Company::create([
-            'id' => Str::uuid()->toString(),
-            'user_id' => $this->customer->id,
-            'company_name' => 'PT Dana Test Logistics',
-            'company_address' => 'Jakarta, Indonesia',
-            'npwp' => '01.234.567.8-012.000',
-            'nib' => '1234567890123',
-        ]);
-
         $this->operator = User::create([
             'id' => Str::uuid()->toString(),
-            'name' => 'Dana Operator',
-            'email' => 'operator_dana_'.Str::random(6).'@example.com',
+            'name' => 'PayG Operator',
+            'email' => 'operator_payg_'.Str::random(6).'@example.com',
             'password' => bcrypt('password123'),
             'role' => 'OPERATOR',
         ]);
@@ -77,7 +66,7 @@ class DanaPaymentAndEscrowTest extends TestCase
         $profile = OpsOperatorProfile::create([
             'id' => Str::uuid()->toString(),
             'user_id' => $this->operator->id,
-            'employee_id' => 'EMP-DANA-01',
+            'employee_id' => 'EMP-PAYG-01',
             'assigned_hub_id' => $dest->id,
             'is_on_duty' => true,
         ]);
@@ -89,9 +78,8 @@ class DanaPaymentAndEscrowTest extends TestCase
 
         $this->booking = OpsCargoBooking::create([
             'id' => Str::uuid()->toString(),
-            'tracking_number' => 'RPN-20261112-DANA',
+            'tracking_number' => 'RPN-20261112-PAYG',
             'shipper_id' => $this->customer->id,
-            'company_id' => $this->company->id,
             'route_id' => $route->id,
             'booking_type' => 'RETAIL_LCL',
             'cargo_type' => 'GENERAL_CARGO',
@@ -104,8 +92,8 @@ class DanaPaymentAndEscrowTest extends TestCase
 
         $this->invoice = AdmInvoice::create([
             'id' => Str::uuid()->toString(),
-            'invoice_number' => 'INV-20261112-DANA',
-            'company_id' => $this->company->id,
+            'invoice_number' => 'INV-20261112-PAYG',
+            'user_id' => $this->customer->id,
             'cargo_booking_id' => $this->booking->id,
             'total_invoice_amount' => 10000000,
             'payment_status' => 'UNPAID',
@@ -113,10 +101,10 @@ class DanaPaymentAndEscrowTest extends TestCase
         ]);
     }
 
-    public function test_dana_service_generates_valid_qris_svg_and_pending_transaction(): void
+    public function test_payg_service_generates_valid_qris_svg_and_pending_transaction(): void
     {
-        $service = app(DanaPaymentGatewayService::class);
-        $qris = $service->generateQrisCheckout($this->invoice, $this->customer);
+        $service = app(PayGPaymentGatewayService::class);
+        $qris = $service->generateCheckout($this->invoice, $this->customer);
 
         $this->assertArrayHasKey('transaction_ref', $qris);
         $this->assertArrayHasKey('qr_svg', $qris);
@@ -125,33 +113,44 @@ class DanaPaymentAndEscrowTest extends TestCase
 
         $this->assertDatabaseHas('payment_transactions', [
             'invoice_id' => $this->invoice->id,
-            'payment_gateway' => 'DANA',
+            'payment_gateway' => 'SGPAY',
             'payment_status' => 'PENDING',
             'transaction_ref' => $qris['transaction_ref'],
         ]);
     }
 
-    public function test_dana_webhook_settlement_updates_invoice_and_funds_escrow(): void
+    public function test_payg_webhook_settlement_updates_invoice_and_funds_escrow(): void
     {
-        $service = app(DanaPaymentGatewayService::class);
-        $qris = $service->generateQrisCheckout($this->invoice, $this->customer);
+        $service = app(PayGPaymentGatewayService::class);
+        $qris = $service->generateCheckout($this->invoice, $this->customer);
 
-        $response = $this->postJson('http://fastcargo.local/api/webhooks/dana', [
-            'originalPartnerReferenceNo' => $qris['transaction_ref'],
-            'latestTransactionStatus' => '00',
-            'amount' => [
-                'value' => '10000000.00',
-                'currency' => 'IDR',
-            ],
-            'additionalInfo' => [
-                'rrn' => '998877665544',
-            ],
+        $content = json_encode([
+            'event' => 'payment.settled',
+            'transaction_ref' => $qris['transaction_ref'],
+            'status' => 'SETTLEMENT',
+            'amount' => 10000000,
+            'currency' => 'IDR',
         ]);
+
+        $response = $this->call(
+            'POST',
+            'http://fastcargo.local/api/internal/payg/webhook',
+            [],
+            [],
+            [],
+            [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_X_PAYG_SIGNATURE' => 'sha256='.hash_hmac('sha256', $content, config('payg.secret')),
+                'HTTP_X_PAYG_TIMESTAMP' => now()->toIso8601String(),
+            ],
+            $content
+        );
 
         $response->assertStatus(200);
         $response->assertJson([
-            'responseCode' => '2002500',
-            'responseMessage' => 'Successful',
+            'success' => true,
+            'transaction_ref' => $qris['transaction_ref'],
+            'settlement_status' => 'PAID_SETTLED',
         ]);
 
         $this->invoice->refresh();
@@ -170,10 +169,10 @@ class DanaPaymentAndEscrowTest extends TestCase
 
     public function test_escrow_milestone_releases_and_revenue_split(): void
     {
-        $service = app(DanaPaymentGatewayService::class);
+        $service = app(PayGPaymentGatewayService::class);
         $escrowService = app(EscrowSettlementService::class);
 
-        $qris = $service->generateQrisCheckout($this->invoice, $this->customer);
+        $qris = $service->generateCheckout($this->invoice, $this->customer);
         $service->processSettlement($qris['transaction_ref']);
 
         // Milestone 1: GATE_IN (30%)
@@ -202,22 +201,20 @@ class DanaPaymentAndEscrowTest extends TestCase
     public function test_customer_invoice_show_displays_qris_and_simulation_works(): void
     {
         $response = $this->actingAs($this->customer, 'customer')
-            ->withSession(['two_factor_verified' => true])
+            ->withSession(['customer_two_factor_verified' => true])
             ->get("http://customer.fastcargo.local/invoices/{$this->invoice->id}");
 
         $response->assertStatus(200);
-        $response->assertSee('SGpay Direct QRIS');
+        $response->assertSee('Direct QRIS Gateway');
         $response->assertSee('FASTCARGO ASEAN LOGISTICS');
         $response->assertSee('3-Stage Escrow Protection');
         $response->assertDontSee('SociaBuzz');
+        $response->assertDontSee('Simulate Instant Pay');
 
-        // Execute payment simulation via POST
-        $payResponse = $this->actingAs($this->customer, 'customer')
-            ->withSession(['two_factor_verified' => true])
-            ->withHeader('Sec-Fetch-Site', 'same-origin')
-            ->post("http://customer.fastcargo.local/invoices/{$this->invoice->id}/pay");
-
-        $payResponse->assertRedirect("http://customer.fastcargo.local/invoices/{$this->invoice->id}");
+        // Settle active pending QRIS transaction via PayG gateway
+        $pendingTx = PaymentTransaction::where('invoice_id', $this->invoice->id)->latest('created_at')->firstOrFail();
+        $result = app(PayGPaymentGatewayService::class)->processSettlement($pendingTx->transaction_ref);
+        $this->assertTrue($result['success']);
 
         $this->invoice->refresh();
         $this->assertEquals('PAID_SETTLED', $this->invoice->payment_status);
@@ -226,13 +223,13 @@ class DanaPaymentAndEscrowTest extends TestCase
     public function test_operator_epod_submission_finalizes_delivery_and_releases_escrow(): void
     {
         // First fund escrow
-        $service = app(DanaPaymentGatewayService::class);
-        $qris = $service->generateQrisCheckout($this->invoice, $this->customer);
+        $service = app(PayGPaymentGatewayService::class);
+        $qris = $service->generateCheckout($this->invoice, $this->customer);
         $service->processSettlement($qris['transaction_ref']);
 
         // Post ePOD
         $response = $this->actingAs($this->operator, 'operator')
-            ->withSession(['two_factor_verified' => true])
+            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/epod/{$this->booking->id}", [
                 'recipient_name' => 'Ahmad Suhendra',

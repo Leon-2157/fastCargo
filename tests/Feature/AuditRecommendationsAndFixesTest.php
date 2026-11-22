@@ -1,0 +1,541 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Jobs\DispatchLegTelemetryJob;
+use App\Jobs\SendWhatsAppNotification;
+use App\Modules\Customer\Livewire\BookingWizard;
+use App\Modules\Operator\Services\LegExecutionService;
+use App\Modules\Shared\Middleware\ResolvePortalSessionCookie;
+use App\Modules\Shared\Models\AdmEscrowLedger;
+use App\Modules\Shared\Models\AdmInvoice;
+use App\Modules\Shared\Models\AdmLegPayout;
+use App\Modules\Shared\Models\AdmRevenueSplit;
+use App\Modules\Shared\Models\OpsCargoBooking;
+use App\Modules\Shared\Models\OpsIncidentEscalation;
+use App\Modules\Shared\Models\OpsManifest;
+use App\Modules\Shared\Models\OpsOperatorProfile;
+use App\Modules\Shared\Models\OpsShipmentLeg;
+use App\Modules\Shared\Models\PaymentTransaction;
+use App\Modules\Shared\Models\Port;
+use App\Modules\Shared\Models\User;
+use App\Modules\Shared\Services\EscrowSettlementService;
+use App\Modules\Shared\Services\PayGPaymentGatewayService;
+use App\Modules\Shared\Services\RoutingEngineService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class AuditRecommendationsAndFixesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed();
+    }
+
+    public function test_sec01_portal_hosts_receive_isolated_session_cookies_without_wildcard_domain(): void
+    {
+        $this->assertSame('fastcargo_admin_session', ResolvePortalSessionCookie::cookieNameForHost('admin.fastcargo.local'));
+        $this->assertSame('fastcargo_operator_session', ResolvePortalSessionCookie::cookieNameForHost('operator.leonproject.my.id'));
+        $this->assertSame('fastcargo_customer_session', ResolvePortalSessionCookie::cookieNameForHost('customer.fastcargo.local'));
+        $this->assertSame('fastcargo_session', ResolvePortalSessionCookie::cookieNameForHost('fastcargo.local'));
+
+        $cases = [
+            'http://customer.fastcargo.local/login' => 'fastcargo_customer_session',
+            'http://operator.fastcargo.local/login' => 'fastcargo_operator_session',
+            'http://admin.fastcargo.local/login' => 'fastcargo_admin_session',
+            'http://fastcargo.local/' => 'fastcargo_session',
+        ];
+
+        foreach ($cases as $url => $expectedCookie) {
+            $resp = $this->get($url);
+            $resp->assertStatus(200);
+
+            $matchingCookie = collect($resp->headers->getCookies())
+                ->first(fn ($cookie): bool => $cookie->getName() === $expectedCookie);
+
+            $this->assertNotNull($matchingCookie, "Expected isolated session cookie {$expectedCookie} on {$url}");
+            $this->assertNull($matchingCookie->getDomain(), "Session cookie {$expectedCookie} must not set shared wildcard domain");
+        }
+    }
+
+    public function test_sec01_admin_failed_non_admin_login_does_not_invalidate_entire_session(): void
+    {
+        $customer = User::where('email', 'customer@example.com')->firstOrFail();
+
+        $response = $this->withSession(['customer_two_factor_verified' => true])
+            ->withHeader('Sec-Fetch-Site', 'same-origin')
+            ->post('http://admin.fastcargo.local/login', [
+                'login' => $customer->email,
+                'password' => 'password',
+            ]);
+
+        $response->assertRedirect();
+        $this->assertTrue((bool) session('customer_two_factor_verified'));
+        $this->assertNull(session('admin_two_factor_verified'));
+    }
+
+    public function test_public_tracking_uuid_comparison_does_not_redirect_other_logged_in_customer(): void
+    {
+        $owner = User::where('email', 'customer@example.com')->firstOrFail();
+        $otherCustomer = User::create([
+            'name' => 'Another Customer',
+            'email' => 'other-customer@example.com',
+            'password' => Hash::make('password'),
+            'user_type' => 'RETAIL_CUSTOMER',
+            'status' => 'ACTIVE',
+            'email_verified_at' => now(),
+        ]);
+
+        $booking = OpsCargoBooking::create([
+            'tracking_number' => 'RPN-UUID-CHECK-01',
+            'shipper_id' => $owner->id,
+            'service_tier' => 'REGULAR',
+            'origin_hub_id' => 'IDJKT',
+            'destination_hub_id' => 'SGSIN',
+            'origin_address' => 'Private Warehouse North Jakarta',
+            'cargo_type' => 'GENERAL_CARGO',
+            'total_weight_kg' => 50,
+            'total_volume_cbm' => 0.4,
+            'declared_goods_value' => 5000000,
+            'cargo_status' => OpsCargoBooking::STATUS_BOOKED,
+        ]);
+
+        // Different customer hitting /track/{resi} on customer domain MUST NOT redirect to owner's tracking view.
+        $this->actingAs($otherCustomer, 'customer')
+            ->withSession(['customer_two_factor_verified' => true])
+            ->get("http://customer.fastcargo.local/track/{$booking->tracking_number}")
+            ->assertStatus(200)
+            ->assertDontSee('Private Warehouse North Jakarta');
+
+        // Actual owner hitting /track/{resi} on customer domain DOES redirect.
+        $this->actingAs($owner, 'customer')
+            ->withSession(['customer_two_factor_verified' => true])
+            ->get("http://customer.fastcargo.local/track/{$booking->tracking_number}")
+            ->assertRedirect(route('customer.tracking.show', $booking->id));
+    }
+
+    public function test_telemetry_job_and_leg_execution_halt_on_failed_hold_or_frozen_bookings(): void
+    {
+        Queue::fake();
+
+        $engine = app(RoutingEngineService::class);
+        $legService = app(LegExecutionService::class);
+        $customer = User::where('email', 'customer@example.com')->firstOrFail();
+        $idOn = OpsOperatorProfile::where('scope_level', OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR)->where('country_code', 'ID')->firstOrFail();
+
+        $jkt = Port::findOrFail('IDJKT');
+        $bkk = Port::findOrFail('THBKK');
+        $plan = $engine->planRoute($jkt, $bkk, 'REGULAR', 'GENERAL_CARGO', 100, 0.8);
+
+        $booking = OpsCargoBooking::create([
+            'tracking_number' => 'RPN-HALT-GUARD-01',
+            'shipper_id' => $customer->id,
+            'service_tier' => 'REGULAR',
+            'origin_hub_id' => 'IDJKT',
+            'destination_hub_id' => 'THBKK',
+            'cargo_type' => 'GENERAL_CARGO',
+            'total_weight_kg' => 100,
+            'total_volume_cbm' => 0.8,
+            'declared_goods_value' => 10000000,
+            'cargo_status' => OpsCargoBooking::STATUS_FAILED,
+        ]);
+        $legs = $engine->persistLegsForBooking($booking, $plan['legs']);
+
+        $invoice = AdmInvoice::create([
+            'invoice_number' => 'INV-HALT-01',
+            'user_id' => $customer->id,
+            'cargo_booking_id' => $booking->id,
+            'total_invoice_amount' => $plan['total_fee_idr'],
+            'currency' => 'IDR',
+            'due_date' => now()->addDays(5)->toDateString(),
+            'payment_status' => AdmInvoice::STATUS_PAID_SETTLED,
+            'paid_at' => now(),
+        ]);
+        $escrow = app(EscrowSettlementService::class)->fundEscrowFromPaidInvoice($invoice);
+
+        $leg1 = $legs->get(0);
+        $leg2 = $legs->get(1);
+        $leg3 = $legs->get(2);
+        $leg2->update(['status' => OpsShipmentLeg::STATUS_FAILED]);
+
+        // Job & autoStartBooking must refuse to run or advance past FAILED booking/leg.
+        $this->assertNull($legService->autoStartBooking($booking->fresh()));
+        (new DispatchLegTelemetryJob($leg1->id, 5, 5))->handle();
+        $this->assertSame(OpsCargoBooking::STATUS_FAILED, $booking->fresh()->cargo_status);
+        $this->assertSame(AdmEscrowLedger::STATUS_HELD_IN_ESCROW, $escrow->fresh()->escrow_status);
+        $this->assertSame(OpsShipmentLeg::STATUS_ASSIGNED, $leg3->fresh()->status);
+
+        // Even if booking temporarily wasn't marked FAILED, a FAILED intermediate leg stops chain completion.
+        $booking->update(['cargo_status' => OpsCargoBooking::STATUS_IN_TRANSIT]);
+        $leg1->update(['status' => OpsShipmentLeg::STATUS_IN_TRANSIT]);
+        (new DispatchLegTelemetryJob($leg1->id, 5, 5))->handle();
+        $this->assertSame(OpsShipmentLeg::STATUS_IN_TRANSIT, $leg1->fresh()->status);
+        $this->assertSame(OpsShipmentLeg::STATUS_ASSIGNED, $leg3->fresh()->status);
+
+        // Weather hold & Dispute Frozen also halt telemetry and manual dispatch.
+        $leg2->update(['status' => OpsShipmentLeg::STATUS_ASSIGNED]);
+        $booking->update(['cargo_status' => OpsCargoBooking::STATUS_WEATHER_HOLD]);
+        (new DispatchLegTelemetryJob($leg1->id, 5, 5))->handle();
+        $this->assertSame(OpsShipmentLeg::STATUS_IN_TRANSIT, $leg1->fresh()->status);
+
+        try {
+            $legService->dispatchLeg($leg2->fresh(), $idOn);
+            $this->fail('Expected dispatchLeg to block WEATHER_HOLD booking');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('leg', $e->errors());
+        }
+
+        $booking->update(['cargo_status' => OpsCargoBooking::STATUS_BOOKED]);
+        $escrow->update(['escrow_status' => AdmEscrowLedger::STATUS_DISPUTE_FROZEN]);
+        (new DispatchLegTelemetryJob($leg1->id, 5, 5))->handle();
+        $this->assertSame(OpsShipmentLeg::STATUS_IN_TRANSIT, $leg1->fresh()->status);
+    }
+
+    public function test_bus01_full_refund_workflow_updates_ledger_blocks_downstream_ops_and_renders_views(): void
+    {
+        Queue::fake();
+
+        $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
+        $customer = User::where('email', 'customer@example.com')->firstOrFail();
+        $jktOperator = User::where('email', 'operator@fastcargo.com')->firstOrFail();
+        $jktProfile = $jktOperator->operatorProfile;
+
+        $customer->update(['phone' => '+6281234500099']);
+
+        $engine = app(RoutingEngineService::class);
+        $jkt = Port::findOrFail('IDJKT');
+        $sin = Port::findOrFail('SGSIN');
+        $plan = $engine->planRoute($jkt, $sin, 'REGULAR', 'GENERAL_CARGO', 50, 0.5);
+
+        $booking = OpsCargoBooking::create([
+            'tracking_number' => 'RPN-REFUND-FULL-01',
+            'shipper_id' => $customer->id,
+            'service_tier' => 'REGULAR',
+            'origin_hub_id' => 'IDJKT',
+            'destination_hub_id' => 'SGSIN',
+            'cargo_type' => 'GENERAL_CARGO',
+            'total_weight_kg' => 50,
+            'total_volume_cbm' => 0.5,
+            'declared_goods_value' => 10000000,
+            'cargo_status' => OpsCargoBooking::STATUS_FAILED,
+            'assigned_operator_id' => $jktProfile->id,
+        ]);
+        $legs = $engine->persistLegsForBooking($booking, $plan['legs']);
+        $legs->first()->update(['status' => OpsShipmentLeg::STATUS_FAILED]);
+
+        $invoice = AdmInvoice::create([
+            'invoice_number' => 'INV-REFUND-FULL-01',
+            'user_id' => $customer->id,
+            'cargo_booking_id' => $booking->id,
+            'total_invoice_amount' => 5000000.00,
+            'currency' => 'IDR',
+            'due_date' => now()->addDays(7)->toDateString(),
+            'payment_status' => AdmInvoice::STATUS_PAID_SETTLED,
+            'paid_at' => now(),
+        ]);
+        $escrow = app(EscrowSettlementService::class)->fundEscrowFromPaidInvoice($invoice);
+
+        $incident = OpsIncidentEscalation::create([
+            'id' => Str::uuid()->toString(),
+            'incident_ticket_no' => 'INC-REFUND-001',
+            'cargo_booking_id' => $booking->id,
+            'reporter_operator_id' => $jktProfile->id,
+            'incident_type' => 'CUSTOMS_SEIZURE',
+            'requested_amount' => 1200000.00,
+            'approval_status' => OpsIncidentEscalation::STATUS_PENDING_REVIEW,
+            'admin_notes' => 'Official customs seizure exception.',
+        ]);
+
+        // Admin approves full refund
+        $this->actingAs($admin, 'admin')
+            ->withSession(['admin_two_factor_verified' => true])
+            ->withHeader('Sec-Fetch-Site', 'same-origin')
+            ->post("http://admin.fastcargo.local/incidents/{$incident->id}/refund", [
+                'admin_notes' => 'Full refund authorized after seizure verification.',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $invoice->refresh();
+        $escrow->refresh();
+        $incident->refresh();
+
+        $this->assertSame(AdmInvoice::STATUS_REFUNDED, $invoice->payment_status);
+        $this->assertNotNull($invoice->refunded_at);
+        $this->assertNotNull($invoice->refund_transaction_ref);
+        $this->assertSame(5000000.00, (float) $invoice->refunded_amount);
+
+        $this->assertSame(AdmEscrowLedger::STATUS_REFUNDED, $escrow->escrow_status);
+        $this->assertSame($invoice->refund_transaction_ref, $escrow->refund_transaction_ref);
+        $this->assertSame(5000000.00, (float) $escrow->refunded_amount);
+        $this->assertSame(OpsIncidentEscalation::STATUS_APPROVED_REFUND, $incident->approval_status);
+
+        $this->assertDatabaseHas('payment_transactions', [
+            'invoice_id' => $invoice->id,
+            'transaction_ref' => $invoice->refund_transaction_ref,
+            'payment_status' => PaymentTransaction::STATUS_REFUNDED,
+        ]);
+
+        Queue::assertPushed(SendWhatsAppNotification::class, fn ($job): bool => $job->contextTag === 'customer_escrow_refund');
+
+        // Downstream guards: cannot double-refund, cannot markPaid, cannot generate QRIS, cannot log ePOD or tracking milestone
+        $this->actingAs($admin, 'admin')
+            ->withSession(['admin_two_factor_verified' => true])
+            ->withHeader('Sec-Fetch-Site', 'same-origin')
+            ->post("http://admin.fastcargo.local/invoices/{$invoice->id}/mark-paid")
+            ->assertSessionHas('warning');
+        $this->assertSame(AdmInvoice::STATUS_REFUNDED, $invoice->fresh()->payment_status);
+
+        $this->assertNull(app(PayGPaymentGatewayService::class)->resolveOrGenerateCheckout($invoice, $customer));
+
+        $this->actingAs($jktOperator, 'operator')
+            ->withSession(['operator_two_factor_verified' => true])
+            ->withHeader('Sec-Fetch-Site', 'same-origin')
+            ->post("http://operator.fastcargo.local/epod/{$booking->id}", [
+                'recipient_name' => 'Test',
+                'recipient_phone' => '628111111111',
+                'latitude' => -6.1,
+                'longitude' => 106.8,
+            ])
+            ->assertSessionHas('error');
+        $this->assertSame(OpsCargoBooking::STATUS_FAILED, $booking->fresh()->cargo_status);
+
+        $this->actingAs($jktOperator, 'operator')
+            ->withSession(['operator_two_factor_verified' => true])
+            ->withHeader('Sec-Fetch-Site', 'same-origin')
+            ->post("http://operator.fastcargo.local/tracking/{$booking->id}/event", [
+                'event_name' => 'Attempted post-refund milestone',
+                'current_status' => 'SAILING',
+                'latitude' => -6.1,
+                'longitude' => 106.8,
+            ])
+            ->assertSessionHas('error');
+
+        // Hub operator booking inspection remains accessible (no 404), hides ePOD & mutation actions, and blocks manifest consolidation
+        $this->actingAs($jktOperator, 'operator')
+            ->withSession(['operator_two_factor_verified' => true])
+            ->get("http://operator.fastcargo.local/bookings/{$booking->id}")
+            ->assertStatus(200)
+            ->assertSee('REFUNDED')
+            ->assertSee('Escrow &amp; Invoice Status', false)
+            ->assertDontSee('Awaiting Settlement')
+            ->assertDontSee('ePOD Terminal');
+
+        $manifest = OpsManifest::create([
+            'id' => Str::uuid()->toString(),
+            'manifest_number' => 'MMK-GUARD-001',
+            'origin_port_id' => 'IDJKT',
+            'destination_port_id' => 'SGSIN',
+            'vessel_or_vehicle_name' => 'MV Guard',
+            'voyage_number' => 'V-01',
+            'departure_eta' => now()->addDay(),
+            'arrival_eta' => now()->addDays(3),
+            'status' => OpsManifest::STATUS_PREPARING,
+        ]);
+
+        $this->actingAs($jktOperator, 'operator')
+            ->withSession(['operator_two_factor_verified' => true])
+            ->withHeader('Sec-Fetch-Site', 'same-origin')
+            ->post("http://operator.fastcargo.local/manifests/{$manifest->id}/assign-leg", [
+                'shipment_leg_id' => $legs->first()->id,
+                'container_serial_number' => 'FCGU1234567',
+                'container_type' => 'DRY_20FT',
+            ])
+            ->assertSessionHas('error');
+
+        // Re-running fundEscrowFromPaidInvoice must never revert REFUNDED escrow back to HELD_IN_ESCROW
+        $escrowAfterReFund = app(EscrowSettlementService::class)->fundEscrowFromPaidInvoice($invoice);
+        $this->assertSame(AdmEscrowLedger::STATUS_REFUNDED, $escrowAfterReFund?->escrow_status);
+
+        // Customer & Admin invoice views & PDF show REFUNDED (not UNPAID or QRIS)
+        $this->actingAs($customer, 'customer')
+            ->withSession(['customer_two_factor_verified' => true])
+            ->get("http://customer.fastcargo.local/invoices/{$invoice->id}")
+            ->assertStatus(200)
+            ->assertSee('Full Escrow Refund Issued')
+            ->assertSee($invoice->refund_transaction_ref)
+            ->assertDontSee('Regenerate QR Code');
+
+        $pdfHtml = view('customer.invoices.pdf', ['invoice' => $invoice->load(['user.addresses', 'booking'])])->render();
+        $this->assertStringContainsString('REFUNDED', $pdfHtml);
+        $this->assertStringNotContainsString('UNPAID / OUTSTANDING', $pdfHtml);
+
+        $this->actingAs($admin, 'admin')
+            ->withSession(['admin_two_factor_verified' => true])
+            ->get("http://admin.fastcargo.local/invoices/{$invoice->id}")
+            ->assertStatus(200)
+            ->assertSee($invoice->refund_transaction_ref)
+            ->assertDontSee('Authorize Manual Settlement');
+    }
+
+    public function test_bus01_demurrage_and_partial_refund_allocates_payout_and_refunds_remainder(): void
+    {
+        Queue::fake();
+
+        $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
+        $customer = User::where('email', 'customer@example.com')->firstOrFail();
+        $jktOperator = User::where('email', 'operator@fastcargo.com')->firstOrFail();
+        $jktProfile = $jktOperator->operatorProfile;
+
+        $customer->update(['phone' => '+6281234500088']);
+
+        $engine = app(RoutingEngineService::class);
+        $jkt = Port::findOrFail('IDJKT');
+        $sin = Port::findOrFail('SGSIN');
+        $plan = $engine->planRoute($jkt, $sin, 'REGULAR', 'GENERAL_CARGO', 50, 0.5);
+
+        $booking = OpsCargoBooking::create([
+            'tracking_number' => 'RPN-DEMURRAGE-01',
+            'shipper_id' => $customer->id,
+            'service_tier' => 'REGULAR',
+            'origin_hub_id' => 'IDJKT',
+            'destination_hub_id' => 'SGSIN',
+            'cargo_type' => 'GENERAL_CARGO',
+            'total_weight_kg' => 50,
+            'total_volume_cbm' => 0.5,
+            'declared_goods_value' => 10000000,
+            'cargo_status' => OpsCargoBooking::STATUS_FAILED,
+            'assigned_operator_id' => $jktProfile->id,
+        ]);
+        $legs = $engine->persistLegsForBooking($booking, $plan['legs']);
+        $failedLeg = $legs->first();
+        $failedLeg->update(['status' => OpsShipmentLeg::STATUS_FAILED]);
+
+        $invoice = AdmInvoice::create([
+            'invoice_number' => 'INV-DEMURRAGE-01',
+            'user_id' => $customer->id,
+            'cargo_booking_id' => $booking->id,
+            'total_invoice_amount' => 4000000.00,
+            'currency' => 'IDR',
+            'due_date' => now()->addDays(7)->toDateString(),
+            'payment_status' => AdmInvoice::STATUS_PAID_SETTLED,
+            'paid_at' => now(),
+        ]);
+        $escrow = app(EscrowSettlementService::class)->fundEscrowFromPaidInvoice($invoice);
+
+        $incident = OpsIncidentEscalation::create([
+            'id' => Str::uuid()->toString(),
+            'incident_ticket_no' => 'INC-DEMUR-001',
+            'cargo_booking_id' => $booking->id,
+            'reporter_operator_id' => $jktProfile->id,
+            'incident_type' => 'CAPACITY_OVERLOAD',
+            'requested_amount' => 1000000.00,
+            'approval_status' => OpsIncidentEscalation::STATUS_PENDING_REVIEW,
+            'admin_notes' => 'Hub handling & demurrage charge.',
+        ]);
+
+        // Invalid demurrage >= total escrow must fail validation
+        $this->actingAs($admin, 'admin')
+            ->withSession(['admin_two_factor_verified' => true])
+            ->withHeader('Sec-Fetch-Site', 'same-origin')
+            ->post("http://admin.fastcargo.local/incidents/{$incident->id}/demurrage", [
+                'demurrage_amount' => 4000000,
+            ])
+            ->assertSessionHasErrors('demurrage_amount');
+
+        // Valid demurrage of 1,000,000 leaves 3,000,000 customer refund
+        $this->actingAs($admin, 'admin')
+            ->withSession(['admin_two_factor_verified' => true])
+            ->withHeader('Sec-Fetch-Site', 'same-origin')
+            ->post("http://admin.fastcargo.local/incidents/{$incident->id}/demurrage", [
+                'demurrage_amount' => 1000000,
+                'admin_notes' => 'Approved IDR 1M hub demurrage.',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $invoice->refresh();
+        $escrow->refresh();
+        $incident->refresh();
+
+        $this->assertSame(AdmInvoice::STATUS_PARTIALLY_REFUNDED, $invoice->payment_status);
+        $this->assertSame(3000000.00, (float) $invoice->refunded_amount);
+        $this->assertSame(AdmEscrowLedger::STATUS_PARTIAL_REFUNDED, $escrow->escrow_status);
+        $this->assertSame(1000000.00, (float) $escrow->demurrage_amount);
+        $this->assertSame(3000000.00, (float) $escrow->refunded_amount);
+        $this->assertSame(OpsIncidentEscalation::STATUS_APPROVED_PARTIAL_DEMURRAGE, $incident->approval_status);
+
+        $split = AdmRevenueSplit::where('cargo_booking_id', $booking->id)->firstOrFail();
+        $this->assertSame(1000000.00, (float) $split->operator_share_amount);
+
+        $payout = AdmLegPayout::where('cargo_booking_id', $booking->id)->firstOrFail();
+        $this->assertSame(1000000.00, (float) $payout->payout_amount_idr);
+        $this->assertSame($failedLeg->id, $payout->shipment_leg_id);
+
+        $idOn = OpsOperatorProfile::with('user')
+            ->where('scope_level', OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR)
+            ->where('country_code', 'ID')
+            ->firstOrFail();
+
+        // Country booking index, show, and live endpoint reflect PARTIALLY_REFUNDED consistently without 404s
+        $this->actingAs($idOn->user, 'operator')
+            ->withSession(['operator_two_factor_verified' => true])
+            ->get('http://operator.fastcargo.local/country/bookings')
+            ->assertStatus(200)
+            ->assertSee($booking->tracking_number)
+            ->assertSee('PARTIALLY_REFUNDED');
+
+        $this->actingAs($idOn->user, 'operator')
+            ->withSession(['operator_two_factor_verified' => true])
+            ->get("http://operator.fastcargo.local/country/bookings/{$booking->id}")
+            ->assertStatus(200)
+            ->assertSee('PARTIALLY_REFUNDED')
+            ->assertSee('Exception Halted');
+
+        $this->actingAs($idOn->user, 'operator')
+            ->withSession(['operator_two_factor_verified' => true])
+            ->get("http://operator.fastcargo.local/country/bookings/{$booking->id}/live")
+            ->assertStatus(200)
+            ->assertJsonPath('cargo_status', OpsCargoBooking::STATUS_FAILED);
+
+        $pdfHtml = view('customer.invoices.pdf', [
+            'invoice' => $invoice->fresh()->load(['user.addresses', 'booking.escrowLedger']),
+        ])->render();
+        $this->assertStringContainsString('PARTIALLY REFUNDED', $pdfHtml);
+        $this->assertStringContainsString('Hub Demurrage Settlement', $pdfHtml);
+
+        // Hub operator /fleet renders live WebSocket status badge & reconnect wiring cleanly
+        $this->actingAs($jktOperator, 'operator')
+            ->withSession(['operator_two_factor_verified' => true])
+            ->get('http://operator.fastcargo.local/fleet')
+            ->assertStatus(200)
+            ->assertSee('fleetStreamStatusBadge')
+            ->assertSee('connectFleetSocket');
+    }
+
+    public function test_ux02_eng01_booking_wizard_dg_safety_notice_and_prev_step_locks_express(): void
+    {
+        $customer = User::where('email', 'customer@example.com')->firstOrFail();
+
+        $component = Livewire::actingAs($customer, 'customer')
+            ->test(BookingWizard::class)
+            ->call('setOriginCoordinates', -6.1200, 106.8500, 'Jakarta Depot', 'ID')
+            ->call('setDestinationCoordinates', 1.3521, 103.8198, 'Singapore Hub', 'SG')
+            ->set('serviceTier', 'EXPRESS')
+            ->call('nextStep')
+            ->assertSet('currentStep', 2)
+            ->assertSee('wire:key="wizard-item-', false)
+            ->set('cargoType', 'DANGEROUS_GOODS')
+            ->assertSee('Dangerous Goods Safety Policy')
+            ->call('switchToRegularTier')
+            ->assertSet('serviceTier', 'REGULAR')
+            ->assertSee('Dangerous Goods Safety Policy');
+
+        // Returning to Step 1 with DANGEROUS_GOODS keeps #tierExpress disabled
+        $component->set('serviceTier', 'EXPRESS')
+            ->call('prevStep')
+            ->assertSet('currentStep', 1)
+            ->assertSet('serviceTier', '')
+            ->assertSee('Locked: Dangerous Goods require REGULAR sea/land linehaul.')
+            ->assertSeeHtml('id="tierExpress"')
+            ->assertSeeHtml('disabled');
+    }
+}

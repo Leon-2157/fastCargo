@@ -29,7 +29,6 @@
 </head>
 <body>
 
-  <!-- Header -->
   <table class="header">
     <tr>
       <td>
@@ -42,6 +41,12 @@
         <div style="margin-top: 8px;">
           @if($invoice->payment_status === 'PAID_SETTLED')
             <span class="stamp stamp-paid">PAID &amp; SETTLED</span>
+          @elseif($invoice->payment_status === 'REFUNDED')
+            <span class="stamp" style="color: #0284c7; border-color: #0284c7;">REFUNDED</span>
+          @elseif($invoice->payment_status === 'PARTIALLY_REFUNDED')
+            <span class="stamp" style="color: #224abe; border-color: #224abe;">PARTIALLY REFUNDED</span>
+          @elseif($invoice->payment_status === 'CANCELLED')
+            <span class="stamp stamp-unpaid">CANCELLED</span>
           @else
             <span class="stamp stamp-unpaid">UNPAID / OUTSTANDING</span>
           @endif
@@ -50,30 +55,43 @@
     </tr>
   </table>
 
-  <!-- Meta Table -->
   <table class="meta-table">
+    @php
+      $shipper = $invoice->user ?? $invoice->booking?->shipper;
+      $shipperAddress = $shipper?->addresses?->first();
+    @endphp
     <tr>
       <td>
-        <div class="label">Billed To (Consignee / Shipper)</div>
-        <div class="value">{{ $invoice->company->company_name ?? 'Individual Shipper' }}</div>
-        <div style="margin-top: 4px;">{{ $invoice->company->company_address ?? 'Jakarta, Indonesia' }}</div>
-        <div style="margin-top: 2px;">NPWP: {{ $invoice->company->npwp ?? '01.234.567.8-012.000' }}</div>
-        <div>NIB: {{ $invoice->company->nib ?? '1234567890123' }}</div>
+        <div class="label">Billed To (Shipper)</div>
+        <div class="value">{{ $shipper?->name ?? 'Shipper' }}</div>
+        @if($shipper?->email)
+          <div style="margin-top: 4px;">Email: {{ $shipper->email }}</div>
+        @endif
+        @if($shipper?->phone)
+          <div style="margin-top: 2px;">Phone: {{ $shipper->phone }}</div>
+        @endif
+        @if($shipperAddress)
+          <div style="margin-top: 2px;">{{ collect([$shipperAddress->street, $shipperAddress->city, $shipperAddress->country])->filter()->implode(', ') }}</div>
+        @endif
       </td>
       <td>
         <div class="label">Invoice Specifications</div>
         <div><strong>Issue Date:</strong> {{ $invoice->created_at->format('d F Y') }}</div>
         <div><strong>Payment Due Date:</strong> {{ \Carbon\Carbon::parse($invoice->due_date)->format('d F Y') }}</div>
         @if($invoice->booking)
+          @php
+            $pdfOriginId = $invoice->booking->route?->origin_port_id ?? $invoice->booking->origin_hub_id ?? '-';
+            $pdfDestId = $invoice->booking->route?->destination_port_id ?? $invoice->booking->destination_hub_id ?? '-';
+            $pdfMode = $invoice->booking->route?->transport_mode ?? ($invoice->booking->service_tier === 'EXPRESS' ? 'AIR / EXPRESS' : 'MULTI-LEG');
+          @endphp
           <div style="margin-top: 4px;"><strong>Tracking Consignment:</strong> {{ $invoice->booking->tracking_number }}</div>
-          <div><strong>Corridor:</strong> {{ $invoice->booking->route?->origin_port_id }} &rarr; {{ $invoice->booking->route?->destination_port_id }} ({{ $invoice->booking->route?->transport_mode ?? 'SEA' }})</div>
+          <div><strong>Corridor:</strong> {{ $pdfOriginId }} &rarr; {{ $pdfDestId }} ({{ $pdfMode }})</div>
           <div><strong>Total Load:</strong> {{ number_format($invoice->booking->total_weight_kg, 1) }} KG / {{ number_format($invoice->booking->total_volume_cbm, 3) }} CBM</div>
         @endif
       </td>
     </tr>
   </table>
 
-  <!-- Itemized Breakdown -->
   <table class="items-table">
     <thead>
       <tr>
@@ -114,7 +132,6 @@
     </tbody>
   </table>
 
-  <!-- Total Summary -->
   <div class="total-box">
     <table class="total-table">
       <tr>
@@ -129,17 +146,31 @@
         <td style="color: #fff; padding: 8px 10px;">TOTAL PAYABLE:</td>
         <td class="text-right" style="color: #fff; padding: 8px 10px;">IDR {{ number_format($invoice->total_invoice_amount, 2, ',', '.') }}</td>
       </tr>
+      @if($invoice->refunded_at || $invoice->refund_transaction_ref)
+        @php
+          $pdfRefundAmount = (float) ($invoice->refunded_amount ?? 0);
+          $pdfDemurrage = (float) ($invoice->booking?->escrowLedger?->demurrage_amount ?? max(0.0, round((float) $invoice->total_invoice_amount - $pdfRefundAmount, 2)));
+        @endphp
+        @if($invoice->payment_status === 'PARTIALLY_REFUNDED' && $pdfDemurrage > 0)
+          <tr>
+            <td><strong>Hub Demurrage Settlement:</strong></td>
+            <td class="text-right">IDR {{ number_format($pdfDemurrage, 2, ',', '.') }}</td>
+          </tr>
+        @endif
+        <tr>
+          <td><strong>Refunded ({{ $invoice->refund_transaction_ref ?? 'ESCROW' }}):</strong></td>
+          <td class="text-right" style="color: #0284c7;">- IDR {{ number_format($pdfRefundAmount, 2, ',', '.') }}</td>
+        </tr>
+      @endif
     </table>
   </div>
 
   <div style="clear: both;"></div>
 
-  <!-- Footer -->
   <div class="footer">
     <p>This is a computer-generated tax and freight invoice. No physical signature is required under electronic commerce regulations.<br>
-    All transactions are recorded immutably under FastCargo Governance Ledger. Inquiry: {{ config('app.billing_email', 'billing@leonproject.my.id') }}</p>
+    All transactions are recorded immutably under FastCargo Governance Ledger. Inquiry: {{ config('app.billing_email', 'billing@example.com') }}</p>
   </div>
 
 </body>
 </html>
-
