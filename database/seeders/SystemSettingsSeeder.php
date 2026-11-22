@@ -55,10 +55,11 @@ class SystemSettingsSeeder extends Seeder
         ];
 
         foreach ($settings as $setting) {
-            DB::table('adm_system_settings')->updateOrInsert(
-                ['key' => $setting['key']],
-                array_merge($setting, ['updated_at' => now(), 'created_at' => now()])
-            );
+            if (DB::table('adm_system_settings')->where('key', $setting['key'])->doesntExist()) {
+                DB::table('adm_system_settings')->insert(
+                    array_merge($setting, ['updated_at' => now(), 'created_at' => now()])
+                );
+            }
         }
     }
 }

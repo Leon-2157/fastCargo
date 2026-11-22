@@ -1,15 +1,12 @@
 <?php
 
-namespace App\Http\Middleware;
+namespace App\Modules\Shared\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/**
- * Verifikasi X-Internal-Secret header untuk internal API routes.
- * Mencegah webhook endpoint diakses publik.
- */
+// Protect internal microservice endpoints from unauthorized public requests.
 class VerifyInternalSecret
 {
     public function handle(Request $request, Closure $next): Response

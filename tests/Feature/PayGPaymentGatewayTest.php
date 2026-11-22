@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Modules\Shared\Models\AdmEscrowLedger;
 use App\Modules\Shared\Models\AdmInvoice;
-use App\Modules\Shared\Models\Company;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\Route;
@@ -21,8 +20,6 @@ class PayGPaymentGatewayTest extends TestCase
 
     protected User $customer;
 
-    protected Company $company;
-
     protected OpsCargoBooking $booking;
 
     protected AdmInvoice $invoice;
@@ -38,15 +35,6 @@ class PayGPaymentGatewayTest extends TestCase
             'password' => bcrypt('password123'),
             'role' => 'CUSTOMER',
             'phone' => '628123456789',
-        ]);
-
-        $this->company = Company::create([
-            'id' => Str::uuid()->toString(),
-            'user_id' => $this->customer->id,
-            'company_name' => 'PT PayG Test Cargo',
-            'company_address' => 'Surabaya, Indonesia',
-            'npwp' => '01.234.567.8-012.000',
-            'nib' => '1234567890123',
         ]);
 
         $origin = Port::firstOrCreate(
@@ -68,7 +56,6 @@ class PayGPaymentGatewayTest extends TestCase
             'id' => Str::uuid()->toString(),
             'tracking_number' => 'RPN-PAYG-'.Str::random(6),
             'shipper_id' => $this->customer->id,
-            'company_id' => $this->company->id,
             'route_id' => $route->id,
             'booking_type' => 'RETAIL_LCL',
             'cargo_type' => 'GENERAL_CARGO',
@@ -82,7 +69,7 @@ class PayGPaymentGatewayTest extends TestCase
         $this->invoice = AdmInvoice::create([
             'id' => Str::uuid()->toString(),
             'invoice_number' => 'INV-PAYG-'.Str::random(6),
-            'company_id' => $this->company->id,
+            'user_id' => $this->customer->id,
             'cargo_booking_id' => $this->booking->id,
             'total_invoice_amount' => 15000000,
             'payment_status' => 'UNPAID',
@@ -148,7 +135,7 @@ class PayGPaymentGatewayTest extends TestCase
         ];
 
         $content = json_encode($payload);
-        $secret = config('payg.secret', 'fastcargo-payg-secret-2026');
+        $secret = config('payg.secret');
         $signature = hash_hmac('sha256', $content, $secret);
 
         $response = $this->call(
@@ -240,7 +227,7 @@ class PayGPaymentGatewayTest extends TestCase
         ];
 
         $content = json_encode($payload);
-        $secret = config('payg.secret', 'fastcargo-payg-secret-2026');
+        $secret = config('payg.secret');
         $validSignature = hash_hmac('sha256', $content, $secret);
 
         // Tamper 1 character in payload content
@@ -274,7 +261,7 @@ class PayGPaymentGatewayTest extends TestCase
         ];
 
         $content = json_encode($payload);
-        $secret = config('payg.secret', 'fastcargo-payg-secret-2026');
+        $secret = config('payg.secret');
         $signature = hash_hmac('sha256', $content, $secret);
 
         $response = $this->call(
@@ -308,7 +295,7 @@ class PayGPaymentGatewayTest extends TestCase
         ];
 
         $content = json_encode($payload);
-        $secret = config('payg.secret', 'fastcargo-payg-secret-2026');
+        $secret = config('payg.secret');
         $signature = hash_hmac('sha256', $content, $secret);
 
         $response = $this->call(
@@ -352,7 +339,7 @@ class PayGPaymentGatewayTest extends TestCase
         ];
 
         $content = json_encode($payload);
-        $secret = config('payg.secret', 'fastcargo-payg-secret-2026');
+        $secret = config('payg.secret');
         $signature = hash_hmac('sha256', $content, $secret);
 
         $response = $this->call(
@@ -386,7 +373,7 @@ class PayGPaymentGatewayTest extends TestCase
         ];
 
         $content = json_encode($payload);
-        $secret = config('payg.secret', 'fastcargo-payg-secret-2026');
+        $secret = config('payg.secret');
         $signature = hash_hmac('sha256', $content, $secret);
 
         $response = $this->call(
@@ -403,23 +390,6 @@ class PayGPaymentGatewayTest extends TestCase
         );
 
         $response->assertStatus(404);
-    }
-
-    public function test_simulator_settlement_supports_failed_scenario(): void
-    {
-        $service = app(PayGPaymentGatewayService::class);
-        $checkout = $service->generateCheckout($this->invoice, $this->customer);
-
-        $result = $service->simulateSettlement($checkout['transaction_ref'], 'FAILED');
-        $this->assertTrue($result['success']);
-
-        $this->assertDatabaseHas('payment_transactions', [
-            'transaction_ref' => $checkout['transaction_ref'],
-            'payment_status' => 'FAILED',
-        ]);
-
-        $this->invoice->refresh();
-        $this->assertEquals('UNPAID', $this->invoice->payment_status);
     }
 
     public function test_admin_settings_can_update_payg_configuration(): void

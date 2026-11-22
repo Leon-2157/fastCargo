@@ -8,17 +8,13 @@ import (
 	"time"
 
 	"fastcargo/payg/internal/SGpay/allocator"
-	"fastcargo/payg/internal/SGpay/gopay"
 	"fastcargo/payg/internal/SGpay/qris"
-	"fastcargo/payg/internal/SGpay/shopee"
 	"fastcargo/payg/internal/core"
 )
 
 type Engine struct {
 	mu           sync.RWMutex
 	allocator    *allocator.Allocator
-	shopeeClient *shopee.Client
-	gopayClient  *gopay.Client
 	staticQRIS   string
 	activeOrders map[string]*core.Transaction // ref -> tx
 	takenAmounts map[int64]bool               // payableAmount -> true
@@ -27,20 +23,10 @@ type Engine struct {
 func NewEngine(staticQR string) *Engine {
 	return &Engine{
 		allocator:    allocator.NewAllocator(999),
-		shopeeClient: shopee.NewClient(),
-		gopayClient:  gopay.NewClient(),
 		staticQRIS:   staticQR,
 		activeOrders: make(map[string]*core.Transaction),
 		takenAmounts: make(map[int64]bool),
 	}
-}
-
-func (e *Engine) Shopee() *shopee.Client {
-	return e.shopeeClient
-}
-
-func (e *Engine) GoPay() *gopay.Client {
-	return e.gopayClient
 }
 
 func (e *Engine) SetStaticQR(qr string) {
@@ -59,30 +45,17 @@ func (e *Engine) Status() core.EngineStatus {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 
-	shopeeSess := e.shopeeClient.GetSession()
-	gopaySess := e.gopayClient.GetSession()
-
-	connected := shopeeSess.IsLoggedIn || gopaySess.IsLoggedIn
-	details := "Offline (Awaiting Shopee/GoPay OTP login or Static QR)"
-	activeAccount := ""
-
-	if shopeeSess.IsLoggedIn {
-		details = fmt.Sprintf("ShopeePay Connected (%s)", shopeeSess.PhoneNumber)
-		activeAccount = shopeeSess.PhoneNumber
-	} else if gopaySess.IsLoggedIn {
-		details = fmt.Sprintf("GoPay Connected (%s)", gopaySess.PhoneNumber)
-		activeAccount = gopaySess.PhoneNumber
-	} else if e.staticQRIS != "" {
+	connected := e.staticQRIS != ""
+	details := "Offline (Awaiting Static QRIS Configuration)"
+	if connected {
 		details = "Static QRIS Injected Mode"
-		connected = true
 	}
 
 	return core.EngineStatus{
-		Engine:        core.EngineSGPay,
-		Active:        true,
-		Connected:     connected,
-		Details:       details,
-		ActiveAccount: activeAccount,
+		Engine:    core.EngineSGPay,
+		Active:    true,
+		Connected: connected,
+		Details:   details,
 	}
 }
 

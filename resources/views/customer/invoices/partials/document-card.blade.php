@@ -59,7 +59,7 @@
           $showMode = $invoice->booking->route?->transport_mode ?? ($invoice->booking->service_tier === 'EXPRESS' ? 'AIR / EXPRESS' : 'MULTI-LEG');
         @endphp
         <div class="font-mono text-base font-semibold text-cyan-glow tabular-nums">
-          <a href="{{ route('customer.bookings.show', $invoice->booking->id) }}" class="hover:underline">
+          <a href="{{ route('customer.bookings.show', $invoice->booking->id) }}" class="inline-flex min-h-[44px] sm:min-h-0 items-center hover:underline">
             {{ $invoice->booking->tracking_number }}
           </a>
         </div>

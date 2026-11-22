@@ -5,9 +5,12 @@ namespace App\Modules\Operator\Controllers;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsIncidentEscalation;
 use App\Modules\Shared\Models\OpsManifest;
+use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Services\CockpitMapService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
@@ -16,22 +19,68 @@ class DashboardController extends Controller
 {
     public function __construct(public CockpitMapService $cockpitMapService) {}
 
+    public function entry(Request $request): View|RedirectResponse
+    {
+        $profile = Auth::guard('operator')->user()?->operatorProfile;
+
+        if ($profile?->isCountryOperator()) {
+            return redirect()->route('operator.country.dashboard');
+        }
+
+        if (! $profile) {
+            abort(403, 'Operator profile is not configured.');
+        }
+
+        return $this->index($request);
+    }
+
     public function index(Request $request): View
     {
         $user = Auth::guard('operator')->user();
         $profile = $user->operatorProfile()->with('hub')->first();
+        $profileId = $profile?->id;
 
-        $activeManifestsCount = OpsManifest::whereIn('status', ['PREPARING', 'LOCKED_SEALED', 'SAILING'])->count();
-        $pendingApprovalsCount = OpsCargoBooking::where('cargo_status', 'DRAFT')->count();
-        $openIncidentsCount = OpsIncidentEscalation::where('approval_status', 'PENDING_REVIEW')->count();
+        $activeManifestsCount = OpsManifest::query()
+            ->forOperatorHub($profile)
+            ->whereIn('status', ['PREPARING', 'LOCKED_SEALED', 'SAILING'])
+            ->count();
+
+        $pendingApprovalsCount = OpsCargoBooking::query()
+            ->forOperatorHub($profile)
+            ->paidSettled()
+            ->where('cargo_status', 'DRAFT')
+            ->count();
+
+        $openIncidentsCount = OpsIncidentEscalation::query()
+            ->where('approval_status', 'PENDING_REVIEW')
+            ->when($profileId, fn (Builder $q) => $q->where('reporter_operator_id', $profileId))
+            ->count();
+
         $assignedHub = $profile?->hub;
 
         $recentManifests = OpsManifest::with(['originPort', 'destinationPort'])
+            ->forOperatorHub($profile)
             ->latest()
             ->take(5)
             ->get();
 
         $mapPayload = $this->cockpitMapService->buildOperatorPayload($user);
+
+        $stationLegs = OpsShipmentLeg::with(['cargoBooking.invoices', 'cargoBooking.shipper:id,name', 'fromHub', 'toHub'])
+            ->forHubStation($profile)
+            ->whereHas('cargoBooking', fn (Builder $bq): Builder => $bq->paidSettled())
+            ->where('status', '!=', OpsShipmentLeg::STATUS_COMPLETED)
+            ->orderBy('sequence_order')
+            ->limit(15)
+            ->get();
+
+        $completedLegReports = OpsShipmentLeg::with(['cargoBooking', 'assignedOperator.user:id,name', 'fromHub', 'toHub'])
+            ->forHubStation($profile)
+            ->whereHas('cargoBooking', fn (Builder $bq): Builder => $bq->paidSettled())
+            ->where('status', OpsShipmentLeg::STATUS_COMPLETED)
+            ->latest('handed_over_at')
+            ->limit(10)
+            ->get();
 
         $pageContext = [
             'operator' => $user->name,
@@ -57,6 +106,8 @@ class DashboardController extends Controller
             'pendingApprovalsCount',
             'openIncidentsCount',
             'recentManifests',
+            'stationLegs',
+            'completedLegReports',
             'mapPayload',
             'pageContext'
         ))->with('role', 'operator');

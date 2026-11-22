@@ -4,10 +4,8 @@ import "time"
 
 // Supported engine identifiers
 const (
-	EngineAuto      = "auto"
-	EngineSGPay     = "sgpay"
-	EngineSoBPay    = "sobpay"
-	EngineSimulator = "simulator"
+	EngineAuto  = "auto"
+	EngineSGPay = "sgpay"
 )
 
 // Payment status constants
@@ -16,12 +14,6 @@ const (
 	StatusSettlement = "SETTLEMENT"
 	StatusExpired    = "EXPIRED"
 	StatusFailed     = "FAILED"
-)
-
-// Supported SGpay sub-providers
-const (
-	ProviderShopee = "shopee"
-	ProviderGoPay  = "gopay"
 )
 
 // Transaction represents an internal payment record tracked by PayG

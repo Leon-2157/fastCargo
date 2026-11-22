@@ -1,14 +1,14 @@
 <?php
 
+use App\Modules\Admin\Controllers\AdminHubController;
+use App\Modules\Admin\Controllers\AdminMapController;
 use App\Modules\Admin\Controllers\AuditTrailController;
 use App\Modules\Admin\Controllers\Auth\LoginController;
 use App\Modules\Admin\Controllers\Auth\TwoFactorController;
-use App\Modules\Admin\Controllers\CorporateCreditController;
 use App\Modules\Admin\Controllers\DashboardController;
 use App\Modules\Admin\Controllers\FinanceController;
 use App\Modules\Admin\Controllers\IncidentReviewController;
 use App\Modules\Admin\Controllers\InvoiceAdminController;
-use App\Modules\Admin\Controllers\KycController;
 use App\Modules\Admin\Controllers\OperatorInvitationController;
 use App\Modules\Admin\Controllers\ReportExportController;
 use App\Modules\Admin\Controllers\SystemSettingsController;
@@ -42,6 +42,19 @@ Route::middleware(['auth:admin', 'admin.2fa.verified'])->group(function () {
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('admin.dashboard');
     Route::get('/dashboard/map-data', [DashboardController::class, 'mapData'])->name('admin.dashboard.map');
 
+    Route::prefix('maps')->name('admin.maps.')->group(function () {
+        Route::get('/routes', [AdminMapController::class, 'routes'])->name('routes');
+        Route::get('/routes/data', [AdminMapController::class, 'routesData'])->name('routes.data');
+        Route::get('/network', [AdminMapController::class, 'network'])->name('network');
+        Route::get('/network/data', [AdminMapController::class, 'networkData'])->name('network.data');
+    });
+
+    Route::prefix('hubs')->name('admin.hubs.')->group(function () {
+        Route::post('/{hub}/approve', [AdminHubController::class, 'approve'])->name('approve');
+        Route::post('/{hub}/reject', [AdminHubController::class, 'reject'])->name('reject');
+        Route::post('/{hub}/toggle', [AdminHubController::class, 'toggleActive'])->name('toggle');
+    });
+
     Route::prefix('users')->name('admin.users.')->group(function () {
         Route::get('/', [UserManagementController::class, 'index'])->name('index');
         Route::get('/{user}', [UserManagementController::class, 'show'])->name('show');
@@ -53,17 +66,11 @@ Route::middleware(['auth:admin', 'admin.2fa.verified'])->group(function () {
 
     Route::prefix('invitations')->name('admin.invitations.')->group(function () {
         Route::get('/', [OperatorInvitationController::class, 'index'])->name('index');
+        Route::post('/', [OperatorInvitationController::class, 'store'])->name('store');
         Route::get('/{invitation}', [OperatorInvitationController::class, 'show'])->name('show');
         Route::post('/{invitation}/approve', [OperatorInvitationController::class, 'approve'])->name('approve');
         Route::post('/{invitation}/reject', [OperatorInvitationController::class, 'reject'])->name('reject');
         Route::post('/{invitation}/resend', [OperatorInvitationController::class, 'resend'])->name('resend');
-    });
-
-    Route::prefix('kyc')->name('admin.kyc.')->group(function () {
-        Route::get('/', [KycController::class, 'index'])->name('index');
-        Route::get('/{user}', [KycController::class, 'show'])->name('show');
-        Route::post('/{user}/approve', [KycController::class, 'approve'])->name('approve');
-        Route::post('/{user}/reject', [KycController::class, 'reject'])->name('reject');
     });
 
     Route::prefix('finance')->name('admin.finance.')->group(function () {
@@ -82,6 +89,8 @@ Route::middleware(['auth:admin', 'admin.2fa.verified'])->group(function () {
         Route::get('/', [IncidentReviewController::class, 'index'])->name('index');
         Route::get('/{incident}', [IncidentReviewController::class, 'show'])->name('show');
         Route::post('/{incident}/approve', [IncidentReviewController::class, 'approve'])->name('approve');
+        Route::post('/{incident}/refund', [IncidentReviewController::class, 'approveRefund'])->name('refund');
+        Route::post('/{incident}/demurrage', [IncidentReviewController::class, 'authorizeDemurrage'])->name('demurrage');
         Route::post('/{incident}/reject', [IncidentReviewController::class, 'reject'])->name('reject');
     });
 
@@ -110,11 +119,5 @@ Route::middleware(['auth:admin', 'admin.2fa.verified'])->group(function () {
         Route::get('/status', [WaGatewayController::class, 'status'])->name('status');
         Route::get('/qr', [WaGatewayController::class, 'getQr'])->name('qr');
         Route::post('/reset', [WaGatewayController::class, 'resetSession'])->name('reset');
-    });
-
-    Route::prefix('credits')->name('admin.credits.')->group(function () {
-        Route::get('/', [CorporateCreditController::class, 'index'])->name('index');
-        Route::get('/{credit}', [CorporateCreditController::class, 'show'])->name('show');
-        Route::put('/{credit}', [CorporateCreditController::class, 'update'])->name('update');
     });
 });

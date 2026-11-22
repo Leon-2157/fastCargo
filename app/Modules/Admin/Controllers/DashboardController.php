@@ -24,11 +24,14 @@ class DashboardController extends Controller
 
         $totalUsersCount = User::count();
         $pendingOperatorApplications = AdmOperatorInvitation::where('status', 'PENDING_REVIEW')->count();
-        $pendingKycCount = User::where('kyc_aml_status', 'PENDING')->count();
-        $totalEscrowLocked = AdmEscrowLedger::where('escrow_status', 'HELD_IN_ESCROW')->sum('total_paid_amount');
-        $totalRevenueInvoiced = AdmInvoice::where('payment_status', 'PAID_SETTLED')->sum('total_invoice_amount');
+        $totalEscrowLocked = AdmEscrowLedger::whereIn('escrow_status', [
+            AdmEscrowLedger::STATUS_HELD_IN_ESCROW,
+            AdmEscrowLedger::STATUS_DISPUTE_FROZEN,
+        ])->sum('total_paid_amount');
+        $totalRevenueInvoiced = (float) AdmInvoice::where('payment_status', AdmInvoice::STATUS_PAID_SETTLED)->sum('total_invoice_amount')
+            + (float) AdmEscrowLedger::sum('demurrage_amount');
 
-        $recentBookings = OpsCargoBooking::with(['shipper', 'route.originPort', 'route.destinationPort'])
+        $recentBookings = OpsCargoBooking::with(['shipper', 'originHub', 'destinationHub', 'route.originPort', 'route.destinationPort'])
             ->latest()
             ->take(5)
             ->get();
@@ -40,14 +43,13 @@ class DashboardController extends Controller
             'role' => $user->admin_role ?? 'SUPER_ADMIN',
             'total_users' => $totalUsersCount,
             'pending_applications' => $pendingOperatorApplications,
-            'pending_kyc' => $pendingKycCount,
             'escrow_locked_idr' => (float) $totalEscrowLocked,
             'total_settled_idr' => (float) $totalRevenueInvoiced,
             'recent_bookings' => $recentBookings->map(fn (OpsCargoBooking $b): array => [
                 'tracking_number' => $b->tracking_number,
                 'status' => $b->cargo_status,
-                'type' => $b->booking_type,
-                'corridor' => ($b->route->originPort->id ?? '').'->'.($b->route->destinationPort->id ?? ''),
+                'service_tier' => $b->service_tier ?? 'REGULAR',
+                'corridor' => ($b->originHub?->id ?? $b->route?->originPort?->id ?? '').'->'.($b->destinationHub?->id ?? $b->route?->destinationPort?->id ?? ''),
             ])->all(),
         ];
 
@@ -55,7 +57,6 @@ class DashboardController extends Controller
             'user',
             'totalUsersCount',
             'pendingOperatorApplications',
-            'pendingKycCount',
             'totalEscrowLocked',
             'totalRevenueInvoiced',
             'recentBookings',

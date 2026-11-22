@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Modules\Shared\Services;
+
+use App\Modules\Shared\Models\OpsCargoBooking;
+use App\Modules\Shared\Models\OpsShipmentLeg;
+use Illuminate\Support\Facades\Cache;
+
+class LiveTelemetryCacheService
+{
+    private const CACHE_TTL_SECONDS = 300;
+
+    /**
+     * Persist the active leg's transient GPS telemetry frame for polling fallback and map hydration.
+     *
+     * @param  array<string, mixed>  $snapshot
+     */
+    public function recordLegStep(OpsShipmentLeg $leg, array $snapshot): void
+    {
+        if (! $leg->cargo_booking_id) {
+            return;
+        }
+
+        Cache::put(
+            $this->bookingCacheKey($leg->cargo_booking_id),
+            $snapshot,
+            now()->addSeconds(self::CACHE_TTL_SECONDS)
+        );
+    }
+
+    /**
+     * Fetch the latest cached telemetry snapshot for a single booking.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function getForBooking(string $bookingId, bool $maskLocalCoords = false): ?array
+    {
+        $payload = Cache::get($this->bookingCacheKey($bookingId));
+        if (! is_array($payload)) {
+            return null;
+        }
+
+        if ($maskLocalCoords && ! empty($payload['is_local_delivery'])) {
+            $payload['latitude'] = $payload['masked_latitude'] ?? $payload['latitude'];
+            $payload['longitude'] = $payload['masked_longitude'] ?? $payload['longitude'];
+        }
+
+        unset($payload['masked_latitude'], $payload['masked_longitude']);
+
+        return $payload;
+    }
+
+    /**
+     * @param  list<string>  $bookingIds
+     * @return array<string, array<string, mixed>>
+     */
+    public function getManyForBookings(array $bookingIds, bool $maskLocalCoords = false): array
+    {
+        $results = [];
+        foreach ($bookingIds as $bookingId) {
+            $item = $this->getForBooking($bookingId, $maskLocalCoords);
+            if ($item !== null) {
+                $results[$bookingId] = $item;
+            }
+        }
+
+        return $results;
+    }
+
+    private function bookingCacheKey(string $bookingId): string
+    {
+        return "live_telemetry:booking:{$bookingId}";
+    }
+
+    /**
+     * Build a unified live telemetry JSON payload for customer, public (masked), and operator maps.
+     *
+     * @return array<string, mixed>
+     */
+    public function buildBookingSnapshot(OpsCargoBooking $booking, bool $maskLocalCoords = false): array
+    {
+        $booking->loadMissing(['shipmentLegs', 'originHub', 'destinationHub', 'route.originPort', 'route.destinationPort']);
+        $live = $this->getForBooking($booking->id, $maskLocalCoords);
+        $inTransitLeg = $booking->shipmentLegs->firstWhere('status', OpsShipmentLeg::STATUS_IN_TRANSIT);
+
+        return [
+            'cargo_booking_id' => $booking->id,
+            'tracking_number' => $booking->tracking_number,
+            'cargo_status' => $booking->cargo_status,
+            'active_leg_id' => $inTransitLeg?->id ?? ($live['leg_id'] ?? null),
+            'active_mode' => $live['transport_mode'] ?? $inTransitLeg?->transport_mode,
+            'live' => $live,
+            'legs' => $booking->shipmentLegs->map(fn (OpsShipmentLeg $leg): array => [
+                'id' => $leg->id,
+                'sequence_order' => $leg->sequence_order,
+                'leg_type' => $leg->leg_type,
+                'transport_mode' => $leg->transport_mode,
+                'status' => $leg->status,
+            ])->values()->all(),
+        ];
+    }
+}

@@ -37,7 +37,7 @@ class ResetPasswordController extends Controller
         $user = User::where('email', $validated['email'])->first();
 
         // Enforce customer portal role isolation
-        if (! $user || ! in_array($user->user_type, ['RETAIL_CUSTOMER', 'CORPORATE_USER'], true)) {
+        if (! $user || $user->user_type !== 'RETAIL_CUSTOMER') {
             return back()->withErrors(['email' => 'Unable to locate an authorized customer account with this email address.'])->withInput();
         }
 

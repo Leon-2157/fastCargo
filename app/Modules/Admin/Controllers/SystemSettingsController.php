@@ -8,11 +8,6 @@ use App\Modules\Admin\Services\Settings\PaymentSettingsManager;
 use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Services\AuditLogService;
 use App\Modules\Shared\WhatsApp\WaGatewayClient;
-use BaconQrCode\Renderer\Image\SvgImageBackEnd;
-use BaconQrCode\Renderer\ImageRenderer;
-use BaconQrCode\Renderer\RendererStyle\RendererStyle;
-use BaconQrCode\Writer;
-use Carbon\Carbon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -41,7 +36,7 @@ class SystemSettingsController extends Controller
             'aiConfig' => $ai['aiConfig'],
             'aiModelsRegistry' => $ai['aiModelsRegistry'],
             'mailConfig' => $this->mailSettings->getSummary(),
-            'waConfig' => $this->resolveGatewaySnapshot(),
+            'waConfig' => WaGatewayController::resolveSnapshot($this->waClient),
             'paygConfig' => $payg['paygConfig'],
             'merchantPreview' => $payg['merchantPreview'],
             'staticQrSvg' => $payg['staticQrSvg'],
@@ -170,47 +165,5 @@ class SystemSettingsController extends Controller
         $result = $this->aiSettings->deleteModel($validated, $request);
 
         return response()->json($result['body'], $result['status']);
-    }
-
-    /**
-     * @return array{gatewayStatus: array<string, mixed>, isConnected: bool, qrSvg: ?string, gatewayBaseUrl: string, pairedAt: string}
-     */
-    private function resolveGatewaySnapshot(): array
-    {
-        $gatewayStatus = $this->waClient->status();
-        $wagSetting = AdmSystemSetting::where('key', 'wag_connected')->first();
-
-        if ($gatewayStatus['reachable']) {
-            $wasConnected = (bool) ($wagSetting?->value ?? false);
-            $nowConnected = (bool) ($gatewayStatus['connected'] ?? false);
-            if ($nowConnected && ! $wasConnected) {
-                AdmSystemSetting::updateOrCreate(['key' => 'wag_paired_at'], ['value' => now()->toIso8601String(), 'type' => 'string', 'description' => 'WhatsApp pairing timestamp']);
-            } elseif (! $nowConnected) {
-                AdmSystemSetting::where('key', 'wag_paired_at')->delete();
-            }
-            AdmSystemSetting::updateOrCreate(['key' => 'wag_connected'], ['value' => $nowConnected ? '1' : '0', 'type' => 'boolean', 'description' => 'WhatsApp gateway connection status']);
-        }
-
-        $isConnected = $gatewayStatus['reachable'] ? (bool) ($gatewayStatus['connected'] ?? false) : (bool) ($wagSetting?->value ?? false);
-        $pairedAtRaw = AdmSystemSetting::where('key', 'wag_paired_at')->value('value');
-        $pairedAt = $pairedAtRaw
-            ? Carbon::parse($pairedAtRaw)->format('d M Y, H:i').' WIB'
-            : ($isConnected && $wagSetting ? $wagSetting->updated_at?->format('d M Y, H:i').' WIB' : 'Awaiting scan');
-
-        $qrSvg = null;
-        if (($gatewayStatus['reachable'] ?? false) && ! $isConnected) {
-            $qrPayload = $this->waClient->getQrCode();
-            if ($qrPayload !== null) {
-                $qrSvg = (new Writer(new ImageRenderer(new RendererStyle(120), new SvgImageBackEnd)))->writeString($qrPayload);
-            }
-        }
-
-        return [
-            'gatewayStatus' => $gatewayStatus,
-            'isConnected' => $isConnected,
-            'qrSvg' => $qrSvg,
-            'gatewayBaseUrl' => (string) config('wagateway.base_url', 'http://wag:8080'),
-            'pairedAt' => $pairedAt,
-        ];
     }
 }

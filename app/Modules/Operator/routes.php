@@ -5,25 +5,29 @@ use App\Modules\Operator\Controllers\Auth\LoginController;
 use App\Modules\Operator\Controllers\Auth\ResetPasswordController;
 use App\Modules\Operator\Controllers\Auth\TwoFactorController;
 use App\Modules\Operator\Controllers\BookingOpsController;
+use App\Modules\Operator\Controllers\CountryBookingController;
+use App\Modules\Operator\Controllers\CountryDashboardController;
+use App\Modules\Operator\Controllers\CountryFallbackController;
+use App\Modules\Operator\Controllers\CountryHubController;
 use App\Modules\Operator\Controllers\DashboardController;
 use App\Modules\Operator\Controllers\EpodController;
 use App\Modules\Operator\Controllers\FleetTelemetryController;
 use App\Modules\Operator\Controllers\IncidentController;
+use App\Modules\Operator\Controllers\LegDispatchController;
 use App\Modules\Operator\Controllers\ManifestController;
 use App\Modules\Operator\Controllers\ProfileController;
 use App\Modules\Operator\Controllers\TrackingOpsController;
 use App\Modules\Shared\Controllers\TwoFactorResetController;
 use Illuminate\Support\Facades\Route;
 
-// Auth — IP whitelist sudah di-enforce oleh middleware group di web.php
+// Operator auth routes are gated by the VPN IP whitelist middleware in routes/web.php.
 Route::middleware('guest:operator')->group(function () {
     Route::get('/login', [LoginController::class, 'showForm'])->name('operator.login');
     Route::post('/login', [LoginController::class, 'login']);
-    // Link registrasi dari undangan admin
+    // Invitation token onboarding for approved hub operators.
     Route::get('/register/{token}', [LoginController::class, 'showRegister'])->name('operator.register');
     Route::post('/register/{token}', [LoginController::class, 'register']);
 
-    // Password reset routes
     Route::get('/forgot-password', [ForgotPasswordController::class, 'showLinkRequestForm'])->name('operator.password.request');
     Route::post('/forgot-password', [ForgotPasswordController::class, 'sendResetLinkEmail'])->middleware('throttle:6,1')->name('operator.password.email');
     Route::get('/reset-password/{token}', [ResetPasswordController::class, 'showResetForm'])->name('operator.password.reset');
@@ -32,7 +36,7 @@ Route::middleware('guest:operator')->group(function () {
 
 Route::post('/logout', [LoginController::class, 'logout'])->name('operator.logout');
 
-// 2FA challenge — setelah login tapi belum verified
+// Require 2FA verification before granting access to terminal operations.
 Route::middleware('auth:operator')->group(function () {
     Route::get('/two-factor/challenge', [TwoFactorController::class, 'showChallenge'])->name('operator.2fa.challenge');
     Route::post('/two-factor/verify', [TwoFactorController::class, 'verify'])->name('operator.2fa.verify');
@@ -44,52 +48,98 @@ Route::middleware('auth:operator')->group(function () {
     Route::post('/two-factor/reset/verify', [TwoFactorResetController::class, 'verifyOtp'])->name('operator.2fa.reset.verify');
 });
 
-// Dashboard — wajib auth + 2FA verified
+// Protect operator dashboards and cargo actions behind verified 2FA and strict scope isolation.
 Route::middleware(['auth:operator', 'operator.2fa.verified'])->group(function () {
-    Route::get('/', [DashboardController::class, 'index'])->name('operator.dashboard');
-    Route::get('/map-data', [DashboardController::class, 'mapData'])->name('operator.dashboard.map');
+    Route::get('/', [DashboardController::class, 'entry'])->name('operator.dashboard');
 
-    Route::prefix('manifests')->name('operator.manifests.')->group(function () {
-        Route::get('/', [ManifestController::class, 'index'])->name('index');
-        Route::get('/create', [ManifestController::class, 'create'])->name('create');
-        Route::post('/', [ManifestController::class, 'store'])->name('store');
-        Route::get('/{manifest}', [ManifestController::class, 'show'])->name('show');
-        Route::put('/{manifest}', [ManifestController::class, 'update'])->name('update');
-        Route::post('/{manifest}/seal', [ManifestController::class, 'seal'])->name('seal');
+    Route::middleware('operator.scope:hub')->group(function () {
+        Route::get('/dashboard', [DashboardController::class, 'index'])->name('operator.hub.dashboard');
+        Route::get('/map-data', [DashboardController::class, 'mapData'])->name('operator.dashboard.map');
+
+        Route::prefix('manifests')->name('operator.manifests.')->group(function () {
+            Route::get('/', [ManifestController::class, 'index'])->name('index');
+            Route::get('/create', [ManifestController::class, 'create'])->name('create');
+            Route::post('/', [ManifestController::class, 'store'])->name('store');
+            Route::get('/{manifest}', [ManifestController::class, 'show'])->name('show');
+            Route::post('/{manifest}/seal', [ManifestController::class, 'seal'])->name('seal');
+            Route::post('/{manifest}/assign-leg', [ManifestController::class, 'assignLeg'])->name('assignLeg');
+        });
+
+        Route::prefix('legs')->name('operator.legs.')->group(function () {
+            Route::post('/{leg}/dispatch', [LegDispatchController::class, 'dispatch'])->name('dispatch');
+            Route::post('/{leg}/handover', [LegDispatchController::class, 'handover'])->name('handover');
+        });
+
+        Route::prefix('bookings')->name('operator.bookings.')->group(function () {
+            Route::get('/', [BookingOpsController::class, 'index'])->name('index');
+            Route::get('/{booking}', [BookingOpsController::class, 'show'])->name('show');
+            Route::post('/{booking}/approve', [BookingOpsController::class, 'approve'])->name('approve');
+            Route::post('/{booking}/reject', [BookingOpsController::class, 'reject'])->name('reject');
+            Route::post('/{booking}/assign', [BookingOpsController::class, 'assignToManifest'])->name('assign');
+        });
+
+        Route::prefix('tracking')->name('operator.tracking.')->group(function () {
+            Route::get('/', [TrackingOpsController::class, 'index'])->name('index');
+            Route::post('/{booking}/event', [TrackingOpsController::class, 'addEvent'])->name('event');
+        });
+
+        Route::prefix('epod')->name('operator.epod.')->group(function () {
+            Route::get('/{booking}', [EpodController::class, 'showForm'])->name('form');
+            Route::post('/{booking}', [EpodController::class, 'store'])->name('store');
+        });
+
+        Route::prefix('incidents')->name('operator.incidents.')->group(function () {
+            Route::get('/', [IncidentController::class, 'index'])->name('index');
+            Route::get('/create/{booking}', [IncidentController::class, 'create'])->name('create');
+            Route::post('/', [IncidentController::class, 'store'])->name('store');
+            Route::get('/{incident}', [IncidentController::class, 'show'])->name('show');
+        });
+
+        Route::prefix('fleet')->name('operator.fleet.')->group(function () {
+            Route::get('/', [FleetTelemetryController::class, 'index'])->name('index');
+        });
+
+        Route::prefix('profile')->name('operator.profile.')->group(function () {
+            Route::get('/', [ProfileController::class, 'show'])->name('show');
+            Route::put('/', [ProfileController::class, 'update'])->name('update');
+            Route::post('/duty', [ProfileController::class, 'toggleDuty'])->name('duty');
+        });
     });
 
-    Route::prefix('bookings')->name('operator.bookings.')->group(function () {
-        Route::get('/', [BookingOpsController::class, 'index'])->name('index');
-        Route::get('/{booking}', [BookingOpsController::class, 'show'])->name('show');
-        Route::post('/{booking}/approve', [BookingOpsController::class, 'approve'])->name('approve');
-        Route::post('/{booking}/reject', [BookingOpsController::class, 'reject'])->name('reject');
-        Route::post('/{booking}/assign', [BookingOpsController::class, 'assignToManifest'])->name('assign');
-    });
+    Route::prefix('country')->name('operator.country.')->middleware('operator.scope:country')->group(function () {
+        Route::get('/dashboard', [CountryDashboardController::class, 'index'])->name('dashboard');
 
-    Route::prefix('tracking')->name('operator.tracking.')->group(function () {
-        Route::get('/', [TrackingOpsController::class, 'index'])->name('index');
-        Route::post('/{booking}/event', [TrackingOpsController::class, 'addEvent'])->name('event');
-    });
+        Route::prefix('maps')->name('maps.')->group(function () {
+            Route::get('/routes', [CountryDashboardController::class, 'routesMap'])->name('routes');
+            Route::get('/routes/data', [CountryDashboardController::class, 'routesMapData'])->name('routes.data');
+            Route::get('/hubs', [CountryDashboardController::class, 'hubsMap'])->name('hubs');
+            Route::get('/hubs/data', [CountryDashboardController::class, 'hubsMapData'])->name('hubs.data');
+        });
 
-    Route::prefix('epod')->name('operator.epod.')->group(function () {
-        Route::get('/{booking}', [EpodController::class, 'showForm'])->name('form');
-        Route::post('/{booking}', [EpodController::class, 'store'])->name('store');
-    });
+        Route::post('/hubs/propose', [CountryHubController::class, 'proposeHub'])->name('hubs.propose');
+        Route::post('/hubs/{hub}/toggle', [CountryHubController::class, 'toggleActive'])->name('hubs.toggle');
+        Route::post('/pjh/propose', [CountryHubController::class, 'proposePjh'])->name('pjh.propose');
 
-    Route::prefix('incidents')->name('operator.incidents.')->group(function () {
-        Route::get('/', [IncidentController::class, 'index'])->name('index');
-        Route::get('/create/{booking}', [IncidentController::class, 'create'])->name('create');
-        Route::post('/', [IncidentController::class, 'store'])->name('store');
-        Route::get('/{incident}', [IncidentController::class, 'show'])->name('show');
-    });
+        Route::prefix('bookings')->name('bookings.')->group(function () {
+            Route::get('/', [CountryBookingController::class, 'index'])->name('index');
+            Route::get('/{booking}', [CountryBookingController::class, 'show'])->name('show');
+            Route::get('/{booking}/live', [CountryBookingController::class, 'liveTelemetry'])->name('live');
+            Route::post('/legs/{leg}/dispatch', [LegDispatchController::class, 'dispatch'])->name('legs.dispatch');
+            Route::post('/legs/{leg}/handover', [LegDispatchController::class, 'handover'])->name('legs.handover');
+        });
 
-    Route::prefix('fleet')->name('operator.fleet.')->group(function () {
-        Route::get('/', [FleetTelemetryController::class, 'index'])->name('index');
-    });
+        Route::prefix('fallback')->name('fallback.')->group(function () {
+            Route::get('/', [CountryFallbackController::class, 'index'])->name('index');
+            Route::post('/{booking}/approve', [CountryFallbackController::class, 'approveBooking'])->name('approve');
+            Route::post('/{booking}/event', [CountryFallbackController::class, 'addTrackingEvent'])->name('event');
+            Route::post('/legs/{leg}/dispatch', [LegDispatchController::class, 'dispatch'])->name('legs.dispatch');
+            Route::post('/legs/{leg}/handover', [LegDispatchController::class, 'handover'])->name('legs.handover');
+        });
 
-    Route::prefix('profile')->name('operator.profile.')->group(function () {
-        Route::get('/', [ProfileController::class, 'show'])->name('show');
-        Route::put('/', [ProfileController::class, 'update'])->name('update');
-        Route::post('/duty', [ProfileController::class, 'toggleDuty'])->name('duty');
+        Route::prefix('profile')->name('profile.')->group(function () {
+            Route::get('/', [CountryDashboardController::class, 'profile'])->name('show');
+            Route::put('/', [CountryDashboardController::class, 'updateProfile'])->name('update');
+            Route::post('/duty', [CountryDashboardController::class, 'toggleDuty'])->name('duty');
+        });
     });
 });

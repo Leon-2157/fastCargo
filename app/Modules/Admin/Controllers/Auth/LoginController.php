@@ -35,7 +35,7 @@ class LoginController extends Controller
 
         if ($user->user_type !== 'ADMIN_USER' || $user->status !== 'ACTIVE') {
             Auth::guard('admin')->logout();
-            $request->session()->invalidate();
+            $request->session()->forget(['admin_two_factor_verified', 'admin_pending_2fa_secret']);
             $request->session()->regenerateToken();
 
             return back()->withErrors(['login' => 'Access denied: administrative account is inactive or unauthorized.']);
@@ -53,7 +53,7 @@ class LoginController extends Controller
     public function logout(Request $request)
     {
         Auth::guard('admin')->logout();
-        $request->session()->invalidate();
+        $request->session()->forget(['admin_two_factor_verified', 'admin_pending_2fa_secret']);
         $request->session()->regenerateToken();
 
         return redirect()->route('admin.login');

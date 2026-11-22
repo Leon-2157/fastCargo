@@ -1,14 +1,17 @@
 <?php
 
-use App\Http\Middleware\VerifyInternalSecret;
-use App\Http\Middleware\VerifyPayGSignature;
-use App\Http\Middleware\VerifyWaWebhookSecret;
 use App\Modules\Shared\Middleware\EnsureOperatorIpWhitelist;
+use App\Modules\Shared\Middleware\EnsureOperatorScope;
 use App\Modules\Shared\Middleware\EnsureTwoFactorVerified;
+use App\Modules\Shared\Middleware\ResolvePortalSessionCookie;
+use App\Modules\Shared\Middleware\VerifyInternalSecret;
+use App\Modules\Shared\Middleware\VerifyPayGSignature;
+use App\Modules\Shared\Middleware\VerifyWaWebhookSecret;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\StartSession;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 
@@ -22,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Middleware aliases untuk route groups
         $middleware->alias([
             'operator.vpn' => EnsureOperatorIpWhitelist::class,
+            'operator.scope' => EnsureOperatorScope::class,
             'operator.2fa' => EnsureTwoFactorVerified::class,
             'operator.2fa.verified' => EnsureTwoFactorVerified::class,
             'customer.2fa.verified' => EnsureTwoFactorVerified::class,
@@ -33,7 +37,10 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => PermissionMiddleware::class,
         ]);
 
-        // Session domain shared untuk semua subdomain .fastcargo.local
+        // Isolate session cookie per portal host before StartSession runs (works under config:cache and PHPUnit).
+        $middleware->prependToGroup('web', ResolvePortalSessionCookie::class);
+        $middleware->prependToPriorityList(StartSession::class, ResolvePortalSessionCookie::class);
+
         $middleware->validateCsrfTokens(except: [
             'api/internal/*',
             'api/webhooks/*',
@@ -65,6 +72,11 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             if ($host === config('app.domains.operator', 'operator.fastcargo.local') || str_starts_with($host, 'operator.')) {
+                $opUser = $request->user('operator');
+                if ($opUser?->operatorProfile?->isCountryOperator()) {
+                    return route('operator.country.dashboard');
+                }
+
                 return route('operator.dashboard');
             }
 

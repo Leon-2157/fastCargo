@@ -76,9 +76,7 @@ export function initWizardRoutePlanner(rootEl = null) {
             const btn = document.getElementById(id);
             if (!btn) return;
             const active = activePinTarget === key;
-            btn.classList.toggle('btn-primary', active);
             btn.classList.toggle('active', active);
-            btn.classList.toggle('btn-outline-primary', !active);
             btn.setAttribute('aria-pressed', String(active));
         });
     };

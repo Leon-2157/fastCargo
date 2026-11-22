@@ -9,10 +9,7 @@ use Illuminate\Support\Str;
 
 class OperatorApplicationController extends Controller
 {
-    /**
-     * Simpan aplikasi calon operator dari form landing page.
-     * Status awal: PENDING_REVIEW (menunggu persetujuan admin).
-     */
+    // Queue public operator hub applications for administrative compliance review.
     public function store(Request $request)
     {
         $validated = $request->validate([

@@ -8,12 +8,13 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call([
-            PortSeeder::class,
-            UserSeeder::class,
-            RoleSeeder::class,
-            SystemSettingsSeeder::class,
-            OperationalMasterSeeder::class,
-        ]);
+        $this->call(ProductionMasterSeeder::class);
+
+        if (app()->environment('local', 'testing')) {
+            $this->call([
+                UserSeeder::class,
+                OperationalMasterSeeder::class,
+            ]);
+        }
     }
 }

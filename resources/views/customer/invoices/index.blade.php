@@ -57,7 +57,7 @@
           @endphp
           <a
             href="{{ $tab['href'] }}"
-            class="min-h-[44px] inline-flex items-center rounded-xl border px-3 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow {{ $isActive ? 'border-border-strong bg-cyan-glow/15 text-cyan-glow' : 'border-border-subtle bg-surface-2/80 text-ink-secondary hover:text-ink-primary hover:bg-surface-3' }}"
+            class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border px-3 py-2 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow {{ $isActive ? 'border-border-strong bg-cyan-glow/15 text-cyan-glow' : 'border-border-subtle bg-surface-2/80 text-ink-secondary hover:text-ink-primary hover:bg-surface-3' }}"
           >
             {{ $tab['label'] }}
           </a>
@@ -85,7 +85,7 @@
           <td>
             <a
               href="{{ route('customer.invoices.show', $inv->id) }}"
-              class="font-mono font-semibold text-cyan-glow hover:underline tabular-nums"
+              class="inline-flex min-h-[44px] sm:min-h-0 items-center font-mono font-semibold text-cyan-glow hover:underline tabular-nums"
             >
               {{ $inv->invoice_number }}
             </a>
@@ -99,7 +99,7 @@
               @endphp
               <a
                 href="{{ route('customer.bookings.show', $inv->booking->id) }}"
-                class="font-mono text-xs font-semibold text-ink-primary hover:text-cyan-glow hover:underline tabular-nums"
+                class="inline-flex min-h-[44px] sm:min-h-0 items-center font-mono text-xs font-semibold text-ink-primary hover:text-cyan-glow hover:underline tabular-nums"
               >
                 {{ $inv->booking->tracking_number }}
               </a>

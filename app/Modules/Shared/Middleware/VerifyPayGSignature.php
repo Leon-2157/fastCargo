@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\Middleware;
+namespace App\Modules\Shared\Middleware;
 
 use App\Modules\Shared\Models\AdmSystemSetting;
 use Closure;
@@ -27,7 +27,7 @@ class VerifyPayGSignature
         $configSecret = trim((string) config('payg.secret', ''));
         $sharedSecret = (is_string($configuredSecret) && trim($configuredSecret) !== '')
             ? trim($configuredSecret)
-            : ($configSecret !== '' ? $configSecret : 'fastcargo-payg-secret-2026');
+            : $configSecret;
 
         // 3. Check direct X-PayG-Secret header (zero-code MacroDroid Free integration)
         $providedPaygSecret = trim((string) $request->header('X-PayG-Secret', ''));

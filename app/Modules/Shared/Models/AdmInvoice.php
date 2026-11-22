@@ -15,7 +15,7 @@ class AdmInvoice extends Model
 
     protected $fillable = [
         'invoice_number',
-        'company_id',
+        'user_id',
         'cargo_booking_id',
         'total_invoice_amount',
         'currency',
@@ -23,6 +23,9 @@ class AdmInvoice extends Model
         'due_date',
         'payment_status',
         'paid_at',
+        'refunded_amount',
+        'refunded_at',
+        'refund_transaction_ref',
     ];
 
     protected function casts(): array
@@ -32,10 +35,12 @@ class AdmInvoice extends Model
             'exchange_rate_locked' => 'decimal:6',
             'due_date' => 'date',
             'paid_at' => 'datetime',
+            'refunded_amount' => 'decimal:2',
+            'refunded_at' => 'datetime',
         ];
     }
 
-    // Status pembayaran invoice — hindari magic string di seluruh codebase
+    // Avoid hardcoded invoice status strings across modules.
     const STATUS_UNPAID = 'UNPAID';
 
     const STATUS_PARTIALLY_PAID = 'PARTIALLY_PAID';
@@ -44,12 +49,32 @@ class AdmInvoice extends Model
 
     const STATUS_PAID_SETTLED = 'PAID_SETTLED';
 
-    public function company(): BelongsTo
+    const STATUS_CANCELLED = 'CANCELLED';
+
+    const STATUS_REFUNDED = 'REFUNDED';
+
+    const STATUS_PARTIALLY_REFUNDED = 'PARTIALLY_REFUNDED';
+
+    public function isRefundedOrPartial(): bool
     {
-        return $this->belongsTo(Company::class);
+        return in_array($this->payment_status, [self::STATUS_REFUNDED, self::STATUS_PARTIALLY_REFUNDED], true);
     }
 
-    // cargo_booking_id nullable — invoice bisa dibuat tanpa booking (mis. biaya admin)
+    protected static function booted(): void
+    {
+        static::creating(function (AdmInvoice $invoice): void {
+            if (empty($invoice->user_id) && ! empty($invoice->cargo_booking_id)) {
+                $invoice->user_id = OpsCargoBooking::where('id', $invoice->cargo_booking_id)->value('shipper_id');
+            }
+        });
+    }
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    // Nullable to allow standalone administrative fee invoices without a booking.
     public function cargoBooking(): BelongsTo
     {
         return $this->belongsTo(OpsCargoBooking::class, 'cargo_booking_id');

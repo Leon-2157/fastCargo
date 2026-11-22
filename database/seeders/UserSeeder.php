@@ -10,7 +10,7 @@ class UserSeeder extends Seeder
 {
     public function run(): void
     {
-        // Password untuk semua seed user: "password"
+        // Default development password for all seeded demo accounts.
         $password = Hash::make('password');
 
         $users = [
@@ -24,7 +24,6 @@ class UserSeeder extends Seeder
                 'user_type' => 'ADMIN_USER',
                 'admin_role' => 'SUPER_ADMIN',
                 'status' => 'ACTIVE',
-                'kyc_aml_status' => 'VERIFIED',
                 'timezone' => 'Asia/Jakarta',
             ],
             [
@@ -37,7 +36,6 @@ class UserSeeder extends Seeder
                 'user_type' => 'OPERATOR_USER',
                 'admin_role' => null,
                 'status' => 'ACTIVE',
-                'kyc_aml_status' => 'VERIFIED',
                 'timezone' => 'Asia/Jakarta',
             ],
             [
@@ -50,7 +48,6 @@ class UserSeeder extends Seeder
                 'user_type' => 'RETAIL_CUSTOMER',
                 'admin_role' => null,
                 'status' => 'ACTIVE',
-                'kyc_aml_status' => 'VERIFIED',
                 'email_verified_at' => now(),
                 'timezone' => 'Asia/Jakarta',
             ],

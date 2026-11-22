@@ -2,8 +2,10 @@
 
 namespace App\Modules\Operator\Controllers\Auth;
 
+use App\Modules\Operator\Services\OperatorAssignmentService;
 use App\Modules\Shared\Models\AdmOperatorInvitation;
 use App\Modules\Shared\Models\OpsOperatorProfile;
+use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -53,7 +55,7 @@ class LoginController extends Controller
             return redirect()->route('operator.2fa.setup');
         }
 
-        $request->session()->put('two_factor_verified', false);
+        $request->session()->put('operator_two_factor_verified', false);
 
         return redirect()->route('operator.2fa.challenge');
     }
@@ -103,11 +105,20 @@ class LoginController extends Controller
         // Upload KTP file
         $ktpPath = $request->file('ktp_file')->store('ktp_documents', 'local');
 
-        $hubId = $invitation->assigned_hub_id ?? 'IDJKT';
-        $roleTier = $invitation->assigned_role_tier ?: 'OPERATOR_DOMESTIC';
-        $employeeId = 'OPS-'.substr($hubId, 0, 3).'-'.strtoupper(Str::random(4));
+        $scopeLevel = $invitation->assigned_scope_level ?: OpsOperatorProfile::SCOPE_HUB_OPERATOR;
+        $isCountryOperator = $scopeLevel === OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR;
+        $countryHint = strtoupper((string) ($invitation->assigned_country_code ?: 'ID'));
+        $hubId = $isCountryOperator
+            ? null
+            : ($invitation->assigned_hub_id
+                ?: Port::activeApproved()->where('country_code', $countryHint)->value('id')
+                ?: 'IDJKT');
+        $countryCode = strtoupper((string) ($invitation->assigned_country_code ?: ($hubId ? Port::where('id', $hubId)->value('country_code') : 'ID') ?: 'ID'));
+        $roleTier = $invitation->assigned_role_tier ?: ($isCountryOperator ? 'OPERATOR_INTERNATIONAL' : 'OPERATOR_DOMESTIC');
+        $prefix = $isCountryOperator ? 'CTY-'.$countryCode : substr((string) $hubId, 0, 3);
+        $employeeId = 'OPS-'.$prefix.'-'.strtoupper(Str::random(4));
 
-        $user = DB::transaction(function () use ($invitation, $validated, $ktpPath, $hubId, $roleTier, $employeeId): User {
+        $result = DB::transaction(function () use ($invitation, $validated, $ktpPath, $hubId, $scopeLevel, $countryCode, $roleTier, $employeeId): array {
             $user = User::create([
                 'name' => $invitation->name,
                 'email' => $invitation->email,
@@ -117,7 +128,6 @@ class LoginController extends Controller
                 'status' => 'ACTIVE',
                 'nik' => $validated['nik'],
                 'ktp_file_url' => $ktpPath,
-                'kyc_aml_status' => 'VERIFIED',
                 'email_verified_at' => now(),
                 'timezone' => 'Asia/Jakarta',
             ]);
@@ -130,9 +140,11 @@ class LoginController extends Controller
                 $user->assignRole($role);
             }
 
-            OpsOperatorProfile::create([
+            $profile = OpsOperatorProfile::create([
                 'user_id' => $user->id,
                 'employee_id' => $employeeId,
+                'scope_level' => $scopeLevel,
+                'country_code' => $countryCode,
                 'assigned_hub_id' => $hubId,
                 'role_tier' => $roleTier,
                 'is_on_duty' => true,
@@ -143,8 +155,15 @@ class LoginController extends Controller
                 'status' => AdmOperatorInvitation::STATUS_REGISTERED,
             ]);
 
-            return $user;
+            return ['user' => $user, 'profile' => $profile];
         });
+
+        $user = $result['user'];
+        $profile = $result['profile'];
+
+        if ($profile->isHubOperator()) {
+            app(OperatorAssignmentService::class)->transferFallbackWorkToHubOperator($profile);
+        }
 
         Auth::guard('operator')->login($user);
 
@@ -155,7 +174,7 @@ class LoginController extends Controller
     public function logout(Request $request)
     {
         Auth::guard('operator')->logout();
-        $request->session()->invalidate();
+        $request->session()->forget(['operator_two_factor_verified', 'operator_pending_2fa_secret']);
         $request->session()->regenerateToken();
 
         return redirect()->route('operator.login');

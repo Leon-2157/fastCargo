@@ -6,9 +6,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
-/**
- * HTTP client ke waG / wa-gateway (Go service).
- */
+// HTTP client for the internal Go WhatsApp Gateway (waG) service.
 class WaGatewayClient
 {
     private string $baseUrl;
@@ -27,9 +25,7 @@ class WaGatewayClient
         $this->enabled = (bool) ($enabled ?? config('wagateway.enabled', true));
     }
 
-    /**
-     * Normalisasi nomor telepon ke format digit internasional tanpa + (misal: 6281234567890).
-     */
+    // Normalize phone numbers to international E.164 digits without a leading plus sign.
     public static function normalizePhone(string $phone): string
     {
         $digits = preg_replace('/\D+/', '', trim($phone)) ?? '';
@@ -88,9 +84,7 @@ class WaGatewayClient
         return null;
     }
 
-    /**
-     * Memutus sesi WhatsApp aktif dan memicu pembuatan QR pairing baru pada waG.
-     */
+    // Terminate the active WhatsApp session to trigger a fresh QR pairing cycle.
     public function logout(): bool
     {
         if (! $this->enabled || $this->baseUrl === '') {

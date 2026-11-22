@@ -51,6 +51,10 @@ class FleetLocationUpdated implements ShouldBroadcastNow
         return [
             'id' => $this->telemetry->id,
             'manifest_id' => $this->telemetry->manifest_id,
+            'cargo_booking_id' => $this->metadata['cargo_booking_id'] ?? null,
+            'leg_id' => $this->metadata['leg_id'] ?? null,
+            'leg_type' => $this->metadata['leg_type'] ?? null,
+            'transport_mode' => $this->metadata['transport_mode'] ?? null,
             'device_id' => $this->telemetry->device_id,
             'latitude' => (float) $this->telemetry->latitude,
             'longitude' => (float) $this->telemetry->longitude,
@@ -60,6 +64,8 @@ class FleetLocationUpdated implements ShouldBroadcastNow
             'carrier_name' => $this->metadata['carrier_name'] ?? 'MV FastCargo Horizon',
             'corridor' => $this->metadata['corridor'] ?? 'SGSIN -> IDTPP (Singapore Strait)',
             'status' => $this->metadata['status'] ?? 'IN_TRANSIT',
+            'step' => $this->metadata['step'] ?? null,
+            'total_steps' => $this->metadata['total_steps'] ?? null,
         ];
     }
 }

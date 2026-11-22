@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Modules\Shared\Models\AdmEscrowLedger;
 use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\AdmSystemSetting;
-use App\Modules\Shared\Models\Company;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\PaymentTransaction;
 use App\Modules\Shared\Models\Port;
@@ -27,8 +26,6 @@ class SgpayMacroDroidIntegrationTest extends TestCase
     private User $admin;
 
     private User $customer;
-
-    private Company $company;
 
     private Route $route;
 
@@ -54,18 +51,9 @@ class SgpayMacroDroidIntegrationTest extends TestCase
             'username' => 'cust_'.Str::random(5),
             'email' => 'cust_'.Str::random(5).'@fastcargo.test',
             'password' => Hash::make('Secret123!'),
-            'user_type' => 'CORPORATE_USER',
+            'user_type' => 'RETAIL_CUSTOMER',
             'status' => 'ACTIVE',
             'phone' => '628111222333',
-        ]);
-
-        $this->company = Company::create([
-            'id' => Str::uuid()->toString(),
-            'user_id' => $this->customer->id,
-            'company_name' => 'PT Pelayaran Test Tbk',
-            'company_address' => 'Jakarta Utara, Indonesia',
-            'npwp' => '01.234.567.8-099.000',
-            'nib' => '9120001234567',
         ]);
 
         $origin = Port::firstOrCreate(
@@ -83,16 +71,14 @@ class SgpayMacroDroidIntegrationTest extends TestCase
         );
     }
 
-    private function createUnpaidInvoice(float $amount = 150000, ?User $owner = null, ?Company $company = null): AdmInvoice
+    private function createUnpaidInvoice(float $amount = 150000, ?User $owner = null): AdmInvoice
     {
         $resolvedUser = $owner ?? $this->customer;
-        $resolvedCompany = $company ?? $this->company;
 
         $booking = OpsCargoBooking::create([
             'id' => Str::uuid()->toString(),
             'tracking_number' => 'FC-'.strtoupper(Str::random(8)),
             'shipper_id' => $resolvedUser->id,
-            'company_id' => $resolvedCompany->id,
             'route_id' => $this->route->id,
             'booking_type' => 'RETAIL_LCL',
             'cargo_type' => 'GENERAL_CARGO',
@@ -106,7 +92,7 @@ class SgpayMacroDroidIntegrationTest extends TestCase
         return AdmInvoice::create([
             'id' => Str::uuid()->toString(),
             'invoice_number' => 'INV-SG-'.strtoupper(Str::random(6)),
-            'company_id' => $resolvedCompany->id,
+            'user_id' => $resolvedUser->id,
             'cargo_booking_id' => $booking->id,
             'total_invoice_amount' => $amount,
             'currency' => 'IDR',
@@ -526,12 +512,12 @@ class SgpayMacroDroidIntegrationTest extends TestCase
 
         // First page visit creates pending SGpay checkout with real merchant metadata
         $visit1 = $this->actingAs($this->customer, 'customer')
-            ->withSession(['two_factor_verified' => true])
+            ->withSession(['customer_two_factor_verified' => true])
             ->get("http://customer.fastcargo.local/invoices/{$invoice->id}");
 
         $visit1->assertStatus(200);
         $visit1->assertSee('TOKO MAJU JAYA');
-        $visit1->assertSee('Total Bayar Tepat');
+        $visit1->assertSee('Exact Payable Amount');
         $visit1->assertSee('Copy QRIS');
         $visit1->assertDontSee('SociaBuzz');
 
@@ -541,7 +527,7 @@ class SgpayMacroDroidIntegrationTest extends TestCase
 
         // Second page visit reuses the exact same transaction & unique amount
         $visit2 = $this->actingAs($this->customer, 'customer')
-            ->withSession(['two_factor_verified' => true])
+            ->withSession(['customer_two_factor_verified' => true])
             ->get("http://customer.fastcargo.local/invoices/{$invoice->id}");
 
         $visit2->assertStatus(200);
@@ -550,7 +536,7 @@ class SgpayMacroDroidIntegrationTest extends TestCase
 
         // Regenerate QR expires first tx and issues a fresh one
         $regen = $this->actingAs($this->customer, 'customer')
-            ->withSession(['two_factor_verified' => true])
+            ->withSession(['customer_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://customer.fastcargo.local/invoices/{$invoice->id}/pay", [
                 'action' => 'regenerate',
@@ -567,7 +553,7 @@ class SgpayMacroDroidIntegrationTest extends TestCase
 
         // Status polling returns is_paid: false and canonical keys
         $this->actingAs($this->customer, 'customer')
-            ->withSession(['two_factor_verified' => true])
+            ->withSession(['customer_two_factor_verified' => true])
             ->getJson("http://customer.fastcargo.local/invoices/{$invoice->id}/status")
             ->assertStatus(200)
             ->assertJson([
@@ -582,16 +568,16 @@ class SgpayMacroDroidIntegrationTest extends TestCase
         // Unrelated customer cannot poll another customer's invoice -> 404
         $otherCustomer = User::create([
             'id' => Str::uuid()->toString(),
-            'name' => 'Intruder Corp',
+            'name' => 'Intruder Shipper',
             'username' => 'intruder_'.Str::random(5),
             'email' => 'intruder_'.Str::random(5).'@fastcargo.test',
             'password' => Hash::make('Secret123!'),
-            'user_type' => 'CORPORATE_USER',
+            'user_type' => 'RETAIL_CUSTOMER',
             'status' => 'ACTIVE',
         ]);
 
         $this->actingAs($otherCustomer, 'customer')
-            ->withSession(['two_factor_verified' => true])
+            ->withSession(['customer_two_factor_verified' => true])
             ->getJson("http://customer.fastcargo.local/invoices/{$invoice->id}/status")
             ->assertStatus(404);
 
@@ -623,7 +609,7 @@ class SgpayMacroDroidIntegrationTest extends TestCase
 
         // Status polling immediately reflects paid state
         $this->actingAs($this->customer, 'customer')
-            ->withSession(['two_factor_verified' => true])
+            ->withSession(['customer_two_factor_verified' => true])
             ->getJson("http://customer.fastcargo.local/invoices/{$invoice->id}/status")
             ->assertStatus(200)
             ->assertJson([

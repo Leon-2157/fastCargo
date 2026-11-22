@@ -5,6 +5,7 @@ namespace App\Modules\Shared\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class AdmEscrowLedger extends Model
 {
@@ -22,6 +23,10 @@ class AdmEscrowLedger extends Model
         'milestone_3_delivered_amount',
         'milestone_3_released_at',
         'escrow_status',
+        'refunded_amount',
+        'demurrage_amount',
+        'refunded_at',
+        'refund_transaction_ref',
     ];
 
     protected function casts(): array
@@ -34,10 +39,13 @@ class AdmEscrowLedger extends Model
             'milestone_2_released_at' => 'datetime',
             'milestone_3_delivered_amount' => 'decimal:2',
             'milestone_3_released_at' => 'datetime',
+            'refunded_amount' => 'decimal:2',
+            'demurrage_amount' => 'decimal:2',
+            'refunded_at' => 'datetime',
         ];
     }
 
-    // Status escrow — hindari magic string di seluruh codebase
+    // Avoid hardcoded escrow status strings across modules.
     const STATUS_HELD_IN_ESCROW = 'HELD_IN_ESCROW';
 
     const STATUS_PARTIALLY_RELEASED = 'PARTIALLY_RELEASED';
@@ -46,8 +54,27 @@ class AdmEscrowLedger extends Model
 
     const STATUS_DISPUTE_FROZEN = 'DISPUTE_FROZEN';
 
+    const STATUS_REFUNDED = 'REFUNDED';
+
+    const STATUS_PARTIAL_REFUNDED = 'PARTIAL_REFUNDED';
+
+    public function isFrozenOrRefunded(): bool
+    {
+        return in_array($this->escrow_status, [
+            self::STATUS_DISPUTE_FROZEN,
+            self::STATUS_REFUNDED,
+            self::STATUS_PARTIAL_REFUNDED,
+            'PARTIALLY_REFUNDED',
+        ], true);
+    }
+
     public function cargoBooking(): BelongsTo
     {
         return $this->belongsTo(OpsCargoBooking::class, 'cargo_booking_id');
+    }
+
+    public function legPayouts(): HasMany
+    {
+        return $this->hasMany(AdmLegPayout::class, 'cargo_booking_id', 'cargo_booking_id');
     }
 }

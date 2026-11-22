@@ -9,7 +9,7 @@ class OpsFleetTelemetry extends Model
 {
     protected $table = 'ops_fleet_telemetry';
 
-    // Tabel hanya menyimpan created_at, tidak ada updated_at
+    // Telemetry rows are append-only time-series points without updated_at.
     const UPDATED_AT = null;
 
     protected $fillable = [

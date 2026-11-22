@@ -33,7 +33,7 @@ class PaymentTransaction extends Model
         ];
     }
 
-    // Status transaksi — hindari magic string di seluruh codebase
+    // Avoid hardcoded payment status strings across modules.
     const STATUS_PENDING = 'PENDING';
 
     const STATUS_SETTLEMENT = 'SETTLEMENT';

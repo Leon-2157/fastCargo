@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
@@ -50,7 +53,7 @@ jobs:
           sed -i 's/^OPERATOR_IP_WHITELIST_ENABLED=true/OPERATOR_IP_WHITELIST_ENABLED=false/' .env
 
       - name: Run Laravel Pint check
-        run: vendor/bin/pint app tests --test
+        run: vendor/bin/pint app tests database routes config --test
 
       - name: Run PHPUnit test suite
         run: php artisan test --compact
@@ -65,6 +68,10 @@ jobs:
         working-directory: services/payG
         run: go test ./...
 
+      - name: Run Go waG tests
+        working-directory: services/waG
+        run: go test ./...
+
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
@@ -74,13 +81,15 @@ jobs:
         run: |
           npm install --no-save
           npm run build
+          node --check public/assets/dashboard/js/admin-settings.js
           node --check public/assets/dashboard/js/jsQR.js
           node --check public/assets/dashboard/js/qris-decoder.js
+          for f in public/assets/dashboard/js/maps/*.js; do node --check "$f"; done
 
   deploy:
     name: Deploy to Production VPS
     needs: verify
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     concurrency:
       group: production-deploy

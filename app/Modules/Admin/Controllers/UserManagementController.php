@@ -22,11 +22,7 @@ class UserManagementController extends Controller
         $query = User::with(['roles'])->latest();
 
         if ($request->filled('role') && $request->role !== 'ALL') {
-            if ($request->role === 'CORPORATE_USER') {
-                $query->whereIn('user_type', ['CORPORATE_USER', 'CORPORATE_CUSTOMER']);
-            } else {
-                $query->where('user_type', $request->role);
-            }
+            $query->where('user_type', $request->role);
         }
 
         if ($request->filled('search')) {
@@ -51,7 +47,7 @@ class UserManagementController extends Controller
      */
     public function show(string $id): View
     {
-        $user = User::with(['roles', 'operatorProfile.assignedPort', 'companies.corporateCredit'])->findOrFail($id);
+        $user = User::with(['roles', 'operatorProfile.hub'])->findOrFail($id);
 
         $auditTrails = DB::table('adm_immutable_audit_trails')
             ->where(function ($q) use ($user) {

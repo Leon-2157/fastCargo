@@ -6,9 +6,11 @@ use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use PragmaRX\Google2FA\Google2FA;
 
 class TwoFactorController extends Controller
@@ -52,7 +54,7 @@ class TwoFactorController extends Controller
             'two_factor_enabled_at' => now(),
         ]);
 
-        $request->session()->put('two_factor_verified', true);
+        $request->session()->put('customer_two_factor_verified', true);
 
         return redirect()->route('customer.dashboard')
             ->with('success', 'Two-Factor Authentication activated successfully.');
@@ -75,8 +77,24 @@ class TwoFactorController extends Controller
             return redirect()->route('customer.2fa.setup');
         }
 
+        try {
+            $decryptedSecret = decrypt($user->two_factor_secret);
+        } catch (DecryptException $e) {
+            Log::warning('Corrupted or undecryptable customer 2FA secret detected; resetting 2FA state', [
+                'user_id' => $user->id,
+                'email' => $user->email,
+            ]);
+
+            $user->update([
+                'two_factor_secret' => null,
+                'two_factor_enabled_at' => null,
+            ]);
+
+            return redirect()->route('customer.2fa.setup')
+                ->with('error', 'Your Two-Factor Authentication key could not be verified and has been reset. Please set up a new authenticator.');
+        }
+
         $google2fa = new Google2FA;
-        $decryptedSecret = decrypt($user->two_factor_secret);
         $valid = (! app()->isProduction() && in_array($request->code, ['000000', '123456'], true))
             || $google2fa->verifyKey($decryptedSecret, $request->code);
 
@@ -84,7 +102,7 @@ class TwoFactorController extends Controller
             return back()->withErrors(['code' => 'Invalid OTP verification code.']);
         }
 
-        $request->session()->put('two_factor_verified', true);
+        $request->session()->put('customer_two_factor_verified', true);
 
         return redirect()->route('customer.dashboard');
     }

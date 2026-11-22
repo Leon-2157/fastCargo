@@ -28,12 +28,13 @@ class DashboardController extends Controller
             ->count();
 
         $recentBookings = OpsCargoBooking::where('shipper_id', $user->id)
-            ->with(['route.originPort', 'route.destinationPort'])
+            ->with(['originHub', 'destinationHub', 'route.originPort', 'route.destinationPort'])
+            ->withCount('shipmentLegs')
             ->latest()
             ->take(5)
             ->get();
 
-        $unpaidInvoices = AdmInvoice::whereHas('cargoBooking', fn ($q) => $q->where('shipper_id', $user->id))
+        $unpaidInvoices = AdmInvoice::where('user_id', $user->id)
             ->where('payment_status', 'UNPAID')
             ->sum('total_invoice_amount');
 
@@ -44,12 +45,12 @@ class DashboardController extends Controller
             'completed' => $deliveredBookingsCount,
             'unpaid_idr' => (float) $unpaidInvoices,
             'customer_type' => $user->user_type,
-            'kyc_status' => $user->kyc_aml_status,
             'recent_waybills' => $recentBookings->map(fn (OpsCargoBooking $b): array => [
                 'tracking_number' => $b->tracking_number,
                 'status' => $b->cargo_status,
-                'type' => $b->booking_type,
-                'corridor' => ($b->route->originPort->id ?? '').'->'.($b->route->destinationPort->id ?? ''),
+                'service_tier' => $b->service_tier ?? 'REGULAR',
+                'legs_count' => $b->shipment_legs_count,
+                'corridor' => ($b->originHub?->id ?? $b->route?->originPort?->id ?? '').'->'.($b->destinationHub?->id ?? $b->route?->destinationPort?->id ?? ''),
             ])->all(),
         ];
 

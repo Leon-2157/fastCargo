@@ -2,6 +2,7 @@
 
 namespace App\Modules\Shared\Models;
 
+use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -28,10 +29,8 @@ class User extends Authenticatable implements MustVerifyEmail
         'two_factor_enabled_at',
         'email_verified_at',
         'nik',
-        'kyc_aml_status',
         'ktp_file_url',
         'ktp_verified_at',
-        'business_type',
         'timezone',
     ];
 
@@ -51,7 +50,11 @@ class User extends Authenticatable implements MustVerifyEmail
         ];
     }
 
-    // Helper checks untuk user type
+    protected static function newFactory(): UserFactory
+    {
+        return UserFactory::new();
+    }
+
     public function isAdmin(): bool
     {
         return $this->user_type === 'ADMIN_USER';
@@ -60,11 +63,6 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isOperator(): bool
     {
         return $this->user_type === 'OPERATOR_USER';
-    }
-
-    public function isCorporate(): bool
-    {
-        return $this->user_type === 'CORPORATE_USER';
     }
 
     public function isRetail(): bool
@@ -88,14 +86,9 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(Address::class);
     }
 
-    public function company(): HasOne
+    public function invoices(): HasMany
     {
-        return $this->hasOne(Company::class);
-    }
-
-    public function companies(): HasMany
-    {
-        return $this->hasMany(Company::class);
+        return $this->hasMany(AdmInvoice::class, 'user_id');
     }
 
     public function operatorProfile(): HasOne

@@ -35,7 +35,6 @@ class RegisterController extends Controller
             'password' => Hash::make($validated['password']),
             'user_type' => 'RETAIL_CUSTOMER',
             'status' => 'ACTIVE',
-            'kyc_aml_status' => 'UNVERIFIED',
             'timezone' => $validated['browser_timezone'] ?? 'Asia/Jakarta',
         ]);
 

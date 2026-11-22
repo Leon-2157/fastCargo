@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Modules\Shared\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+
+class OpsShipmentLeg extends Model
+{
+    use HasUuids;
+
+    public const TYPE_FIRST_MILE = 'FIRST_MILE';
+
+    public const TYPE_FEEDER = 'FEEDER';
+
+    public const TYPE_DOMESTIC_LINEHAUL = 'DOMESTIC_LINEHAUL';
+
+    public const TYPE_INTERNATIONAL_LINEHAUL = 'INTERNATIONAL_LINEHAUL';
+
+    public const TYPE_LAST_MILE = 'LAST_MILE';
+
+    public const MODE_TRUCK = 'TRUCK';
+
+    public const MODE_SEA = 'SEA';
+
+    public const MODE_AIR = 'AIR';
+
+    public const STATUS_PENDING = 'PENDING';
+
+    public const STATUS_ASSIGNED = 'ASSIGNED';
+
+    public const STATUS_IN_TRANSIT = 'IN_TRANSIT';
+
+    public const STATUS_ARRIVED_HUB = 'ARRIVED_HUB';
+
+    public const STATUS_HANDED_OVER = 'HANDED_OVER';
+
+    public const STATUS_COMPLETED = 'COMPLETED';
+
+    public const STATUS_FAILED = 'FAILED';
+
+    public const STATUS_CANCELLED = 'CANCELLED';
+
+    protected $table = 'ops_shipment_legs';
+
+    protected $fillable = [
+        'cargo_booking_id',
+        'sequence_order',
+        'leg_type',
+        'from_hub_id',
+        'to_hub_id',
+        'transport_mode',
+        'manifest_id',
+        'assigned_operator_id',
+        'leg_fee_idr',
+        'customs_type',
+        'customs_cleared_at',
+        'status',
+        'departed_at',
+        'arrived_at',
+        'handed_over_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'sequence_order' => 'integer',
+            'leg_fee_idr' => 'decimal:2',
+            'customs_cleared_at' => 'datetime',
+            'departed_at' => 'datetime',
+            'arrived_at' => 'datetime',
+            'handed_over_at' => 'datetime',
+        ];
+    }
+
+    public function cargoBooking(): BelongsTo
+    {
+        return $this->belongsTo(OpsCargoBooking::class, 'cargo_booking_id');
+    }
+
+    public function fromHub(): BelongsTo
+    {
+        return $this->belongsTo(Port::class, 'from_hub_id');
+    }
+
+    public function toHub(): BelongsTo
+    {
+        return $this->belongsTo(Port::class, 'to_hub_id');
+    }
+
+    public function manifest(): BelongsTo
+    {
+        return $this->belongsTo(OpsManifest::class, 'manifest_id');
+    }
+
+    public function assignedOperator(): BelongsTo
+    {
+        return $this->belongsTo(OpsOperatorProfile::class, 'assigned_operator_id');
+    }
+
+    public function legPayout(): HasOne
+    {
+        return $this->hasOne(AdmLegPayout::class, 'shipment_leg_id');
+    }
+
+    public function isLocalDeliveryStep(): bool
+    {
+        return in_array($this->leg_type, [self::TYPE_FIRST_MILE, self::TYPE_LAST_MILE], true);
+    }
+
+    public function scopeForHubStation(Builder $query, ?OpsOperatorProfile $profile): Builder
+    {
+        $hubId = $profile?->assigned_hub_id;
+        if (! $hubId) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where(function (Builder $q) use ($hubId, $profile): void {
+            $q->where('from_hub_id', $hubId)
+                ->orWhere('to_hub_id', $hubId)
+                ->orWhere('assigned_operator_id', $profile->id);
+        });
+    }
+}

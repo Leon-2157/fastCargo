@@ -1,21 +1,6 @@
 import { copyToClipboard } from '../ui/clipboard.js';
 import * as qrisModule from '../qris/decoder.js';
-
-const ALERT_TONES = {
-    success: 'border-emerald-glow/35 bg-emerald-glow/10 text-ink-primary',
-    danger: 'border-crimson-glow/40 bg-crimson-glow/10 text-ink-primary',
-    warning: 'border-amber-glow/40 bg-amber-glow/10 text-ink-primary',
-    info: 'border-cyan-glow/35 bg-cyan-glow/10 text-ink-primary',
-};
-
-function escapeHtml(value) {
-    return String(value ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
-}
+import { ALERT_TONES, escapeHtml } from './settings-helpers.js';
 
 function bindCopyButton(btn, getText, copiedLabel = 'Copied') {
     if (!btn || btn.dataset.fcBound === '1') return;

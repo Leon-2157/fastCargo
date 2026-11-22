@@ -7,20 +7,15 @@ import (
 	"sync"
 	"time"
 
-	"fastcargo/payg/internal/SGpay/gopay"
-	"fastcargo/payg/internal/SGpay/shopee"
 	"fastcargo/payg/internal/core"
 )
 
 type StateData struct {
-	ActiveMode     string                `json:"active_mode"`
-	SgpayStaticQR  string                `json:"sgpay_static_qr"`
-	SharedSecret   string                `json:"shared_secret,omitempty"`
-	ShopeeSession  shopee.SessionInfo    `json:"shopee_session"`
-	GoPaySession   gopay.SessionInfo     `json:"gopay_session"`
-	SobpayUsername string                `json:"sobpay_username"`
-	Transactions   []*core.Transaction   `json:"transactions"`
-	UpdatedAt      time.Time             `json:"updated_at"`
+	ActiveMode    string              `json:"active_mode"`
+	SgpayStaticQR string              `json:"sgpay_static_qr"`
+	SharedSecret  string              `json:"shared_secret,omitempty"`
+	Transactions  []*core.Transaction `json:"transactions"`
+	UpdatedAt     time.Time           `json:"updated_at"`
 }
 
 type Store struct {
@@ -119,45 +114,6 @@ func (s *Store) SetSharedSecret(secret string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.data.SharedSecret = secret
-	return s.saveLocked()
-}
-
-func (s *Store) GetSobpayUsername() string {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.data.SobpayUsername
-}
-
-func (s *Store) SetSobpayUsername(u string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.data.SobpayUsername = u
-	return s.saveLocked()
-}
-
-func (s *Store) GetShopeeSession() shopee.SessionInfo {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.data.ShopeeSession
-}
-
-func (s *Store) SetShopeeSession(sess shopee.SessionInfo) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.data.ShopeeSession = sess
-	return s.saveLocked()
-}
-
-func (s *Store) GetGoPaySession() gopay.SessionInfo {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.data.GoPaySession
-}
-
-func (s *Store) SetGoPaySession(sess gopay.SessionInfo) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.data.GoPaySession = sess
 	return s.saveLocked()
 }
 

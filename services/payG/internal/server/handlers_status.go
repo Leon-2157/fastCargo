@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"fastcargo/payg/internal/SGpay/qris"
 	"fastcargo/payg/internal/manager"
 )
 
@@ -52,10 +53,9 @@ func (h *StatusHandler) GetTransactions(w http.ResponseWriter, r *http.Request) 
 
 func (h *StatusHandler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		ActiveMode     string  `json:"active_mode"`
-		SgpayStaticQR  *string `json:"sgpay_static_qr"`
-		SobpayUsername string  `json:"sobpay_username"`
-		SharedSecret   string  `json:"shared_secret"`
+		ActiveMode    string  `json:"active_mode"`
+		SgpayStaticQR *string `json:"sgpay_static_qr"`
+		SharedSecret  string  `json:"shared_secret"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -71,10 +71,6 @@ func (h *StatusHandler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 		_ = h.mgr.Store().SetSGPayStaticQR(cleanQR)
 		h.mgr.SGPay().SetStaticQR(cleanQR)
 	}
-	if body.SobpayUsername != "" {
-		_ = h.mgr.Store().SetSobpayUsername(body.SobpayUsername)
-		h.mgr.SoBPay().SetUsername(body.SobpayUsername)
-	}
 	if body.SharedSecret != "" {
 		_ = h.mgr.Store().SetSharedSecret(body.SharedSecret)
 		h.mgr.Dispatcher().SetSharedSecret(body.SharedSecret)
@@ -85,5 +81,38 @@ func (h *StatusHandler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 		"success": true,
 		"message": "Configuration updated successfully",
 		"status":  h.mgr.GetSystemStatus(),
+	})
+}
+
+func (h *StatusHandler) ConfigureStaticQR(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		StaticQR string `json:"static_qris"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		http.Error(w, `{"error":"invalid JSON"}`, http.StatusBadRequest)
+		return
+	}
+
+	cleanQR := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(body.StaticQR, "\r", ""), "\n", ""))
+
+	if cleanQR != "" && !qris.IsValidQRISChecksum(cleanQR) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"success": false,
+			"error":   "Invalid QRIS checksum (CRC-16 tag 63 mismatch)",
+		})
+		return
+	}
+
+	h.mgr.SGPay().SetStaticQR(cleanQR)
+	_ = h.mgr.Store().SetSGPayStaticQR(cleanQR)
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"success": true,
+		"message": "Static QRIS stored and validated successfully",
+		"status":  h.mgr.SGPay().Status(),
 	})
 }

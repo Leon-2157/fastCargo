@@ -32,7 +32,7 @@ class ForgotPasswordController extends Controller
         $user = User::where('email', $validated['email'])->first();
 
         // Enforce customer portal role isolation
-        if (! $user || ! in_array($user->user_type, ['RETAIL_CUSTOMER', 'CORPORATE_USER'], true)) {
+        if (! $user || $user->user_type !== 'RETAIL_CUSTOMER') {
             return back()->with('status', 'If your account is registered with FastCargo Customer Portal, a password reset link has been dispatched to your email.');
         }
 

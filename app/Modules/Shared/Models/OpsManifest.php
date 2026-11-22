@@ -2,6 +2,7 @@
 
 namespace App\Modules\Shared\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -32,7 +33,7 @@ class OpsManifest extends Model
         ];
     }
 
-    // Status manifes — hindari magic string di seluruh codebase
+    // Avoid hardcoded manifest status strings across modules.
     const STATUS_PREPARING = 'PREPARING';
 
     const STATUS_LOCKED_SEALED = 'LOCKED_SEALED';
@@ -61,6 +62,40 @@ class OpsManifest extends Model
     public function items(): HasMany
     {
         return $this->manifestItems();
+    }
+
+    public function shipmentLegs(): HasMany
+    {
+        return $this->hasMany(OpsShipmentLeg::class, 'manifest_id');
+    }
+
+    public function scopeForOperatorHub(Builder $query, ?OpsOperatorProfile $profile): Builder
+    {
+        $hubId = $profile?->assigned_hub_id;
+
+        if (! $hubId) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where(function (Builder $scoped) use ($hubId): void {
+            $scoped->where('origin_port_id', $hubId)
+                ->orWhere('destination_port_id', $hubId);
+        });
+    }
+
+    public function scopeForOperatorCountry(Builder $query, ?OpsOperatorProfile $profile): Builder
+    {
+        $countryCode = $profile?->country_code;
+        if (! $countryCode) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        $cc = strtoupper($countryCode);
+
+        return $query->where(function (Builder $scoped) use ($cc): void {
+            $scoped->whereHas('originPort', fn (Builder $p) => $p->where('country_code', $cc))
+                ->orWhereHas('destinationPort', fn (Builder $p) => $p->where('country_code', $cc));
+        });
     }
 
     public function fleetTelemetries(): HasMany

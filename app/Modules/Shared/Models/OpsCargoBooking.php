@@ -2,6 +2,7 @@
 
 namespace App\Modules\Shared\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,10 +19,18 @@ class OpsCargoBooking extends Model
     protected $fillable = [
         'tracking_number',
         'shipper_id',
-        'company_id',
         'route_id',
         'hs_code',
         'booking_type',
+        'service_tier',
+        'origin_address',
+        'origin_lat',
+        'origin_lng',
+        'origin_hub_id',
+        'destination_address',
+        'destination_lat',
+        'destination_lng',
+        'destination_hub_id',
         'cargo_type',
         'total_weight_kg',
         'total_volume_cbm',
@@ -30,6 +39,7 @@ class OpsCargoBooking extends Model
         'cargo_status',
         'customs_channel',
         'assigned_operator_id',
+        'pre_alert_sent_at',
     ];
 
     protected function casts(): array
@@ -38,15 +48,26 @@ class OpsCargoBooking extends Model
             'total_weight_kg' => 'decimal:2',
             'total_volume_cbm' => 'decimal:2',
             'declared_goods_value' => 'decimal:2',
+            'origin_lat' => 'decimal:7',
+            'origin_lng' => 'decimal:7',
+            'destination_lat' => 'decimal:7',
+            'destination_lng' => 'decimal:7',
+            'pre_alert_sent_at' => 'datetime',
         ];
     }
 
-    // Status constants — hindari magic string di seluruh codebase
+    // Avoid hardcoded status strings across modules.
+    const SERVICE_TIER_EXPRESS = 'EXPRESS';
+
+    const SERVICE_TIER_REGULAR = 'REGULAR';
+
     const STATUS_DRAFT = 'DRAFT';
 
     const STATUS_BOOKED = 'BOOKED';
 
     const STATUS_GATE_IN = 'GATE_IN';
+
+    const STATUS_IN_TRANSIT = 'IN_TRANSIT';
 
     const STATUS_SAILING = 'SAILING';
 
@@ -56,19 +77,49 @@ class OpsCargoBooking extends Model
 
     const STATUS_WEATHER_HOLD = 'WEATHER_HOLD';
 
+    const STATUS_CLAIM_HOLD = 'CLAIM_HOLD';
+
+    const STATUS_FAILED = 'FAILED';
+
+    public function isExecutionHalted(): bool
+    {
+        return in_array($this->cargo_status, [
+            self::STATUS_FAILED,
+            self::STATUS_CANCELLED,
+            self::STATUS_DELIVERED,
+            self::STATUS_WEATHER_HOLD,
+            self::STATUS_CLAIM_HOLD,
+        ], true);
+    }
+
     public function shipper(): BelongsTo
     {
         return $this->belongsTo(User::class, 'shipper_id');
     }
 
-    public function company(): BelongsTo
-    {
-        return $this->belongsTo(Company::class);
-    }
-
     public function route(): BelongsTo
     {
         return $this->belongsTo(Route::class);
+    }
+
+    public function originHub(): BelongsTo
+    {
+        return $this->belongsTo(Port::class, 'origin_hub_id');
+    }
+
+    public function destinationHub(): BelongsTo
+    {
+        return $this->belongsTo(Port::class, 'destination_hub_id');
+    }
+
+    public function shipmentLegs(): HasMany
+    {
+        return $this->hasMany(OpsShipmentLeg::class, 'cargo_booking_id')->orderBy('sequence_order');
+    }
+
+    public function legPayouts(): HasMany
+    {
+        return $this->hasMany(AdmLegPayout::class, 'cargo_booking_id');
     }
 
     public function assignedOperator(): BelongsTo
@@ -106,6 +157,11 @@ class OpsCargoBooking extends Model
         return $this->hasOne(AdmEscrowLedger::class, 'cargo_booking_id');
     }
 
+    public function revenueSplit(): HasOne
+    {
+        return $this->hasOne(AdmRevenueSplit::class, 'cargo_booking_id');
+    }
+
     public function manifestItems(): HasMany
     {
         return $this->hasMany(OpsManifestItem::class, 'cargo_booking_id');
@@ -122,13 +178,64 @@ class OpsCargoBooking extends Model
             ->withTimestamps();
     }
 
+    public function scopeForOperatorHub(Builder $query, ?OpsOperatorProfile $profile): Builder
+    {
+        $hubId = $profile?->assigned_hub_id;
+        $profileId = $profile?->id;
+
+        return $query->where(function (Builder $scoped) use ($hubId, $profileId): void {
+            if ($profileId) {
+                $scoped->orWhere('assigned_operator_id', $profileId)
+                    ->orWhereHas('shipmentLegs', fn (Builder $lq) => $lq->where('assigned_operator_id', $profileId));
+            }
+            if ($hubId) {
+                $scoped->orWhere('origin_hub_id', $hubId)
+                    ->orWhere('destination_hub_id', $hubId)
+                    ->orWhereHas('route', function (Builder $routeQuery) use ($hubId): void {
+                        $routeQuery->where('origin_port_id', $hubId)
+                            ->orWhere('destination_port_id', $hubId);
+                    })
+                    ->orWhereHas('shipmentLegs', function (Builder $legQuery) use ($hubId): void {
+                        $legQuery->where('from_hub_id', $hubId)
+                            ->orWhere('to_hub_id', $hubId);
+                    });
+            }
+            if (! $profileId && ! $hubId) {
+                $scoped->whereRaw('1 = 0');
+            }
+        });
+    }
+
+    public function scopePaidSettled(Builder $query): Builder
+    {
+        return $query->whereHas(
+            'invoices',
+            fn (Builder $invoiceQuery): Builder => $invoiceQuery->where('payment_status', AdmInvoice::STATUS_PAID_SETTLED)
+        );
+    }
+
+    public function scopeForOperatorCountry(Builder $query, ?OpsOperatorProfile $profile): Builder
+    {
+        $countryCode = $profile?->country_code;
+        if (! $countryCode) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        $cc = strtoupper($countryCode);
+
+        return $query->where(function (Builder $scoped) use ($cc, $profile): void {
+            $scoped->orWhere('assigned_operator_id', $profile->id)
+                ->orWhereHas('originHub', fn (Builder $p) => $p->where('country_code', $cc))
+                ->orWhereHas('destinationHub', fn (Builder $p) => $p->where('country_code', $cc))
+                ->orWhereHas('route.originPort', fn (Builder $p) => $p->where('country_code', $cc))
+                ->orWhereHas('route.destinationPort', fn (Builder $p) => $p->where('country_code', $cc))
+                ->orWhereHas('shipmentLegs.fromHub', fn (Builder $p) => $p->where('country_code', $cc))
+                ->orWhereHas('shipmentLegs.toHub', fn (Builder $p) => $p->where('country_code', $cc));
+        });
+    }
+
     public function isRetailLcl(): bool
     {
         return $this->booking_type === 'RETAIL_LCL';
-    }
-
-    public function isCorporateFcl(): bool
-    {
-        return $this->booking_type === 'CORPORATE_FCL';
     }
 }

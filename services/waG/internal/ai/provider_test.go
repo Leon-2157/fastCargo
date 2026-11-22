@@ -37,7 +37,7 @@ func TestGenerateReplyBoundsInputAndSanitizesProviderFailures(t *testing.T) {
 			if err != nil {
 				t.Errorf("decode provider request: %v", err)
 			}
-			_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"jawaban aman"}}]}`))
+			_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"safe reply"}}]}`))
 		case 1:
 			w.WriteHeader(http.StatusInternalServerError)
 			_, _ = w.Write([]byte("PROVIDER_RESPONSE_SECRET"))
@@ -60,12 +60,12 @@ func TestGenerateReplyBoundsInputAndSanitizesProviderFailures(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	input := strings.Repeat("🙂", 1201)
+	input := strings.Repeat("é", 1201)
 	reply, err := GetClient().GenerateReply(ctx, "6281234567890", input)
 	if err != nil {
 		t.Fatalf("successful provider response failed: %v", err)
 	}
-	if reply != "jawaban aman" {
+	if reply != "safe reply" {
 		t.Fatalf("reply=%q", reply)
 	}
 	captureMu.Lock()

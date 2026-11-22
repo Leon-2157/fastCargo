@@ -22,7 +22,7 @@ class WaGatewayController extends Controller
 
     public function status(): JsonResponse
     {
-        $snapshot = $this->resolveGatewaySnapshot();
+        $snapshot = self::resolveSnapshot($this->waClient);
         $gatewayStatus = $snapshot['gatewayStatus'];
 
         return response()->json([
@@ -48,7 +48,7 @@ class WaGatewayController extends Controller
             ], 404);
         }
 
-        return response($this->renderQrSvg($qrPayload, 250))
+        return response(self::renderQrSvg($qrPayload, 250))
             ->header('Content-Type', 'image/svg+xml')
             ->header('Cache-Control', 'no-store');
     }
@@ -80,7 +80,7 @@ class WaGatewayController extends Controller
         return back()->with('success', 'WhatsApp gateway session reset. Generating a fresh pairing QR code...');
     }
 
-    private function renderQrSvg(string $payload, int $size): string
+    private static function renderQrSvg(string $payload, int $size): string
     {
         $renderer = new ImageRenderer(new RendererStyle($size), new SvgImageBackEnd);
 
@@ -88,11 +88,11 @@ class WaGatewayController extends Controller
     }
 
     /**
-     * @return array{gatewayStatus: array<string, mixed>, isConnected: bool, qrSvg: ?string, pairedAt: string}
+     * @return array{gatewayStatus: array<string, mixed>, isConnected: bool, qrSvg: ?string, gatewayBaseUrl: string, pairedAt: string}
      */
-    private function resolveGatewaySnapshot(): array
+    public static function resolveSnapshot(WaGatewayClient $waClient): array
     {
-        $gatewayStatus = $this->waClient->status();
+        $gatewayStatus = $waClient->status();
         $wagSetting = AdmSystemSetting::where('key', 'wag_connected')->first();
 
         if ($gatewayStatus['reachable']) {
@@ -133,9 +133,9 @@ class WaGatewayController extends Controller
 
         $qrSvg = null;
         if (($gatewayStatus['reachable'] ?? false) && ! $isConnected) {
-            $qrPayload = $this->waClient->getQrCode();
+            $qrPayload = $waClient->getQrCode();
             if ($qrPayload !== null) {
-                $qrSvg = $this->renderQrSvg($qrPayload, 120);
+                $qrSvg = self::renderQrSvg($qrPayload, 120);
             }
         }
 
@@ -143,6 +143,7 @@ class WaGatewayController extends Controller
             'gatewayStatus' => $gatewayStatus,
             'isConnected' => $isConnected,
             'qrSvg' => $qrSvg,
+            'gatewayBaseUrl' => (string) config('wagateway.base_url', 'http://wag:8080'),
             'pairedAt' => $pairedAtFormatted,
         ];
     }

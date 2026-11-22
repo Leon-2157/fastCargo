@@ -165,4 +165,67 @@ class TwoFactorResetTest extends TestCase
             'target_id' => $customer->id,
         ]);
     }
+
+    public function test_corrupted_two_factor_secret_triggers_clean_reset_and_redirect_across_all_portals(): void
+    {
+        $customer = $this->createCustomerUser([
+            'email' => 'corrupt_cust@example.com',
+            'two_factor_secret' => 'corrupted-plaintext-not-valid-ciphertext',
+            'two_factor_enabled_at' => now(),
+        ]);
+
+        $custResponse = $this->withHeader('Sec-Fetch-Site', 'same-origin')
+            ->actingAs($customer, 'customer')
+            ->post('http://customer.fastcargo.local/two-factor/verify', [
+                'code' => '999888',
+            ]);
+
+        $custResponse->assertRedirect(route('customer.2fa.setup', [], false));
+        $custResponse->assertSessionHas('error');
+        $customer->refresh();
+        $this->assertNull($customer->two_factor_secret);
+        $this->assertNull($customer->two_factor_enabled_at);
+
+        $operator = User::create([
+            'id' => fake()->uuid(),
+            'name' => 'Corrupt Operator',
+            'email' => 'corrupt_op@fastcargo.test',
+            'password' => Hash::make('Secret123!'),
+            'user_type' => 'OPERATOR_USER',
+            'status' => 'ACTIVE',
+            'two_factor_secret' => 'corrupted-operator-ciphertext',
+            'two_factor_enabled_at' => now(),
+        ]);
+
+        $opResponse = $this->withHeader('Sec-Fetch-Site', 'same-origin')
+            ->actingAs($operator, 'operator')
+            ->post('http://operator.fastcargo.local/two-factor/verify', [
+                'code' => '999888',
+            ]);
+
+        $opResponse->assertRedirect(route('operator.2fa.setup', [], false));
+        $opResponse->assertSessionHas('error');
+        $operator->refresh();
+        $this->assertNull($operator->two_factor_secret);
+        $this->assertNull($operator->two_factor_enabled_at);
+
+        $admin = $this->createAdminUser([
+            'email' => 'corrupt_admin@fastcargo.test',
+            'username' => 'corruptadmin',
+            'two_factor_secret' => 'corrupted-admin-ciphertext',
+            'two_factor_enabled_at' => now(),
+        ]);
+
+        $adminResponse = $this->withHeader('Sec-Fetch-Site', 'same-origin')
+            ->actingAs($admin, 'admin')
+            ->post('http://admin.fastcargo.local/two-factor/verify', [
+                'code' => '999888',
+            ]);
+
+        $adminResponse->assertRedirect(route('admin.2fa.setup', [], false));
+        $adminResponse->assertSessionHas('error');
+        $admin->refresh();
+        $this->assertNull($admin->two_factor_secret);
+        $this->assertNull($admin->two_factor_enabled_at);
+    }
 }

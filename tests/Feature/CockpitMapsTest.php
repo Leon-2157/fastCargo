@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Modules\Shared\Models\Address;
+use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\Route;
 use App\Modules\Shared\Models\User;
@@ -32,13 +33,12 @@ class CockpitMapsTest extends TestCase
             'password' => Hash::make('password'),
             'user_type' => 'RETAIL_CUSTOMER',
             'status' => 'ACTIVE',
-            'kyc_aml_status' => 'VERIFIED',
             'timezone' => null,
         ]);
 
         Address::create([
             'user_id' => $surabayaUser->id,
-            'type' => 'company',
+            'type' => 'warehouse',
             'country' => 'Indonesia',
             'country_code' => 'ID',
             'city' => 'Surabaya',
@@ -51,7 +51,6 @@ class CockpitMapsTest extends TestCase
             'password' => Hash::make('password'),
             'user_type' => 'RETAIL_CUSTOMER',
             'status' => 'ACTIVE',
-            'kyc_aml_status' => 'PENDING',
             'timezone' => null,
         ]);
 
@@ -63,7 +62,7 @@ class CockpitMapsTest extends TestCase
             ->assertSee('Network Spatial Operations Map')
             ->assertSee('data-layer-switch="cargo"', false)
             ->assertSee('data-layer-switch="ops"', false)
-            ->assertSee('data-layer-switch="user"', false);
+            ->assertDontSee('data-layer-switch="user"', false);
 
         $jsonResponse = $this->actingAs($admin, 'admin')
             ->withSession(['admin_two_factor_verified' => true])
@@ -74,14 +73,43 @@ class CockpitMapsTest extends TestCase
             ->assertJsonPath('default_layer', 'cargo');
 
         $layers = $jsonResponse->json('layers');
-        $this->assertCount(2, $layers['cargo']['items']);
-        $this->assertCount(1, $layers['ops']['items']);
-        $this->assertEquals('Head Operator', $layers['ops']['items'][0]['title']);
+        // Seeded RPN-20261106-001 (PAID_SETTLED) appears; seeded RPN-20261110-002 (UNPAID) is excluded.
+        $cargoTitles = collect($layers['cargo']['items'])->pluck('title');
+        $this->assertCount(1, $layers['cargo']['items']);
+        $this->assertTrue($cargoTitles->contains('RPN-20261106-001'));
+        $this->assertFalse($cargoTitles->contains('RPN-20261110-002'));
+        $opsTitles = collect($layers['ops']['items'])->pluck('title');
+        $this->assertTrue($opsTitles->contains('Head Operator'));
+        $this->assertCount(11, $layers['ops']['items']);
+        $this->assertArrayNotHasKey('user', $layers);
 
-        $userItems = collect($layers['user']['items']);
-        $this->assertEquals(1, $layers['user']['unmapped_count']);
-        $this->assertTrue($userItems->contains('title', 'Surabaya Exporter'));
-        $this->assertFalse($userItems->contains('title', 'Unmapped Account'));
+        // Sub-menu 1 & Sub-menu 2 endpoints for Admin Maps
+        $this->actingAs($admin, 'admin')
+            ->withSession(['admin_two_factor_verified' => true])
+            ->get('http://admin.fastcargo.local/maps/routes')
+            ->assertStatus(200)
+            ->assertSee('Routes &amp; Cargo Map', false)
+            ->assertSee('id="adminRoutesMap"', false)
+            ->assertDontSee('<x-cockpit-map', false);
+
+        $this->actingAs($admin, 'admin')
+            ->withSession(['admin_two_factor_verified' => true])
+            ->get('http://admin.fastcargo.local/maps/network')
+            ->assertStatus(200)
+            ->assertSee('id="adminNetworkMap"', false)
+            ->assertDontSee('<x-cockpit-map', false);
+
+        $networkResponse = $this->actingAs($admin, 'admin')
+            ->withSession(['admin_two_factor_verified' => true])
+            ->getJson('http://admin.fastcargo.local/maps/network/data');
+
+        $networkResponse->assertStatus(200)
+            ->assertJsonPath('role', 'admin')
+            ->assertJsonPath('mode', 'network_drilldown');
+
+        $networkLayers = $networkResponse->json('layers');
+        $this->assertCount(10, $networkLayers['country_ops']['items']);
+        $this->assertNotEmpty($networkLayers['hubs']['items']);
     }
 
     public function test_operator_cockpit_renders_assigned_hub_and_manifest_cargo_layers(): void
@@ -89,7 +117,7 @@ class CockpitMapsTest extends TestCase
         $operator = User::where('email', 'operator@fastcargo.com')->firstOrFail();
 
         $viewResponse = $this->actingAs($operator, 'operator')
-            ->withSession(['two_factor_verified' => true])
+            ->withSession(['operator_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/');
 
         $viewResponse->assertStatus(200)
@@ -99,7 +127,7 @@ class CockpitMapsTest extends TestCase
             ->assertSee('data-layer-switch="cargo"', false);
 
         $jsonResponse = $this->actingAs($operator, 'operator')
-            ->withSession(['two_factor_verified' => true])
+            ->withSession(['operator_two_factor_verified' => true])
             ->getJson('http://operator.fastcargo.local/map-data');
 
         $jsonResponse->assertStatus(200)
@@ -122,7 +150,6 @@ class CockpitMapsTest extends TestCase
             'password' => Hash::make('password'),
             'user_type' => 'RETAIL_CUSTOMER',
             'status' => 'ACTIVE',
-            'kyc_aml_status' => 'VERIFIED',
             'timezone' => 'Asia/Singapore',
         ]);
 
@@ -153,9 +180,42 @@ class CockpitMapsTest extends TestCase
             'currency' => 'IDR',
             'cargo_status' => OpsCargoBooking::STATUS_DELIVERED,
         ]);
+        AdmInvoice::create([
+            'invoice_number' => 'INV-DONE-001',
+            'user_id' => $customer->id,
+            'cargo_booking_id' => $deliveredBooking->id,
+            'total_invoice_amount' => 1200000,
+            'currency' => 'IDR',
+            'due_date' => now()->addDays(7)->toDateString(),
+            'payment_status' => AdmInvoice::STATUS_PAID_SETTLED,
+            'paid_at' => now(),
+        ]);
+
+        // Unpaid customer booking must NEVER appear on Customer Cockpit or Live Tracking maps.
+        $unpaidBooking = OpsCargoBooking::create([
+            'tracking_number' => 'RPN-UNPAID-MAP',
+            'shipper_id' => $customer->id,
+            'route_id' => $route->id,
+            'booking_type' => 'RETAIL_LCL',
+            'cargo_type' => 'GENERAL_CARGO',
+            'total_weight_kg' => 100,
+            'total_volume_cbm' => 1.0,
+            'declared_goods_value' => 3000000,
+            'currency' => 'IDR',
+            'cargo_status' => OpsCargoBooking::STATUS_BOOKED,
+        ]);
+        AdmInvoice::create([
+            'invoice_number' => 'INV-UNPAID-MAP',
+            'user_id' => $customer->id,
+            'cargo_booking_id' => $unpaidBooking->id,
+            'total_invoice_amount' => 500000,
+            'currency' => 'IDR',
+            'due_date' => now()->addDays(7)->toDateString(),
+            'payment_status' => AdmInvoice::STATUS_UNPAID,
+        ]);
 
         $viewResponse = $this->actingAs($customer, 'customer')
-            ->withSession(['two_factor_verified' => true])
+            ->withSession(['customer_two_factor_verified' => true])
             ->get('http://customer.fastcargo.local/');
 
         $viewResponse->assertStatus(200)
@@ -164,7 +224,7 @@ class CockpitMapsTest extends TestCase
             ->assertSee('data-layer-switch="all"', false);
 
         $jsonResponse = $this->actingAs($customer, 'customer')
-            ->withSession(['two_factor_verified' => true])
+            ->withSession(['customer_two_factor_verified' => true])
             ->getJson('http://customer.fastcargo.local/map-data');
 
         $jsonResponse->assertStatus(200)
@@ -176,8 +236,19 @@ class CockpitMapsTest extends TestCase
 
         $this->assertFalse($activeTitles->contains($otherBooking->tracking_number));
         $this->assertFalse($allTitles->contains($otherBooking->tracking_number));
+        $this->assertFalse($activeTitles->contains($unpaidBooking->tracking_number));
+        $this->assertFalse($allTitles->contains($unpaidBooking->tracking_number));
         $this->assertFalse($activeTitles->contains($deliveredBooking->tracking_number));
         $this->assertTrue($allTitles->contains($deliveredBooking->tracking_number));
+
+        // Live Tracking page also shows only PAID_SETTLED bookings and hides UNPAID orders
+        $this->actingAs($customer, 'customer')
+            ->withSession(['customer_two_factor_verified' => true])
+            ->get('http://customer.fastcargo.local/tracking')
+            ->assertStatus(200)
+            ->assertSee('RPN-20261106-001')
+            ->assertDontSee('RPN-UNPAID-MAP')
+            ->assertSee('btnShowAllShipments', false);
     }
 
     public function test_map_data_endpoints_require_authentication(): void

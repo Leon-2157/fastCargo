@@ -36,7 +36,7 @@ class LoginController extends Controller
         }
 
         // Enforce customer user type
-        if (! in_array($user->user_type, ['RETAIL_CUSTOMER', 'CORPORATE_USER'], true)) {
+        if ($user->user_type !== 'RETAIL_CUSTOMER') {
             Auth::guard('customer')->logout();
 
             return back()->withErrors(['email' => 'Access denied: not a registered customer account.']);
@@ -59,7 +59,7 @@ class LoginController extends Controller
             return redirect()->route('customer.2fa.setup');
         }
 
-        $request->session()->put('two_factor_verified', false);
+        $request->session()->put('customer_two_factor_verified', false);
 
         return redirect()->route('customer.2fa.challenge');
     }
@@ -67,7 +67,7 @@ class LoginController extends Controller
     public function logout(Request $request)
     {
         Auth::guard('customer')->logout();
-        $request->session()->invalidate();
+        $request->session()->forget(['customer_two_factor_verified', 'customer_pending_2fa_secret']);
         $request->session()->regenerateToken();
 
         return redirect()->route('customer.login');

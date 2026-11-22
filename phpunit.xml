@@ -18,7 +18,7 @@
         </include>
     </source>
     <php>
-        <env name="APP_ENV" value="testing"/>
+        <env name="APP_ENV" value="testing" force="true"/>
         <env name="APP_KEY" value="base64:/pJWy9m5nqKOqdwsqeU7puW9fLZMVQOqFkGJXrJT2Fw=" force="true"/>
         <env name="APP_INTERNAL_SECRET" value="testing-internal-secret" force="true"/>
         <env name="WAG_SECRET" value="testing-wag-secret" force="true"/>

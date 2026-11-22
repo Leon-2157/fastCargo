@@ -8,7 +8,7 @@
     :subtitle="'Issued on ' . $invoice->created_at->format('d F Y') . ' · Due Date: ' . \Carbon\Carbon::parse($invoice->due_date)->format('d F Y')"
   >
     <x-slot:breadcrumbs>
-      <a href="{{ route('customer.invoices.index') }}" class="text-cyan-glow hover:underline">
+      <a href="{{ route('customer.invoices.index') }}" class="inline-flex min-h-[44px] sm:min-h-0 items-center text-cyan-glow hover:underline">
         &larr; Back to Invoices
       </a>
       <span aria-hidden="true">/</span>

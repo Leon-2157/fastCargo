@@ -15,7 +15,7 @@
     :badge="str_replace('_', ' ', $booking->cargo_status)"
   >
     <x-slot:breadcrumbs>
-      <a href="{{ route('customer.tracking.index') }}" class="text-cyan-glow hover:underline">
+      <a href="{{ route('customer.tracking.index') }}" class="inline-flex min-h-[44px] sm:min-h-0 items-center text-cyan-glow hover:underline">
         &larr; Back to Fleet Map
       </a>
       <span aria-hidden="true">/</span>

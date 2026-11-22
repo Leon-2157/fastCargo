@@ -1,15 +1,12 @@
 <?php
 
-namespace App\Http\Middleware;
+namespace App\Modules\Shared\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/**
- * Verifikasi webhook secret untuk endpoint internal WA Gateway.
- * Mendukung X-Internal-Secret (internal trigger) dan X-Gateway-Secret (wa-gateway Go forwarder).
- */
+// Authenticate internal WhatsApp Gateway webhook calls via shared or internal secrets.
 class VerifyWaWebhookSecret
 {
     public function handle(Request $request, Closure $next): Response

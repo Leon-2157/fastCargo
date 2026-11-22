@@ -29,4 +29,15 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
-Templet/
+/services/payG/storage
+/services/payG/bin
+/AGENTS.md
+/CLAUDE.md
+/PRODUCT.md
+/boost.json
+/.impeccable/
+/docs/
+*.sql
+*.sql.gz
+*.bak
+/storage/backups/

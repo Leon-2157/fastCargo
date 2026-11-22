@@ -498,6 +498,10 @@ func ResolveTargetJID(target string) (string, types.JID, error) {
 		clean = "62" + clean
 	}
 
+	if strings.HasPrefix(clean, "62") && !strings.HasPrefix(clean, "628") {
+		return "", types.EmptyJID, fmt.Errorf("nomor telepon Indonesia harus diawali 08 atau 628")
+	}
+
 	if len(clean) < 8 || len(clean) > 16 {
 		return "", types.EmptyJID, fmt.Errorf("panjang nomor telepon tidak valid")
 	}

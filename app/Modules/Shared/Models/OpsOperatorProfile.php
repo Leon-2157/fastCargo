@@ -5,6 +5,7 @@ namespace App\Modules\Shared\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class OpsOperatorProfile extends Model
 {
@@ -12,9 +13,15 @@ class OpsOperatorProfile extends Model
 
     protected $table = 'ops_operator_profiles';
 
+    const SCOPE_COUNTRY_OPERATOR = 'COUNTRY_OPERATOR';
+
+    const SCOPE_HUB_OPERATOR = 'HUB_OPERATOR';
+
     protected $fillable = [
         'user_id',
         'employee_id',
+        'scope_level',
+        'country_code',
         'assigned_hub_id',
         'role_tier',
         'wireguard_pubkey',
@@ -31,6 +38,16 @@ class OpsOperatorProfile extends Model
         ];
     }
 
+    public function isCountryOperator(): bool
+    {
+        return $this->scope_level === self::SCOPE_COUNTRY_OPERATOR;
+    }
+
+    public function isHubOperator(): bool
+    {
+        return $this->scope_level === self::SCOPE_HUB_OPERATOR;
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -39,5 +56,10 @@ class OpsOperatorProfile extends Model
     public function hub(): BelongsTo
     {
         return $this->belongsTo(Port::class, 'assigned_hub_id');
+    }
+
+    public function cargoBookings(): HasMany
+    {
+        return $this->hasMany(OpsCargoBooking::class, 'assigned_operator_id');
     }
 }

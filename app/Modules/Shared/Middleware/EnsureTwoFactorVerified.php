@@ -6,22 +6,25 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
-/**
- * Pastikan user sudah melewati 2FA challenge sebelum akses dashboard.
- * Session key 'two_factor_verified' di-set oleh TwoFactorController setelah OTP benar.
- */
+// Enforce 2FA verification per portal using isolated session keys.
 class EnsureTwoFactorVerified
 {
-    /**
-     * Redirect unverified portal users to 2FA setup or verification challenge.
-     */
+    public static function sessionKeyForPortal(string $portal): string
+    {
+        return match ($portal) {
+            'admin' => 'admin_two_factor_verified',
+            'operator' => 'operator_two_factor_verified',
+            default => 'customer_two_factor_verified',
+        };
+    }
+
     public function handle(Request $request, Closure $next): Response
     {
         $portal = $this->resolvePortalPrefix($request->getHost());
-        $verificationKey = $portal === 'admin' ? 'admin_two_factor_verified' : 'two_factor_verified';
+        $verificationKey = self::sessionKeyForPortal($portal);
 
         if (! $request->session()->get($verificationKey)) {
-            $user = $request->user('customer') ?? $request->user('operator') ?? $request->user('admin') ?? $request->user();
+            $user = $request->user($portal) ?? $request->user();
 
             if ($user && empty($user->two_factor_secret)) {
                 return redirect()->route("{$portal}.2fa.setup");

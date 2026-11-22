@@ -33,8 +33,6 @@ func NewRouter(mgr *manager.Manager) http.Handler {
 
 	statusH := NewStatusHandler(mgr)
 	checkoutH := NewCheckoutHandler(mgr)
-	sgpayH := NewSGPayHandler(mgr)
-	sobpayH := NewSoBPayHandler(mgr)
 
 	// Health check
 	r.Get("/health", statusH.Health)
@@ -49,18 +47,8 @@ func NewRouter(mgr *manager.Manager) http.Handler {
 		api.Post("/checkout/create", checkoutH.CreateCheckout)
 		api.Get("/checkout/{ref}/status", checkoutH.GetTransactionStatus)
 
-		// Simulator
-		api.Post("/simulator/settle", checkoutH.SimulateSettle)
-
-		// SGpay endpoints
-		api.Post("/sgpay/otp/request", sgpayH.RequestOTP)
-		api.Post("/sgpay/otp/verify", sgpayH.VerifyOTP)
-		api.Post("/sgpay/disconnect", sgpayH.Disconnect)
-		api.Post("/sgpay/static-qr", sgpayH.ConfigureStaticQR)
-
-		// SoBpay endpoints
-		api.Post("/sobpay/config", sobpayH.Configure)
-		api.Get("/sobpay/fees", sobpayH.GetFees)
+		// SGpay Static QRIS configuration
+		api.Post("/sgpay/static-qr", statusH.ConfigureStaticQR)
 	})
 
 	return r

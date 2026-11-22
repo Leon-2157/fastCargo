@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Livewire;
+namespace App\Modules\Shared\Livewire;
 
 use App\Modules\Shared\AI\AiManager;
 use Illuminate\Contracts\View\View;
@@ -35,7 +35,7 @@ class AiChatWidget extends Component
 
         $greeting = match ($this->role) {
             'operator' => "Hello {$userName}! I am your FastCargo Operations AI Copilot. Ask me about active manifests, vessel telemetry, port schedules, or weather holds.",
-            'admin' => "Greetings Administrator {$userName}. I am the FastCargo Governance & Analytics AI. Ask me about revenue escrow, KYC status, or operator compliance.",
+            'admin' => "Greetings Administrator {$userName}. I am the FastCargo Governance & Analytics AI. Ask me about revenue escrow, hub coverage, or operator compliance.",
             default => "Hello {$userName}! FastCargo AI Assistant here. How can I assist with your shipments, waybill tracking, or freight quotes today?",
         };
 
@@ -90,7 +90,7 @@ class AiChatWidget extends Component
             'admin' => [
                 'gov_brief' => [
                     'label' => 'Governance Brief',
-                    'prompt' => 'Give an executive governance brief on escrow funds, pending KYC, and operator onboarding backlog.',
+                    'prompt' => 'Give an executive governance brief on escrow funds, active shipments, and operator onboarding backlog.',
                 ],
                 'risk_scan' => [
                     'label' => 'Risk Scan',
@@ -104,7 +104,7 @@ class AiChatWidget extends Component
                 ],
                 'hs_guidance' => [
                     'label' => 'Customs & HS Tips',
-                    'prompt' => 'Give brief guidance on preparing HS codes and packing lists for ASEAN cross-border LCL/FCL bookings.',
+                    'prompt' => 'Give brief guidance on preparing HS codes and packing lists for ASEAN multi-leg EXPRESS and REGULAR cargo bookings.',
                 ],
             ],
         };
@@ -133,6 +133,7 @@ class AiChatWidget extends Component
             $user = auth($this->role)->user();
             $systemPrompt = "You are the FastCargo AI Assistant for role [{$this->role}]. "
                 .'User Name: '.($user ? $user->name : 'Guest').'. '
+                .'Architecture context: Hub-and-Spoke multi-leg shipping (EXPRESS air priority vs REGULAR ocean/land, 3-tier hubs LOCAL_HUB/PROVINCIAL_HUB/GATEWAY, PJH hub officers and ON national operators). '
                 .'Respond concisely in plain markdown/bullet points grounded strictly in FastCargo ASEAN cargo logistics and provided dashboard context. Never invent tracking numbers or fabricate external secrets.';
 
             $context = array_merge($this->pageContext, ['history' => $history]);

@@ -34,6 +34,33 @@ class OpsIncidentEscalation extends Model
         'sla_response_minutes' => 'integer',
     ];
 
+    const STATUS_PENDING_REVIEW = 'PENDING_REVIEW';
+
+    const STATUS_APPROVED_BY_ADMIN = 'APPROVED_BY_ADMIN';
+
+    const STATUS_APPROVED_REFUND = 'APPROVED_REFUND';
+
+    const STATUS_APPROVED_PARTIAL_DEMURRAGE = 'APPROVED_PARTIAL_DEMURRAGE';
+
+    const STATUS_REJECTED = 'REJECTED';
+
+    public function isApprovedDecision(): bool
+    {
+        return in_array($this->approval_status, [
+            self::STATUS_APPROVED_BY_ADMIN,
+            self::STATUS_APPROVED_REFUND,
+            self::STATUS_APPROVED_PARTIAL_DEMURRAGE,
+        ], true);
+    }
+
+    public function isFinanciallyResolved(): bool
+    {
+        return in_array($this->approval_status, [
+            self::STATUS_APPROVED_REFUND,
+            self::STATUS_APPROVED_PARTIAL_DEMURRAGE,
+        ], true);
+    }
+
     public function cargoBooking(): BelongsTo
     {
         return $this->belongsTo(OpsCargoBooking::class, 'cargo_booking_id');

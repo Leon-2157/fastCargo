@@ -11,7 +11,7 @@
         :badge-tone="$booking->cargo_status === 'DELIVERED' ? 'emerald' : ($booking->cargo_status === 'CANCELLED' ? 'crimson' : 'cyan')"
     >
         <x-slot:breadcrumbs>
-            <a href="{{ route('customer.bookings.index') }}" class="hover:text-cyan-glow transition">My Cargo Bookings</a>
+            <a href="{{ route('customer.bookings.index') }}" class="inline-flex min-h-[44px] sm:min-h-0 items-center hover:text-cyan-glow transition">My Cargo Bookings</a>
             <span aria-hidden="true">/</span>
             <span class="font-mono text-ink-primary">{{ $booking->tracking_number }}</span>
         </x-slot:breadcrumbs>

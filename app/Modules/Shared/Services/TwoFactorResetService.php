@@ -84,11 +84,11 @@ class TwoFactorResetService
                 $normalizedPhone = WaGatewayClient::normalizePhone($user->phone);
 
                 $text = "*[FastCargo Security]*\n"
-                    ."Halo *{$user->name}*,\n\n"
-                    ."Kode OTP reset 2-Factor Authentication Anda adalah:\n"
+                    ."Hello *{$user->name}*,\n\n"
+                    ."Your 2-Factor Authentication reset code is:\n"
                     ."*{$otpCode}*\n\n"
-                    .'Kode berlaku selama '.self::VALID_MINUTES." menit. Jangan bagikan kode ini kepada siapa pun.\n"
-                    .'Setelah memasukkan kode, Anda akan diminta memasang authenticator baru.';
+                    .'This code is valid for '.self::VALID_MINUTES." minutes. Do not share it with anyone.\n"
+                    .'After entering the code you will be asked to set up a new authenticator.';
 
                 $sent = $client->sendText($normalizedPhone, $text);
 
@@ -127,7 +127,7 @@ class TwoFactorResetService
 
             return [
                 'success' => false,
-                'message' => 'Failed to deliver reset email: '.$e->getMessage(),
+                'message' => 'Failed to deliver the reset email. Please try again later or use WhatsApp verification.',
                 'channel' => 'EMAIL',
             ];
         }

@@ -7,12 +7,17 @@ use App\Modules\Operator\Services\LegExecutionService;
 use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\PaymentTransaction;
 use App\Modules\Shared\Models\User;
+use App\Modules\Shared\Services\AuditLogService;
 use App\Modules\Shared\Services\EscrowSettlementService;
+use App\Modules\Shared\Services\PayGPaymentGatewayService;
 use App\Modules\Shared\Services\UnpaidBookingExpirationService;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class PaymentWebhookMatcher
 {
@@ -146,5 +151,142 @@ class PaymentWebhookMatcher
                     AdmInvoice::STATUS_PARTIALLY_REFUNDED,
                 ]);
             });
+    }
+
+    /**
+     * Auto-match an Android notification webhook (e.g. MacroDroid Free) to a unique 24h pending transaction by exact IDR amount.
+     */
+    public function matchNotificationWebhook(Request $request, PayGPaymentGatewayService $paygService): JsonResponse
+    {
+        $notificationText = trim((string) (
+            $request->input('notification_text')
+            ?? $request->input('text')
+            ?? $request->input('message')
+            ?? $request->input('body')
+            ?? ''
+        ));
+        $notificationTitle = trim((string) ($request->input('title') ?? ''));
+        $appPackage = trim((string) ($request->input('app_package') ?? $request->input('package') ?? ''));
+        $matchedAmount = $this->extractNotificationAmount($request, $notificationText, $notificationTitle);
+
+        if ($matchedAmount === null || $matchedAmount <= 0) {
+            Log::warning('PayG notification webhook rejected: could not parse positive IDR amount', [
+                'notification_text' => $notificationText,
+                'title' => $notificationTitle,
+                'app_package' => $appPackage,
+            ]);
+            AuditLogService::record('PAYG_WEBHOOK_UNPARSABLE_AMOUNT', 'PaymentWebhook', null, null, [
+                'notification_text' => $notificationText,
+                'notification_title' => $notificationTitle,
+                'app_package' => $appPackage,
+            ], $request, null, 'SYSTEM');
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to extract a valid positive IDR amount from notification payload.',
+            ], 422);
+        }
+
+        return DB::transaction(function () use (
+            $request,
+            $paygService,
+            $matchedAmount,
+            $notificationText,
+            $notificationTitle,
+            $appPackage
+        ): JsonResponse {
+            $candidates = $this->findPendingTransactionsByAmount($matchedAmount, true);
+
+            if ($candidates->isEmpty()) {
+                Log::info('PayG notification webhook unmatched', ['matched_amount' => $matchedAmount, 'app_package' => $appPackage]);
+                AuditLogService::record('PAYG_WEBHOOK_UNMATCHED', 'PaymentWebhook', null, null, [
+                    'matched_amount' => $matchedAmount,
+                    'notification_text' => $notificationText,
+                    'notification_title' => $notificationTitle,
+                    'app_package' => $appPackage,
+                ], $request, null, 'SYSTEM');
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No matching pending transaction found.',
+                    'matched_amount' => $matchedAmount,
+                ], 404);
+            }
+
+            $distinctInvoiceIds = $candidates->pluck('invoice_id')->filter()->unique()->values();
+            if ($distinctInvoiceIds->count() > 1) {
+                Log::warning('PayG notification webhook ambiguous amount match across multiple invoices', [
+                    'matched_amount' => $matchedAmount,
+                    'invoice_ids' => $distinctInvoiceIds->all(),
+                ]);
+                AuditLogService::record('PAYG_WEBHOOK_AMBIGUOUS_MATCH', 'PaymentWebhook', null, null, [
+                    'matched_amount' => $matchedAmount,
+                    'candidate_invoice_ids' => $distinctInvoiceIds->all(),
+                    'candidate_transaction_refs' => $candidates->pluck('transaction_ref')->all(),
+                    'notification_text' => $notificationText,
+                    'app_package' => $appPackage,
+                ], $request, null, 'SYSTEM');
+
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Ambiguous match: multiple unpaid invoices share the exact pending amount within 24 hours.',
+                    'matched_amount' => $matchedAmount,
+                    'candidate_count' => $distinctInvoiceIds->count(),
+                ], 409);
+            }
+
+            $matchedTx = $candidates->first();
+            $gatewayData = array_merge($request->all(), [
+                'source' => 'MACRODROID_NOTIFICATION',
+                'matched_amount' => $matchedAmount,
+                'notification_text' => $notificationText,
+                'notification_title' => $notificationTitle,
+                'app_package' => $appPackage,
+                'matched_at' => now()->toIso8601String(),
+            ]);
+
+            $result = $paygService->processSettlement($matchedTx->transaction_ref, $gatewayData);
+            if (! $result['success']) {
+                return response()->json(['success' => false, 'message' => $result['message']], 404);
+            }
+
+            AuditLogService::record('PAYG_WEBHOOK_AUTO_MATCHED', 'PaymentTransaction', (string) $matchedTx->id, ['payment_status' => PaymentTransaction::STATUS_PENDING], [
+                'payment_status' => PaymentTransaction::STATUS_SETTLEMENT,
+                'transaction_ref' => $matchedTx->transaction_ref,
+                'invoice_id' => $result['invoice']?->id,
+                'matched_amount' => $matchedAmount,
+                'app_package' => $appPackage,
+            ], $request, null, 'SYSTEM');
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Notification matched, payment settled, and escrow funded successfully.',
+                'transaction_ref' => $matchedTx->transaction_ref,
+                'invoice_id' => $result['invoice']?->id,
+                'matched_amount' => $matchedAmount,
+                'settlement_status' => 'PAID_SETTLED',
+            ]);
+        });
+    }
+
+    private function extractNotificationAmount(Request $request, string $notificationText, string $notificationTitle): ?int
+    {
+        $rawAmountInput = $request->input('amount');
+        if ($rawAmountInput !== null && $rawAmountInput !== '') {
+            if (is_numeric($rawAmountInput)) {
+                $numeric = (float) $rawAmountInput;
+
+                return $numeric > 0 && abs($numeric - round($numeric)) < 0.001 ? (int) round($numeric) : null;
+            }
+
+            return is_string($rawAmountInput) ? PayGPaymentGatewayService::extractIdrAmount($rawAmountInput) : null;
+        }
+
+        $matchedAmount = $notificationText !== '' ? PayGPaymentGatewayService::extractIdrAmount($notificationText) : null;
+        if ($matchedAmount === null && $notificationTitle !== '') {
+            $matchedAmount = PayGPaymentGatewayService::extractIdrAmount($notificationTitle);
+        }
+
+        return $matchedAmount;
     }
 }

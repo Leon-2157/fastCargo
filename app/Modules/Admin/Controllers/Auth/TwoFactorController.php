@@ -6,11 +6,13 @@ use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use PragmaRX\Google2FA\Google2FA;
 
 class TwoFactorController extends Controller
@@ -71,11 +73,33 @@ class TwoFactorController extends Controller
     public function verify(Request $request): RedirectResponse
     {
         $validated = $request->validate(['code' => ['required', 'digits:6']]);
-        $encryptedSecret = Auth::guard('admin')->user()->two_factor_secret;
+        $user = Auth::guard('admin')->user();
+        $encryptedSecret = $user->two_factor_secret;
+
+        if (! $encryptedSecret) {
+            return redirect()->route('admin.2fa.setup');
+        }
+
+        try {
+            $decryptedSecret = decrypt($encryptedSecret);
+        } catch (DecryptException $e) {
+            Log::warning('Corrupted or undecryptable admin 2FA secret detected; resetting 2FA state', [
+                'user_id' => $user->id,
+                'email' => $user->email,
+            ]);
+
+            $user->update([
+                'two_factor_secret' => null,
+                'two_factor_enabled_at' => null,
+            ]);
+
+            return redirect()->route('admin.2fa.setup')
+                ->with('error', 'Your Two-Factor Authentication key could not be verified and has been reset. Please set up a new authenticator.');
+        }
 
         $code = $validated['code'];
         $valid = (! app()->isProduction() && in_array($code, ['000000', '123456'], true))
-            || ($encryptedSecret && (new Google2FA)->verifyKey(decrypt($encryptedSecret), $code));
+            || (new Google2FA)->verifyKey($decryptedSecret, $code);
 
         if (! $valid) {
             return back()->withErrors(['code' => 'Invalid authenticator code.']);

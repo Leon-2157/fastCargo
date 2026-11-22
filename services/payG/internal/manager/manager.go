@@ -7,10 +7,9 @@ import (
 	"time"
 
 	"fastcargo/payg/internal/SGpay"
-	"fastcargo/payg/internal/SoBpay"
+	"fastcargo/payg/internal/SGpay/qris"
 	"fastcargo/payg/internal/config"
 	"fastcargo/payg/internal/core"
-	"fastcargo/payg/internal/simulator"
 	"fastcargo/payg/internal/store"
 )
 
@@ -19,8 +18,6 @@ type Manager struct {
 	cfg        *config.Config
 	store      *store.Store
 	sgpay      *SGpay.Engine
-	sobpay     *SoBpay.Engine
-	simulator  *simulator.Engine
 	dispatcher *WebhookDispatcher
 	stopChan   chan struct{}
 }
@@ -32,15 +29,7 @@ func NewManager(cfg *config.Config, s *store.Store) *Manager {
 			sg.RestorePendingOrder(tx)
 		}
 	}
-	if sess := s.GetShopeeSession(); sess.IsLoggedIn {
-		sg.Shopee().SetSession(sess)
-	}
-	if sess := s.GetGoPaySession(); sess.IsLoggedIn {
-		sg.GoPay().SetSession(sess)
-	}
 
-	sob := SoBpay.NewEngine(s.GetSobpayUsername())
-	sim := simulator.NewEngine()
 	sharedSecret := s.GetSharedSecret()
 	if sharedSecret == "" {
 		sharedSecret = cfg.SharedSecret
@@ -51,8 +40,6 @@ func NewManager(cfg *config.Config, s *store.Store) *Manager {
 		cfg:        cfg,
 		store:      s,
 		sgpay:      sg,
-		sobpay:     sob,
-		simulator:  sim,
 		dispatcher: disp,
 		stopChan:   make(chan struct{}),
 	}
@@ -66,14 +53,6 @@ func (m *Manager) SGPay() *SGpay.Engine {
 	return m.sgpay
 }
 
-func (m *Manager) SoBPay() *SoBpay.Engine {
-	return m.sobpay
-}
-
-func (m *Manager) Simulator() *simulator.Engine {
-	return m.simulator
-}
-
 func (m *Manager) Dispatcher() *WebhookDispatcher {
 	return m.dispatcher
 }
@@ -85,9 +64,7 @@ func (m *Manager) GetSystemStatus() core.SystemStatus {
 
 	activeMode := m.store.GetActiveMode()
 	engines := map[string]core.EngineStatus{
-		core.EngineSGPay:     m.sgpay.Status(),
-		core.EngineSoBPay:    m.sobpay.Status(),
-		core.EngineSimulator: m.simulator.Status(),
+		core.EngineSGPay: m.sgpay.Status(),
 	}
 
 	txs := m.store.ListRecentTransactions(150)
@@ -111,60 +88,17 @@ func (m *Manager) GetSystemStatus() core.SystemStatus {
 	}
 }
 
-// ResolveEngine decides which engine to route checkout to
-func (m *Manager) ResolveEngine(pref string) string {
-	if pref != "" && pref != core.EngineAuto {
-		return pref
-	}
-
-	globalMode := m.store.GetActiveMode()
-	if globalMode != "" && globalMode != core.EngineAuto {
-		return globalMode
-	}
-
-	// Auto heuristics: SGpay connected > SoBpay connected > Simulator
-	if m.sgpay.Status().Connected {
-		return core.EngineSGPay
-	}
-	if m.sobpay.Status().Connected {
-		return core.EngineSoBPay
-	}
-	return core.EngineSimulator
-}
-
-// CreateCheckout routes payment creation to the designated engine
+// CreateCheckout routes payment creation to the SGpay engine
 func (m *Manager) CreateCheckout(ctx context.Context, req core.CheckoutRequest) (*core.CheckoutResponse, error) {
-	chosenEngine := m.ResolveEngine(req.EnginePreference)
-
-	var res *core.CheckoutResponse
-	var err error
-
-	switch chosenEngine {
-	case core.EngineSGPay:
-		res, err = m.sgpay.CreateCheckout(ctx, req)
-	case core.EngineSoBPay:
-		res, err = m.sobpay.CreateCheckout(ctx, req)
-	default:
-		chosenEngine = core.EngineSimulator
-		res, err = m.simulator.CreateCheckout(ctx, req)
-	}
-
+	res, err := m.sgpay.CreateCheckout(ctx, req)
 	if err != nil {
-		// Graceful fallback to Simulator if real gateway returns error
-		log.Printf("[PayG] Engine %s failed checkout: %v. Falling back to Simulator.", chosenEngine, err)
-		chosenEngine = core.EngineSimulator
-		res, err = m.simulator.CreateCheckout(ctx, req)
-		if err != nil {
-			return nil, err
-		}
+		return nil, err
 	}
 
-	// Generate QR SVG if QRString is present but QRSvg is empty
 	if res.QRString != "" && res.QRSvg == "" {
-		res.QRSvg, _ = simulator.GenerateQRSvg(res.QRString, 280)
+		res.QRSvg, _ = qris.GenerateQRSvg(res.QRString, 280)
 	}
 
-	// Persist transaction record
 	now := time.Now()
 	expiresAt, _ := time.Parse(time.RFC3339, res.ExpiresAt)
 	tx := &core.Transaction{
@@ -335,21 +269,7 @@ func (m *Manager) StartBackgroundPoller() {
 }
 
 func (m *Manager) pollTick() {
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-	defer cancel()
-
-	// 1. SoBpay status check
-	settledSoB := m.sobpay.CheckPendingStatuses(ctx)
-	for _, ref := range settledSoB {
-		_ = m.SettleTransaction(ctx, ref, map[string]any{"source": "sobpay_poller"})
-	}
-
-	// 2. Clean expired orders in SGpay and SoBpay
 	_ = m.sgpay.CleanExpiredOrders()
-	_ = m.sobpay.CleanExpiredOrders()
-
-	// 3. SGpay Shopee & GoPay mutation feeds
-	// In production, matches mutations with e.takenAmounts and settles matches
 }
 
 func (m *Manager) Stop() {

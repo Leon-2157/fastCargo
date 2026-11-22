@@ -9,7 +9,7 @@ class OpsTrackingEvent extends Model
 {
     protected $table = 'ops_tracking_events';
 
-    // Tabel hanya menyimpan created_at, tidak ada updated_at
+    // Tracking events are immutable append-only records without updated_at.
     const UPDATED_AT = null;
 
     protected $fillable = [
@@ -36,7 +36,7 @@ class OpsTrackingEvent extends Model
         return $this->belongsTo(OpsCargoBooking::class, 'cargo_booking_id');
     }
 
-    // operator_id nullable — relasi opsional
+    // Automated system milestones may not be tied to a specific operator.
     public function operator(): BelongsTo
     {
         return $this->belongsTo(OpsOperatorProfile::class, 'operator_id');

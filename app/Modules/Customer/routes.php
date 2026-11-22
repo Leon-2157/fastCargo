@@ -14,14 +14,13 @@ use App\Modules\Shared\Controllers\TwoFactorResetController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
-// Auth routes — tanpa middleware auth
+// Public authentication and password recovery routes for unauthenticated customers.
 Route::middleware('guest:customer')->group(function () {
     Route::get('/login', [LoginController::class, 'showForm'])->name('customer.login');
     Route::post('/login', [LoginController::class, 'login']);
     Route::get('/register', [RegisterController::class, 'showForm'])->name('customer.register');
     Route::post('/register', [RegisterController::class, 'register']);
 
-    // Password reset routes
     Route::get('/forgot-password', [ForgotPasswordController::class, 'showLinkRequestForm'])->name('customer.password.request');
     Route::post('/forgot-password', [ForgotPasswordController::class, 'sendResetLinkEmail'])->middleware('throttle:6,1')->name('customer.password.email');
     Route::get('/reset-password/{token}', [ResetPasswordController::class, 'showResetForm'])->name('customer.password.reset');
@@ -46,7 +45,7 @@ Route::post('/email/verification-notification', function (Request $request) {
 
 Route::post('/logout', [LoginController::class, 'logout'])->name('customer.logout');
 
-// 2FA setup setelah email verify
+// Require email verification before allowing 2FA setup or recovery.
 Route::middleware(['auth:customer', 'verified'])->group(function () {
     Route::get('/two-factor/setup', [TwoFactorController::class, 'showSetup'])->name('customer.2fa.setup');
     Route::post('/two-factor/enable', [TwoFactorController::class, 'enable'])->name('customer.2fa.enable');
@@ -58,7 +57,7 @@ Route::middleware(['auth:customer', 'verified'])->group(function () {
     Route::post('/two-factor/reset/verify', [TwoFactorResetController::class, 'verifyOtp'])->name('customer.2fa.reset.verify');
 });
 
-// Dashboard routes — wajib auth + 2FA sudah verified
+// Protect customer dashboard and booking actions behind verified 2FA sessions.
 Route::middleware(['auth:customer', 'customer.2fa.verified'])->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('customer.dashboard');
     Route::get('/map-data', [DashboardController::class, 'mapData'])->name('customer.dashboard.map');
@@ -66,7 +65,6 @@ Route::middleware(['auth:customer', 'customer.2fa.verified'])->group(function ()
     Route::prefix('bookings')->name('customer.bookings.')->group(function () {
         Route::get('/', [BookingController::class, 'index'])->name('index');
         Route::get('/create', [BookingController::class, 'create'])->name('create');
-        Route::post('/', [BookingController::class, 'store'])->name('store');
         Route::get('/{booking}', [BookingController::class, 'show'])->name('show');
         Route::delete('/{booking}', [BookingController::class, 'cancel'])->name('cancel');
     });
@@ -74,6 +72,7 @@ Route::middleware(['auth:customer', 'customer.2fa.verified'])->group(function ()
     Route::prefix('tracking')->name('customer.tracking.')->group(function () {
         Route::get('/', [TrackingController::class, 'index'])->name('index');
         Route::get('/{booking}', [TrackingController::class, 'show'])->name('show');
+        Route::get('/{booking}/live', [TrackingController::class, 'liveTelemetry'])->name('live');
     });
 
     Route::prefix('invoices')->name('customer.invoices.')->group(function () {
@@ -87,6 +86,5 @@ Route::middleware(['auth:customer', 'customer.2fa.verified'])->group(function ()
     Route::prefix('profile')->name('customer.profile.')->group(function () {
         Route::get('/', [ProfileController::class, 'show'])->name('show');
         Route::put('/', [ProfileController::class, 'update'])->name('update');
-        Route::post('/upgrade-corporate', [ProfileController::class, 'requestCorporateUpgrade'])->name('upgrade');
     });
 });

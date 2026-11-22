@@ -237,7 +237,7 @@
 
                         <div class="lg:col-span-2 flex items-center min-w-0">
                             <label for="dgCheck{{ $index }}"
-                                class="inline-flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-xl border border-crimson-glow/30 bg-crimson-glow/8 px-3 py-2 text-xs font-semibold text-crimson-glow transition hover:bg-crimson-glow/15">
+                                class="inline-flex min-h-[44px] w-full cursor-pointer items-center gap-2.5 rounded-xl border border-crimson-glow/30 bg-crimson-glow/8 px-3 py-2 text-xs font-semibold text-[#FDA4AF] transition hover:bg-crimson-glow/15">
                                 <input id="dgCheck{{ $index }}" type="checkbox"
                                     wire:model.live="items.{{ $index }}.is_dangerous_good"
                                     class="h-4 w-4 rounded border-crimson-glow/50 bg-surface-0 text-crimson-glow focus:ring-crimson-glow">

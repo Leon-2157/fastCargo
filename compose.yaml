@@ -4,7 +4,8 @@ services:
   nginx:
     image: docker.io/library/nginx:alpine
     ports:
-      - "127.0.0.1:8080:80"
+    #   - "127.0.0.1:8080:80"
+      - "8080:80"
       - "127.0.0.1:8443:443"
     environment:
       NGINX_ENVSUBST_FILTER: "^NGINX_"
@@ -48,7 +49,24 @@ services:
     depends_on:
       - mysql
       - redis
-    command: php artisan queue:work redis --sleep=3 --tries=3 --timeout=90
+    command: php artisan queue:work redis --sleep=1 --tries=3 --timeout=90
+    extra_hosts:
+      - "host.containers.internal:host-gateway"
+    networks:
+      - fastcargo
+    restart: unless-stopped
+
+  scheduler:
+    build:
+      context: ./docker/php
+      dockerfile: Dockerfile
+    image: localhost/fastcargo_php:latest
+    volumes:
+      - .:/var/www/html:z
+    depends_on:
+      - mysql
+      - redis
+    command: php artisan schedule:work
     extra_hosts:
       - "host.containers.internal:host-gateway"
     networks:
@@ -143,7 +161,7 @@ services:
       HTTP_BIND_ADDRESS: "0.0.0.0"
       APP_NAME: "FastCargo PayG Station"
       APP_ENV: ${PAYG_APP_ENV:-development}
-      SHARED_SECRET: ${PAYG_SECRET:-fastcargo-payg-secret-2026}
+      SHARED_SECRET: ${PAYG_SECRET:-}
       WEBHOOK_URL: "http://nginx/api/internal/payg/webhook"
       SESSION_STORAGE_PATH: "/app/storage"
     volumes:

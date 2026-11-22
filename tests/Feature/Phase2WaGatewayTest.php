@@ -3,10 +3,11 @@
 namespace Tests\Feature;
 
 use App\Jobs\SendWhatsAppNotification;
-use App\Livewire\BookingWizard;
+use App\Modules\Customer\Livewire\BookingWizard;
 use App\Modules\Shared\AI\AiManager;
 use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Models\OpsCargoBooking;
+use App\Modules\Shared\Models\OpsOperatorProfile;
 use App\Modules\Shared\Models\User;
 use App\Modules\Shared\WhatsApp\WaGatewayClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -181,11 +182,45 @@ class Phase2WaGatewayTest extends TestCase
         $customer = User::where('email', 'customer@example.com')->firstOrFail();
         $operator = User::where('email', 'operator@fastcargo.com')->firstOrFail();
 
+        $sinOperator = User::create([
+            'name' => 'Singapore Hub Operator',
+            'email' => 'sgsin.operator@fastcargo.com',
+            'password' => bcrypt('password'),
+            'user_type' => 'OPERATOR_USER',
+            'status' => 'ACTIVE',
+        ]);
+        OpsOperatorProfile::create([
+            'user_id' => $sinOperator->id,
+            'employee_id' => 'OPS-SIN-001',
+            'assigned_hub_id' => 'SGSIN',
+            'role_tier' => 'OPERATOR_INTERNATIONAL',
+            'kpi_rating' => 4.90,
+            'is_on_duty' => true,
+        ]);
+
         Livewire::actingAs($customer, 'customer')
             ->test(BookingWizard::class)
-            ->set('currentStep', 4)
-            ->call('submitBooking')
-            ->assertRedirect();
+            ->set('originPortId', 'IDJKT')
+            ->set('destinationPortId', 'SGSIN')
+            ->set('serviceTier', 'REGULAR')
+            ->set('cargoType', 'GENERAL_CARGO')
+            ->set('hsCode', '8471.30')
+            ->set('declaredValue', 15000000)
+            ->set('items', [[
+                'item_name' => 'Laptops',
+                'package_type' => 'CARTON',
+                'quantity' => 2,
+                'weight_kg' => 20,
+                'length_cm' => 40,
+                'width_cm' => 30,
+                'height_cm' => 20,
+                'volume_cbm' => 0.048,
+                'is_dangerous_good' => false,
+            ]])
+            ->set('currentStep', 2)
+            ->call('proceedToPayment')
+            ->assertSet('currentStep', 3)
+            ->assertHasNoErrors();
 
         Queue::assertPushed(SendWhatsAppNotification::class, function (SendWhatsAppNotification $job): bool {
             return $job->contextTag === 'booking_created'
@@ -196,7 +231,7 @@ class Phase2WaGatewayTest extends TestCase
         $seededBooking = OpsCargoBooking::where('tracking_number', 'RPN-20261106-001')->firstOrFail();
 
         $this->actingAs($operator, 'operator')
-            ->withSession(['two_factor_verified' => true])
+            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/tracking/{$seededBooking->id}/event", [
                 'event_name' => 'Departed Tanjung Priok Port',
@@ -213,7 +248,7 @@ class Phase2WaGatewayTest extends TestCase
         });
 
         $this->actingAs($operator, 'operator')
-            ->withSession(['two_factor_verified' => true])
+            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/epod/{$seededBooking->id}", [
                 'recipient_name' => 'Budi Santoso',

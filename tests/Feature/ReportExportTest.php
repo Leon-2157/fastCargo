@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Modules\Shared\Models\AdmInvoice;
-use App\Modules\Shared\Models\Company;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\Route;
@@ -62,15 +61,8 @@ class ReportExportTest extends TestCase
             'name' => 'PT Ekspor Sejahtera',
             'email' => 'finance@ekspor.co.id',
             'password' => Hash::make('Secret123!'),
-            'user_type' => 'CORPORATE_USER',
+            'user_type' => 'RETAIL_CUSTOMER',
             'status' => 'ACTIVE',
-        ]);
-
-        $company = Company::create([
-            'id' => fake()->uuid(),
-            'user_id' => $customer->id,
-            'company_name' => 'PT Ekspor Sejahtera',
-            'email' => $customer->email,
         ]);
 
         $origin = Port::create([
@@ -107,7 +99,6 @@ class ReportExportTest extends TestCase
             'id' => fake()->uuid(),
             'tracking_number' => 'FC-SEA-IDMY-998877',
             'shipper_id' => $customer->id,
-            'company_id' => $company->id,
             'route_id' => $route->id,
             'cargo_status' => 'GATE_IN',
             'total_weight_kg' => 500,
@@ -117,7 +108,7 @@ class ReportExportTest extends TestCase
 
         AdmInvoice::create([
             'id' => fake()->uuid(),
-            'company_id' => $company->id,
+            'user_id' => $customer->id,
             'cargo_booking_id' => $booking->id,
             'invoice_number' => 'INV-2026-0001',
             'total_invoice_amount' => 8475000,

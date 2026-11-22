@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Tabel governance & finance: corporate credits, escrow, revenue splits, invoices, payment, invitations, gateway sessions, settings, audit
+// Governance and finance tables: corporate credits, escrow, revenue splits, invoices, payments, invitations, settings, audit.
 return new class extends Migration
 {
     public function up(): void
@@ -14,7 +14,7 @@ return new class extends Migration
             $table->uuid('company_id')->unique();
             $table->decimal('credit_limit_amount', 16, 2)->default(0);
             $table->decimal('used_credit_amount', 16, 2)->default(0);
-            // 30, 45, 60 hari
+            // Term of payment in days (30, 45, 60).
             $table->integer('top_days')->default(30);
             // PENDING_VERIFICATION, VERIFIED_APPROVED, REJECTED
             $table->string('kyc_status', 50)->default('PENDING_VERIFICATION');
@@ -32,13 +32,13 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->uuid('cargo_booking_id')->unique();
             $table->decimal('total_paid_amount', 16, 2);
-            // Milestone 1: 30% — saat GATE_IN
+            // Milestone 1: 30% released on GATE_IN.
             $table->decimal('milestone_1_pickup_amount', 16, 2);
             $table->timestamp('milestone_1_released_at')->nullable();
-            // Milestone 2: 40% — saat SAILING
+            // Milestone 2: 40% released on SAILING.
             $table->decimal('milestone_2_sailing_amount', 16, 2);
             $table->timestamp('milestone_2_released_at')->nullable();
-            // Milestone 3: 30% — saat DELIVERED + ePOD confirmed
+            // Milestone 3: 30% released on DELIVERED + ePOD confirmation.
             $table->decimal('milestone_3_delivered_amount', 16, 2);
             $table->timestamp('milestone_3_released_at')->nullable();
             // HELD_IN_ESCROW, PARTIALLY_RELEASED, FULLY_SETTLED, DISPUTE_FROZEN
@@ -87,11 +87,11 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->uuid('invoice_id');
             $table->uuid('payer_user_id');
-            // DANA, MIDTRANS, XENDIT, MANUAL_TRANSFER
-            $table->string('payment_gateway', 50)->default('DANA');
-            // QRIS, BCA_VA, MANDIRI_VA, BANK_TRANSFER, dsb
+            // SGPAY, MANUAL_TRANSFER
+            $table->string('payment_gateway', 50)->default('SGPAY');
+            // QRIS, BANK_TRANSFER
             $table->string('payment_channel', 50);
-            // Order ID dari gateway
+            // Unique order reference from payment gateway.
             $table->string('transaction_ref', 100)->unique();
             $table->decimal('amount', 16, 2);
             // PENDING, SETTLEMENT, EXPIRED, FAILED, REFUNDED
@@ -105,14 +105,14 @@ return new class extends Migration
             $table->index('payment_status', 'idx_payment_tx_status');
         });
 
-        // Tabel dual-purpose: aplikasi dari landing (PENDING_REVIEW) + invitation dari admin (INVITATION_SENT)
+        // Dual-purpose table for public landing applications (PENDING_REVIEW) and admin invitations (INVITATION_SENT).
         Schema::create('adm_operator_invitations', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('invitation_token', 64)->unique()->nullable();
             $table->string('email');
             $table->string('phone', 50);
             $table->string('name');
-            // Nama hub/perusahaan dari form landing
+            // Applicant hub or company legal name submitted from landing page.
             $table->string('hub_name')->nullable();
             $table->string('city')->nullable();
             // PENDING_REVIEW, INVITATION_SENT, REGISTERED, REJECTED, EXPIRED
@@ -152,7 +152,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        // Immutable — tidak ada update/delete, hanya insert
+        // Immutable append-only audit log without update/delete timestamps.
         Schema::create('adm_immutable_audit_trails', function (Blueprint $table) {
             $table->id();
             $table->uuid('actor_id')->nullable();
@@ -164,7 +164,6 @@ return new class extends Migration
             $table->json('after')->nullable();
             $table->string('ip_address', 45)->nullable();
             $table->timestamp('created_at')->useCurrent();
-            // Tidak ada updated_at — immutable
         });
     }
 

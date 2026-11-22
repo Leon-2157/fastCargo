@@ -7,6 +7,7 @@ use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsManifest;
 use App\Modules\Shared\Models\User;
+use App\Modules\Shared\Services\PayGPaymentGatewayService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -96,7 +97,7 @@ class FastCargoEndToEndTest extends TestCase
         $this->assertNotNull($customer);
 
         $response = $this->actingAs($customer, 'customer')
-            ->withSession(['two_factor_verified' => true])
+            ->withSession(['customer_two_factor_verified' => true])
             ->get('http://customer.fastcargo.local/');
 
         $response->assertStatus(200);
@@ -112,7 +113,7 @@ class FastCargoEndToEndTest extends TestCase
         $this->assertNotNull($operator);
 
         $response = $this->actingAs($operator, 'operator')
-            ->withSession(['two_factor_verified' => true])
+            ->withSession(['operator_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/');
 
         $response->assertStatus(200);
@@ -143,14 +144,22 @@ class FastCargoEndToEndTest extends TestCase
         $customer = User::where('email', 'customer@example.com')->first();
         $invoice = AdmInvoice::first();
         $this->assertNotNull($invoice);
-        $invoice->update(['payment_status' => 'UNPAID']);
+        AdmInvoice::whereKey($invoice->id)->update(['payment_status' => 'UNPAID', 'created_at' => now()]);
+        $invoice->refresh();
 
-        $response = $this->withoutMiddleware()
+        // Direct non-regenerate simulator endpoint is disabled.
+        $this->withoutMiddleware()
             ->actingAs($customer, 'customer')
-            ->withSession(['two_factor_verified' => true])
-            ->post("http://customer.fastcargo.local/invoices/{$invoice->id}/pay");
+            ->withSession(['customer_two_factor_verified' => true])
+            ->post("http://customer.fastcargo.local/invoices/{$invoice->id}/pay")
+            ->assertStatus(403);
 
-        $response->assertRedirect("http://customer.fastcargo.local/invoices/{$invoice->id}");
+        // Settlement via PayG gateway marks invoice PAID_SETTLED.
+        $service = app(PayGPaymentGatewayService::class);
+        $checkout = $service->generateCheckout($invoice, $customer);
+        $result = $service->processSettlement($checkout['transaction_ref']);
+
+        $this->assertTrue($result['success']);
         $invoice->refresh();
         $this->assertEquals('PAID_SETTLED', $invoice->payment_status);
     }
@@ -178,39 +187,49 @@ class FastCargoEndToEndTest extends TestCase
         $booking = OpsCargoBooking::where('tracking_number', 'RPN-20261106-001')->firstOrFail();
 
         $this->actingAs($operator, 'operator')
-            ->withSession(['two_factor_verified' => true])
+            ->withSession(['operator_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/manifests')
             ->assertStatus(200);
 
         $this->actingAs($operator, 'operator')
-            ->withSession(['two_factor_verified' => true])
+            ->withSession(['operator_two_factor_verified' => true])
             ->get("http://operator.fastcargo.local/manifests/{$manifest->id}")
             ->assertStatus(200);
 
         $this->actingAs($operator, 'operator')
-            ->withSession(['two_factor_verified' => true])
+            ->withSession(['operator_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/tracking')
             ->assertStatus(200);
 
         $this->actingAs($operator, 'operator')
-            ->withSession(['two_factor_verified' => true])
+            ->withSession(['operator_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/fleet')
             ->assertStatus(200);
 
         $this->actingAs($customer, 'customer')
-            ->withSession(['two_factor_verified' => true])
+            ->withSession(['customer_two_factor_verified' => true])
             ->get("http://customer.fastcargo.local/bookings/{$booking->id}")
             ->assertStatus(200);
 
         $this->actingAs($customer, 'customer')
-            ->withSession(['two_factor_verified' => true])
+            ->withSession(['customer_two_factor_verified' => true])
             ->get('http://customer.fastcargo.local/invoices')
             ->assertStatus(200);
 
         $this->actingAs($admin, 'admin')
             ->withSession(['admin_two_factor_verified' => true])
-            ->get('http://admin.fastcargo.local/kyc')
+            ->get('http://admin.fastcargo.local/users')
             ->assertStatus(200);
+
+        $this->actingAs($admin, 'admin')
+            ->withSession(['admin_two_factor_verified' => true])
+            ->get('http://admin.fastcargo.local/kyc')
+            ->assertStatus(404);
+
+        $this->actingAs($admin, 'admin')
+            ->withSession(['admin_two_factor_verified' => true])
+            ->get('http://admin.fastcargo.local/credits')
+            ->assertStatus(404);
 
         $this->actingAs($admin, 'admin')
             ->withSession(['admin_two_factor_verified' => true])
