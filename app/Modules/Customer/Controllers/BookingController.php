@@ -18,7 +18,7 @@ class BookingController extends Controller
         $user = Auth::guard('customer')->user();
 
         $query = OpsCargoBooking::where('shipper_id', $user->id)
-            ->with(['route.originPort', 'route.destinationPort', 'items'])
+            ->with(['originHub', 'destinationHub', 'route.originPort', 'route.destinationPort', 'items'])
             ->latest();
 
         if ($request->filled('status') && $request->status !== 'ALL') {
@@ -39,7 +39,7 @@ class BookingController extends Controller
             'delivered' => OpsCargoBooking::where('shipper_id', $user->id)->where('cargo_status', 'DELIVERED')->count(),
         ];
 
-        return view('customer.booking.index', [
+        return view('customer.cargo_bookings.index', [
             'role' => 'customer',
             'bookings' => $bookings,
             'counts' => $counts,
@@ -51,7 +51,7 @@ class BookingController extends Controller
      */
     public function create()
     {
-        return view('customer.booking.create', [
+        return view('customer.cargo_bookings.create', [
             'role' => 'customer',
         ]);
     }
@@ -66,6 +66,10 @@ class BookingController extends Controller
         $booking = OpsCargoBooking::where('shipper_id', $user->id)
             ->where('id', $id)
             ->with([
+                'originHub',
+                'destinationHub',
+                'shipmentLegs.fromHub',
+                'shipmentLegs.toHub',
                 'route.originPort',
                 'route.destinationPort',
                 'items',
@@ -77,7 +81,7 @@ class BookingController extends Controller
             ])
             ->firstOrFail();
 
-        return view('customer.booking.show', [
+        return view('customer.cargo_bookings.show', [
             'role' => 'customer',
             'booking' => $booking,
         ]);
@@ -91,8 +95,13 @@ class BookingController extends Controller
         $user = Auth::guard('customer')->user();
 
         $booking = OpsCargoBooking::where('shipper_id', $user->id)
+            ->with(['originHub', 'route.originPort', 'invoices'])
             ->where('id', $id)
             ->firstOrFail();
+
+        if ($booking->invoices->contains('payment_status', 'PAID_SETTLED')) {
+            return back()->with('error', 'Paid consignments cannot be cancelled directly.');
+        }
 
         if (! in_array($booking->cargo_status, ['DRAFT', 'BOOKED'])) {
             return back()->with('error', 'Booking cannot be cancelled once cargo processing or dispatch has begun.');
@@ -102,12 +111,13 @@ class BookingController extends Controller
             'cargo_status' => 'CANCELLED',
         ]);
 
+        $originPort = $booking->originHub ?? $booking->route?->originPort;
         OpsTrackingEvent::create([
             'cargo_booking_id' => $booking->id,
             'event_name' => 'Consignment Cancelled by Shipper',
             'current_status' => 'CANCELLED',
-            'latitude' => $booking->route?->originPort?->latitude ?? 0,
-            'longitude' => $booking->route?->originPort?->longitude ?? 0,
+            'latitude' => $originPort?->latitude ?? 0,
+            'longitude' => $originPort?->longitude ?? 0,
             'event_timestamp' => now(),
         ]);
 
