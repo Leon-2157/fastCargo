@@ -274,9 +274,11 @@ export function attachGeocoderInput({ inputEl, resultsEl, onSelect, debounceMs =
     };
 }
 
-window.FastCargoGeocoder = {
-    searchPlaces,
-    reverseGeocode,
-    normalizeAseanResult,
-    attachGeocoderInput,
-};
+if (typeof window !== 'undefined') {
+    window.FastCargoGeocoder = {
+        searchPlaces,
+        reverseGeocode,
+        normalizeAseanResult,
+        attachGeocoderInput,
+    };
+}

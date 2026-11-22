@@ -161,11 +161,14 @@ export function smoothMoveMarker(marker, targetLngLat, heading, durationMs = 850
     marker._fcMoveRaf = requestAnimationFrame(step);
 }
 
-window.FastCargoVehicleIcons = Object.assign(window.FastCargoVehicleIcons || {}, {
-    normalizeMode,
-    buildVehicleSvg,
-    createIcon,
-    createVehicleMarker,
-    setMarkerHeading,
-    smoothMoveMarker,
-});
+if (typeof window !== 'undefined') {
+    window.FastCargoVehicleIcons = Object.assign(window.FastCargoVehicleIcons || {}, {
+        normalizeMode,
+        buildVehicleSvg,
+        createIcon,
+        createVehicleMarker,
+        setMarkerHeading,
+        smoothMoveMarker,
+    });
+    delete window.FastCargoVehicleIcons.__fcShim;
+}

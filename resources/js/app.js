@@ -11,12 +11,12 @@ import {
     normalizeAseanResult,
     attachGeocoderInput,
 } from './maps/geocoder.js';
-import { initCockpitMaps } from './maps/cockpit-controller.js';
+import { initCockpitMap, initCockpitMaps } from './maps/cockpit-controller.js';
 import { initLiveCorridorMap } from './maps/corridor-tracker.js';
-import { initWizardRoutePlanner } from './maps/wizard-route-planner.js';
-import { initCoordinatePickers } from './maps/coordinate-picker.js';
+import { initWizardRoutePlanner, updateQrisCountdown } from './maps/wizard-route-planner.js';
+import { initCoordinatePicker, initCoordinatePickers } from './maps/coordinate-picker.js';
 import { FastCargoFleetSimulator } from './maps/fleet-simulator.js';
-import { initLandingGlobe } from './maps/landing-globe.js';
+import { ASEAN_CORRIDORS, initLandingGlobe } from './maps/landing-globe.js';
 
 import * as FastCargoQris from './qris/decoder.js';
 import { initAdminSettings, focusTestButton } from './settings/index.js';
@@ -41,15 +41,18 @@ function exposeGlobals() {
         FastCargoVehicleIcons,
         FastCargoTelemetrySocket
     );
+    delete window.FastCargoVehicleIcons.__fcShim;
     window.FastCargoTelemetrySocket = window.FastCargoTelemetrySocket || FastCargoTelemetrySocket;
     window.FastCargoGeocoder = window.FastCargoGeocoder || geocoderApi;
-    window.FastCargoCockpitMaps = window.FastCargoCockpitMaps || { init: initCockpitMaps };
+    window.FastCargoCockpitMaps = window.FastCargoCockpitMaps || { init: initCockpitMap, initAll: initCockpitMaps };
     window.FastCargoLiveCorridorMap = window.FastCargoLiveCorridorMap || { init: initLiveCorridorMap };
-    window.FastCargoWizardPlanner = window.FastCargoWizardPlanner || { init: initWizardRoutePlanner };
-    window.FastCargoCoordinatePicker = window.FastCargoCoordinatePicker || { init: initCoordinatePickers };
+    window.FastCargoWizardMap = window.FastCargoWizardMap || { init: initWizardRoutePlanner, updateQrisCountdown };
+    window.FastCargoWizardPlanner = window.FastCargoWizardPlanner || window.FastCargoWizardMap;
+    window.FastCargoMapPicker = window.FastCargoMapPicker || { init: initCoordinatePicker, initAll: initCoordinatePickers };
+    window.FastCargoCoordinatePicker = window.FastCargoCoordinatePicker || window.FastCargoMapPicker;
     window.FastCargoFleetSimulator = window.FastCargoFleetSimulator || FastCargoFleetSimulator;
     window.FastCargoMaritimeCruise = window.FastCargoMaritimeCruise || FastCargoFleetSimulator;
-    window.FastCargoLandingGlobe = window.FastCargoLandingGlobe || { init: initLandingGlobe };
+    window.FastCargoLandingGlobe = window.FastCargoLandingGlobe || { init: initLandingGlobe, ASEAN_CORRIDORS };
     window.FastCargoQris = window.FastCargoQris || FastCargoQris.default || FastCargoQris;
     window.FastCargoAdminSettings = window.FastCargoAdminSettings || {
         init: initAdminSettings,

@@ -45,7 +45,7 @@ function decodeUtf8(bytes) {
 }
 
 export function cleanQrisString(raw) {
-    return String(raw || '').replace(/[\r\n]+/g, '').trim();
+    return String(raw || '').replace(/[\x00-\x1f\x7f]+/g, '').trim();
 }
 
 export function calculateCrc16Ccitt(payloadWithoutCrc) {

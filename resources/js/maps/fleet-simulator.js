@@ -256,5 +256,8 @@ export class FastCargoFleetSimulator {
     }
 }
 
-window.FastCargoFleetSimulator = FastCargoFleetSimulator;
-window.FastCargoMaritimeCruise = FastCargoFleetSimulator;
+FastCargoFleetSimulator.MARITIME_CORRIDORS = MARITIME_CORRIDORS;
+if (typeof window !== 'undefined') {
+    window.FastCargoFleetSimulator = FastCargoFleetSimulator;
+    window.FastCargoMaritimeCruise = FastCargoFleetSimulator;
+}

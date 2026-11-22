@@ -105,9 +105,6 @@ function subscribeFleetTelemetry(map, state, updatedAtEl, root, refreshSilently)
         onEvent,
         onStatus: (connected) => { state.wsConnected = Boolean(connected); },
     });
-    if (typeof refreshSilently === 'function' && root?.dataset?.refreshUrl) {
-        setInterval(() => { if (document.visibilityState !== 'hidden') refreshSilently(); }, 2500);
-    }
 }
 
 export function initCockpitMap(root) {
@@ -293,6 +290,8 @@ export function initCockpitMaps(scope = document) {
     return controllers;
 }
 
-window.FastCargoCockpitMaps = Object.assign(window.FastCargoCockpitMaps || {}, { initAll: initCockpitMaps, init: initCockpitMap });
-window.FastCargoNetworkMap = { renderHubAnchor, renderNetworkItem, renderItem: renderNetworkItem };
-window.FastCargoTrackingMap = { renderItem: renderTrackingItem, renderTrackingItem, subscribeFleetTelemetry };
+if (typeof window !== 'undefined') {
+    window.FastCargoCockpitMaps = Object.assign(window.FastCargoCockpitMaps || {}, { initAll: initCockpitMaps, init: initCockpitMap });
+    window.FastCargoNetworkMap = { renderHubAnchor, renderNetworkItem, renderItem: renderNetworkItem };
+    window.FastCargoTrackingMap = { renderItem: renderTrackingItem, renderTrackingItem, subscribeFleetTelemetry };
+}

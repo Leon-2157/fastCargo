@@ -18,7 +18,7 @@ function formatDms(deg, isLat) {
 
 function compassLabel(heading) {
     const sectors = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
-    const h = Math.round((Number(heading) || 0) % 360);
+    const h = ((Math.round(Number(heading) || 0) % 360) + 360) % 360;
     return `${h}\u00B0 ${sectors[Math.round(h / 22.5) % 16]}`;
 }
 
@@ -282,6 +282,8 @@ export function initLiveCorridorMap(options = {}) {
     return map;
 }
 
-window.FastCargoLiveCorridorMap = {
-    init: initLiveCorridorMap,
-};
+if (typeof window !== 'undefined') {
+    window.FastCargoLiveCorridorMap = {
+        init: initLiveCorridorMap,
+    };
+}

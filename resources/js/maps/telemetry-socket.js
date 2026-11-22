@@ -278,5 +278,8 @@ export function connectFleetSocket(options = {}) {
 }
 
 const socketApi = { updateStreamBadge, ensureCornerStatusBadge, connectFleetSocket };
-window.FastCargoTelemetrySocket = socketApi;
-window.FastCargoVehicleIcons = Object.assign(window.FastCargoVehicleIcons || {}, socketApi);
+if (typeof window !== 'undefined') {
+    window.FastCargoTelemetrySocket = socketApi;
+    window.FastCargoVehicleIcons = Object.assign(window.FastCargoVehicleIcons || {}, socketApi);
+    delete window.FastCargoVehicleIcons.__fcShim;
+}

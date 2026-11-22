@@ -43,9 +43,11 @@ function dispatchModalEvent(el, name, cancelable = false) {
 export class Modal {
     constructor(element, config = {}) {
         this._element = element;
+        const rawBackdrop = element?.getAttribute?.('data-bs-backdrop') || element?.getAttribute?.('data-fc-backdrop');
+        const attrBackdrop = rawBackdrop === 'false' ? false : rawBackdrop === 'true' ? true : (rawBackdrop || undefined);
         this._config = {
-            backdrop: element?.getAttribute('data-bs-backdrop') || element?.getAttribute('data-fc-backdrop') || config.backdrop || true,
-            keyboard: element?.getAttribute('data-bs-keyboard') !== 'false' && config.keyboard !== false,
+            backdrop: config.backdrop !== undefined ? config.backdrop : (attrBackdrop !== undefined ? attrBackdrop : true),
+            keyboard: element?.getAttribute?.('data-bs-keyboard') !== 'false' && config.keyboard !== false,
         };
         this._isShown = element?.classList.contains('show') || false;
         if (element) {
@@ -256,7 +258,7 @@ export function initModalController() {
             : null;
         if (activeModal) {
             const instance = Modal.getOrCreateInstance(activeModal);
-            if (instance && instance._config.backdrop !== 'static') {
+            if (instance && instance._config.backdrop === true) {
                 instance.hide();
             }
         }

@@ -61,7 +61,7 @@ export function escapeHtml(value) {
 }
 
 export function sanitizeInternalUrl(url) {
-    return typeof url === 'string' && url.startsWith('/') ? url : null;
+    return typeof url === 'string' && /^\/(?![/\\])[^\x00-\x1f\x7f]*$/.test(url) ? url : null;
 }
 
 export function createGeoJsonCircle(center, radiusKm, steps = 64) {
@@ -70,14 +70,16 @@ export function createGeoJsonCircle(center, radiusKm, steps = 64) {
     const radius = Math.max(0.1, Number(radiusKm) || 1);
     const earthRadiusKm = 6371.0088;
     const latRad = (lat * Math.PI) / 180;
+    const segs = Math.max(3, Number(steps) || 64);
     const coords = [];
 
-    for (let i = 0; i <= steps; i += 1) {
-        const theta = (i / steps) * (2 * Math.PI);
+    for (let i = 0; i < segs; i += 1) {
+        const theta = (i / segs) * (2 * Math.PI);
         const dLat = (radius / earthRadiusKm) * Math.sin(theta);
         const dLng = (radius / (earthRadiusKm * Math.max(0.1, Math.cos(latRad)))) * Math.cos(theta);
         coords.push([lng + (dLng * 180) / Math.PI, lat + (dLat * 180) / Math.PI]);
     }
+    coords.push([...coords[0]]);
 
     return {
         type: 'Feature',
@@ -279,16 +281,18 @@ export function createGlobeMap(container, options = {}) {
     return map;
 }
 
-window.FastCargoMapsCore = {
-    maplibregl,
-    ESRI_TILE_URLS,
-    MAP_STYLE_PRESETS,
-    MARKER_STYLES,
-    escapeHtml,
-    sanitizeInternalUrl,
-    createGeoJsonCircle,
-    buildLegendItems,
-    buildStandardPopup,
-    createGlobeMap,
-    attachLayerSwitcher,
-};
+if (typeof window !== 'undefined') {
+    window.FastCargoMapsCore = {
+        maplibregl,
+        ESRI_TILE_URLS,
+        MAP_STYLE_PRESETS,
+        MARKER_STYLES,
+        escapeHtml,
+        sanitizeInternalUrl,
+        createGeoJsonCircle,
+        buildLegendItems,
+        buildStandardPopup,
+        createGlobeMap,
+        attachLayerSwitcher,
+    };
+}

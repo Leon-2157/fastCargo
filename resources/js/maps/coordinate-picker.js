@@ -150,7 +150,11 @@ export function initCoordinatePickers(root = document) {
     return instances;
 }
 
-window.FastCargoMapPicker = {
+const pickerApi = {
     initAll: initCoordinatePickers,
     init: initCoordinatePicker,
 };
+if (typeof window !== 'undefined') {
+    window.FastCargoMapPicker = pickerApi;
+    window.FastCargoCoordinatePicker = pickerApi;
+}

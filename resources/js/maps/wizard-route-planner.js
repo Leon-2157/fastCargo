@@ -268,16 +268,6 @@ if (typeof window !== 'undefined' && !globalsBound) {
         else pendingPreviewPayload = payload;
     });
     window.addEventListener('wizard-step-changed', () => setTimeout(syncWizardUi, 50));
-    document.addEventListener('click', (ev) => {
-        const btn = ev.target.closest('[data-wizard-copy]');
-        const value = btn?.getAttribute('data-copy-value');
-        if (!value || !navigator.clipboard || !window.isSecureContext) return;
-        const orig = btn.innerHTML;
-        navigator.clipboard.writeText(value).then(() => {
-            btn.innerHTML = '<i class="fas fa-check text-success" aria-hidden="true"></i>';
-            setTimeout(() => { btn.innerHTML = orig; }, 1600);
-        }).catch(() => {});
-    });
     document.addEventListener('DOMContentLoaded', () => {
         syncWizardUi();
         if (!countdownTimer) countdownTimer = setInterval(updateQrisCountdown, 1000);
@@ -287,4 +277,8 @@ if (typeof window !== 'undefined' && !globalsBound) {
     registerLivewireCommitHook();
 }
 
-window.FastCargoWizardMap = { init: initWizardRoutePlanner };
+const wizardApi = { init: initWizardRoutePlanner, updateQrisCountdown };
+if (typeof window !== 'undefined') {
+    window.FastCargoWizardMap = wizardApi;
+    window.FastCargoWizardPlanner = wizardApi;
+}

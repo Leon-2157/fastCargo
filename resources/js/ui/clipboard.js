@@ -47,7 +47,7 @@ function showCopiedFeedback(triggerEl) {
 }
 
 function resolveCopyText(triggerEl) {
-    const direct = triggerEl.getAttribute('data-copy-value') ?? triggerEl.getAttribute('data-fc-copy');
+    const direct = triggerEl.getAttribute('data-copy-value') ?? triggerEl.getAttribute('data-fc-copy') ?? triggerEl.getAttribute('data-wizard-copy');
     if (direct && direct !== 'true' && !direct.startsWith('#')) {
         return direct;
     }
@@ -100,7 +100,7 @@ export function initClipboard() {
     initialized = true;
 
     document.addEventListener('click', (event) => {
-        const trigger = event.target.closest('[data-fc-copy], [data-copy-value]');
+        const trigger = event.target.closest('[data-fc-copy], [data-copy-value], [data-wizard-copy]');
         if (!trigger) {
             return;
         }

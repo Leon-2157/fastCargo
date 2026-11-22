@@ -213,7 +213,9 @@ export function initLandingGlobe(options = {}) {
     };
 }
 
-window.FastCargoLandingGlobe = {
-    init: initLandingGlobe,
-    ASEAN_CORRIDORS,
-};
+if (typeof window !== 'undefined') {
+    window.FastCargoLandingGlobe = {
+        init: initLandingGlobe,
+        ASEAN_CORRIDORS,
+    };
+}
