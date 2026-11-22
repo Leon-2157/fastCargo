@@ -67,7 +67,7 @@ class PaymentSimulatorTest extends TestCase
         $response->assertSee('Merchant Static QR');
         $response->assertSee('Merchant Identity Preview');
         $response->assertSee('Mobile Notification Webhook Listener');
-        $response->assertSee('payg_sgpay_static_qr');
+        $response->assertSee('payg_qris_static_payload');
         $response->assertSee('payg_webhook_url');
         $response->assertDontSee('Active Gateway Engine');
         $response->assertDontSee('id="tab-simulator"', false);

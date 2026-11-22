@@ -9,7 +9,7 @@
     title="Station Dispatch & Fleet Map"
     :payload="$mapPayload"
     :refresh-url="route('operator.dashboard.map', [], false)"
-    height-class="h-full min-h-[calc(100dvh-4rem)]"
+    height-class="h-full min-h-[360px]"
   />
 @endsection
 

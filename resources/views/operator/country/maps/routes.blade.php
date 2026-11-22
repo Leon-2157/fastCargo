@@ -9,7 +9,7 @@
     title="{{ $countryCode }} Corridor & Fallback Cargo Map"
     :payload="$mapPayload"
     :refresh-url="route('operator.country.maps.routes.data', [], false)"
-    height-class="h-full min-h-[calc(100dvh-4rem)]"
+    height-class="h-full min-h-[360px]"
   />
 @endsection
 

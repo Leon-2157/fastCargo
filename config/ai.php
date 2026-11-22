@@ -14,6 +14,12 @@ return [
             'api_key' => env('CUSTOM_AI_API_KEY'),
             'model' => env('CUSTOM_AI_MODEL', ''),
         ],
+        'rest_llm' => [
+            'name' => env('REST_LLM_NAME', 'Primary REST LLM'),
+            'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
+            'api_key' => env('GEMINI_API_KEY'),
+            'model' => env('GEMINI_MODEL', 'gemini-flash-lite-latest'),
+        ],
         'gemini' => [
             'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
             'api_key' => env('GEMINI_API_KEY'),

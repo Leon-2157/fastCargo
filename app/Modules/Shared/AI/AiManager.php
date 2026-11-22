@@ -23,7 +23,7 @@ class AiManager
         $providerName = static::activeProviderKey();
 
         static::$instance = match ($providerName) {
-            'gemini' => new NativeRestLlmProvider,
+            'rest_llm', 'gemini' => new NativeRestLlmProvider,
             default => new OpenAiCompatibleProvider,
         };
 
@@ -62,11 +62,11 @@ class AiManager
             $engine = trim($engine);
             $model = trim($model);
 
-            if ($engine === 'google_gemini_api' || $engine === 'gemini') {
+            if (in_array($engine, ['native_rest_llm', 'rest_llm', 'google_gemini_api', 'gemini'], true)) {
                 return new NativeRestLlmProvider(model: $model);
             }
 
-            if ($engine === 'openai_compatible' || $engine === 'custom_ai' || $engine === 'custom') {
+            if (in_array($engine, ['openai_compatible', 'custom_ai', 'custom'], true)) {
                 $registry = static::getAiModelsRegistry();
                 $models = $registry['openai_compatible'] ?? [];
                 $entry = collect($models)->firstWhere('model', $model);
@@ -87,7 +87,7 @@ class AiManager
         }
 
         return match ($lower) {
-            'gemini', 'google_gemini_api' => new NativeRestLlmProvider,
+            'rest_llm', 'native_rest_llm', 'gemini', 'google_gemini_api' => new NativeRestLlmProvider,
             'custom', 'openai_compatible', 'custom_ai' => new OpenAiCompatibleProvider,
             default => static::provider(),
         };
@@ -107,8 +107,8 @@ class AiManager
     {
         $key = strtolower(trim(static::settingValue('ai_provider', (string) config('ai.default', 'custom'))));
 
-        if ($key === 'gemini' || $key === 'google_gemini_api') {
-            return 'gemini';
+        if (in_array($key, ['rest_llm', 'native_rest_llm', 'gemini', 'google_gemini_api'], true)) {
+            return 'rest_llm';
         }
 
         return 'custom';
@@ -118,10 +118,12 @@ class AiManager
     {
         $key = static::activeProviderKey();
 
-        if ($key === 'gemini') {
-            $model = static::settingValue('gemini_model', (string) config('ai.providers.gemini.model', 'gemini-flash-lite-latest'));
+        if ($key === 'rest_llm') {
+            $providerName = static::settingValue('rest_llm_provider_name', (string) config('ai.providers.rest_llm.name', 'Primary REST LLM'));
+            $defaultModel = (string) config('ai.providers.rest_llm.model', config('ai.providers.gemini.model', 'gemini-flash-lite-latest'));
+            $model = static::settingValue('rest_llm_model', static::settingValue('gemini_model', $defaultModel));
 
-            return "Gemini / {$model}";
+            return "{$providerName} / {$model}";
         }
 
         $providerName = static::settingValue('custom_ai_provider_name', (string) config('ai.providers.custom.name', 'Custom AI'));
@@ -151,7 +153,7 @@ class AiManager
                 try {
                     return (new NativeRestLlmProvider)->chat($prompt, $context, $systemPrompt);
                 } catch (Throwable $fallbackError) {
-                    Log::error('Fallback Gemini chat also failed', [
+                    Log::error('Fallback REST LLM chat also failed', [
                         'error' => $fallbackError->getMessage(),
                     ]);
                 }
@@ -182,7 +184,7 @@ class AiManager
                 try {
                     return (new NativeRestLlmProvider)->summarize($data, $context);
                 } catch (Throwable $fallbackError) {
-                    Log::error('Fallback Gemini summarize also failed', [
+                    Log::error('Fallback REST LLM summarize also failed', [
                         'error' => $fallbackError->getMessage(),
                     ]);
                 }
@@ -203,7 +205,7 @@ class AiManager
     }
 
     /**
-     * @return array{google_gemini_api: list<array{model: string, completion_tokens: int, output_tokens: int, max_tokens: int}>, openai_compatible: list<array{model: string, completion_tokens: int, output_tokens: int, max_tokens: int}>}
+     * @return array{native_rest_llm: list<array{model: string, completion_tokens: int, output_tokens: int, max_tokens: int}>, openai_compatible: list<array{model: string, completion_tokens: int, output_tokens: int, max_tokens: int}>}
      */
     public static function getAiModelsRegistry(): array
     {
@@ -251,8 +253,9 @@ class AiManager
             return false;
         }
 
-        $geminiKey = static::settingValue('gemini_api_key', (string) config('ai.providers.gemini.api_key', ''));
+        $defaultKey = (string) config('ai.providers.rest_llm.api_key', config('ai.providers.gemini.api_key', ''));
+        $restLlmKey = static::settingValue('rest_llm_api_key', static::settingValue('gemini_api_key', $defaultKey));
 
-        return $geminiKey !== '';
+        return $restLlmKey !== '';
     }
 }

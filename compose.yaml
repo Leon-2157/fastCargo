@@ -4,8 +4,7 @@ services:
   nginx:
     image: docker.io/library/nginx:alpine
     ports:
-    #   - "127.0.0.1:8080:80"
-      - "8080:80"
+      - "127.0.0.1:8080:80"
       - "127.0.0.1:8443:443"
     environment:
       NGINX_ENVSUBST_FILTER: "^NGINX_"

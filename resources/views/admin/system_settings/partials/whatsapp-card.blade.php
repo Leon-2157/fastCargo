@@ -5,9 +5,9 @@
     $waName = $waConfig['gatewayStatus']['user']['name'] ?? '';
 
     $currentWaAi = old('wa_ai_provider', $waAiProvider ?? 'default');
-    $knownWaValues = ['disabled', 'default', 'gemini', 'custom'];
-    foreach ($aiModelsRegistry['google_gemini_api'] ?? [] as $gm) {
-        $knownWaValues[] = 'google_gemini_api::' . $gm['model'];
+    $knownWaValues = ['disabled', 'default', 'rest_llm', 'gemini', 'custom'];
+    foreach ($aiModelsRegistry['native_rest_llm'] ?? $aiModelsRegistry['google_gemini_api'] ?? [] as $gm) {
+        $knownWaValues[] = 'native_rest_llm::' . $gm['model'];
     }
     foreach ($aiModelsRegistry['openai_compatible'] ?? [] as $cm) {
         $knownWaValues[] = 'openai_compatible::' . $cm['model'];
@@ -128,8 +128,8 @@
                     <select id="wa_ai_provider" name="wa_ai_provider" class="fc-select min-h-[44px] text-xs">
                         <option value="disabled" {{ $currentWaAi === 'disabled' ? 'selected' : '' }}>Disabled</option>
                         <option value="default" {{ $currentWaAi === 'default' ? 'selected' : '' }}>Auto (Active: {{ $aiConfig['active_label'] }})</option>
-                        @foreach ($aiModelsRegistry['google_gemini_api'] ?? [] as $m)
-                            <option value="google_gemini_api::{{ $m['model'] }}" {{ $currentWaAi === 'google_gemini_api::' . $m['model'] ? 'selected' : '' }}>
+                        @foreach ($aiModelsRegistry['native_rest_llm'] ?? $aiModelsRegistry['google_gemini_api'] ?? [] as $m)
+                            <option value="native_rest_llm::{{ $m['model'] }}" {{ $currentWaAi === 'native_rest_llm::' . $m['model'] ? 'selected' : '' }}>
                                 [Primary REST LLM] {{ $m['model'] }}
                             </option>
                         @endforeach
@@ -138,9 +138,9 @@
                                 [OpenAI Compatible] {{ $m['model'] }}
                             </option>
                         @endforeach
-                        @if (in_array($currentWaAi, ['gemini', 'custom'], true))
+                        @if (in_array($currentWaAi, ['rest_llm', 'gemini', 'custom'], true))
                             <option value="{{ $currentWaAi }}" selected>
-                                [Legacy] {{ $currentWaAi === 'gemini' ? 'Primary REST LLM' : $aiConfig['custom_ai_provider_name'] ?? 'Custom AI' }}
+                                [Legacy] {{ in_array($currentWaAi, ['rest_llm', 'gemini'], true) ? 'Primary REST LLM' : $aiConfig['custom_ai_provider_name'] ?? 'Custom AI' }}
                             </option>
                         @endif
                         @if (!in_array($currentWaAi, $knownWaValues, true) && !empty($currentWaAi))

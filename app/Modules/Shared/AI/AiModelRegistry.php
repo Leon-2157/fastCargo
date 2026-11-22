@@ -50,7 +50,7 @@ class AiModelRegistry
     }
 
     /**
-     * @return array{google_gemini_api: list<array{model: string, completion_tokens: int, output_tokens: int, max_tokens: int}>, openai_compatible: list<array{model: string, completion_tokens: int, output_tokens: int, max_tokens: int}>}
+     * @return array{native_rest_llm: list<array{model: string, completion_tokens: int, output_tokens: int, max_tokens: int}>, openai_compatible: list<array{model: string, completion_tokens: int, output_tokens: int, max_tokens: int}>}
      */
     public static function getAiModelsRegistry(): array
     {
@@ -58,20 +58,26 @@ class AiModelRegistry
             $raw = AdmSystemSetting::get('ai_models_registry');
             if (is_string($raw) && trim($raw) !== '') {
                 $decoded = json_decode($raw, true);
-                if (is_array($decoded) && isset($decoded['google_gemini_api']) && isset($decoded['openai_compatible'])) {
+                if (is_array($decoded) && isset($decoded['openai_compatible']) && (isset($decoded['native_rest_llm']) || isset($decoded['google_gemini_api']))) {
+                    if (! isset($decoded['native_rest_llm']) && isset($decoded['google_gemini_api'])) {
+                        $decoded['native_rest_llm'] = $decoded['google_gemini_api'];
+                        unset($decoded['google_gemini_api']);
+                    }
+
                     return $decoded;
                 }
             }
         } catch (Throwable) {
         }
 
-        $geminiModel = static::settingValue('gemini_model', (string) config('ai.providers.gemini.model', 'gemini-flash-lite-latest'));
+        $defaultRestModel = (string) config('ai.providers.rest_llm.model', config('ai.providers.gemini.model', 'gemini-flash-lite-latest'));
+        $restModel = static::settingValue('rest_llm_model', static::settingValue('gemini_model', $defaultRestModel));
         $customModel = static::settingValue('custom_ai_model', (string) config('ai.providers.custom.model', '') ?: 'default-model');
 
         $default = [
-            'google_gemini_api' => [
+            'native_rest_llm' => [
                 [
-                    'model' => $geminiModel,
+                    'model' => $restModel,
                     'completion_tokens' => 4096,
                     'output_tokens' => 2048,
                     'max_tokens' => 8192,
@@ -167,6 +173,11 @@ class AiModelRegistry
                         'custom_ai_max_completion_tokens',
                         'custom_ai_max_output_tokens',
                         'custom_ai_max_tokens',
+                        'rest_llm_provider_name',
+                        'rest_llm_base_url',
+                        'rest_llm_api_key',
+                        'rest_llm_model',
+                        'gemini_provider_name',
                         'gemini_base_url',
                         'gemini_api_key',
                         'gemini_model',

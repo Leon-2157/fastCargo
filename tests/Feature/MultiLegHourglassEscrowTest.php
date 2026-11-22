@@ -259,9 +259,9 @@ class MultiLegHourglassEscrowTest extends TestCase
             'id' => Str::uuid()->toString(),
             'invoice_id' => $invoice->id,
             'payer_user_id' => $customer->id,
-            'payment_gateway' => 'SGPAY',
+            'payment_gateway' => 'DIRECT_QRIS',
             'payment_channel' => 'QRIS',
-            'transaction_ref' => 'SGPAY-M2-TEST01',
+            'transaction_ref' => 'QRIS-M2-TEST01',
             'amount' => $invoice->total_invoice_amount,
             'payment_status' => 'PENDING',
         ]);
@@ -585,9 +585,9 @@ class MultiLegHourglassEscrowTest extends TestCase
             'id' => Str::uuid()->toString(),
             'invoice_id' => $expiredInvoice->id,
             'payer_user_id' => $customer->id,
-            'payment_gateway' => 'SGPAY',
+            'payment_gateway' => 'DIRECT_QRIS',
             'payment_channel' => 'QRIS',
-            'transaction_ref' => 'SGPAY-EXP-25H',
+            'transaction_ref' => 'QRIS-EXP-25H',
             'amount' => 1200001,
             'payment_status' => PaymentTransaction::STATUS_PENDING,
         ]);

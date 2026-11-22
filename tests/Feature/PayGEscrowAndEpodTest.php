@@ -113,7 +113,7 @@ class PayGEscrowAndEpodTest extends TestCase
 
         $this->assertDatabaseHas('payment_transactions', [
             'invoice_id' => $this->invoice->id,
-            'payment_gateway' => 'SGPAY',
+            'payment_gateway' => 'DIRECT_QRIS',
             'payment_status' => 'PENDING',
             'transaction_ref' => $qris['transaction_ref'],
         ]);

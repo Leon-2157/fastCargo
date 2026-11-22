@@ -1,6 +1,6 @@
 @php
     $currentAi = $aiConfig['active_provider'] ?? 'custom';
-    $isGemini = in_array($currentAi, ['gemini'], true);
+    $isPrimaryRest = in_array($currentAi, ['rest_llm', 'gemini'], true);
 @endphp
 
 <x-ui.modal id="unsavedAiChangesModal" title="Unsaved Configuration Changes" subtitle="Verify and persist your edits before switching engines" size="md">
@@ -25,13 +25,13 @@
     <div class="space-y-4">
         <div class="inline-flex items-center gap-2 rounded-lg border border-cyan-glow/35 bg-cyan-glow/10 px-3 py-1.5 text-xs font-semibold text-cyan-glow">
             <i class="fas fa-plus-circle" aria-hidden="true"></i>
-            <span id="modalAddAiTitleText">Add New AI Model ({{ $isGemini ? 'Primary REST LLM' : 'OpenAI Compatible' }})</span>
+            <span id="modalAddAiTitleText">Add New AI Model ({{ $isPrimaryRest ? 'Primary REST LLM' : 'OpenAI Compatible' }})</span>
         </div>
 
         <div id="modalAddAiAlert" class="d-none alert rounded-xl border border-crimson-glow/40 bg-crimson-glow/10 px-3.5 py-2.5 text-xs text-ink-primary"></div>
 
         <form id="formAddAiModel" class="space-y-3">
-            <input type="hidden" id="add_model_target_engine" name="engine" value="{{ $isGemini ? 'google_gemini_api' : 'openai_compatible' }}">
+            <input type="hidden" id="add_model_target_engine" name="engine" value="{{ $isPrimaryRest ? 'native_rest_llm' : 'openai_compatible' }}">
 
             <div>
                 <label class="fc-label" for="new_model_name">Model Identifier</label>
@@ -64,10 +64,10 @@
     </x-slot:footer>
 </x-ui.modal>
 
-<x-ui.modal id="modalMacroDroidGuide" title="Mobile Notification Webhook Listener — QRIS Auto-Settlement" subtitle="Zero-cost Android notification forwarding to FastCargo payment webhook" size="lg">
+<x-ui.modal id="modalWebhookListenerGuide" title="Mobile Notification Webhook Listener — QRIS Auto-Settlement" subtitle="Zero-cost Android notification forwarding to FastCargo payment webhook" size="lg">
     <div class="space-y-4">
         <x-ui.alert type="info" :dismissible="false">
-            <strong>Zero-Cost Listener:</strong> An Android notification forwarder (such as MacroDroid or Tasker) relays incoming QRIS payment notifications directly to the FastCargo webhook endpoint in real time.
+            <strong>Zero-Cost Listener:</strong> An Android or mobile notification forwarder relays incoming QRIS payment notifications directly to the FastCargo webhook endpoint in real time.
         </x-ui.alert>
 
         <div class="fc-surface-elevated p-3.5 space-y-1">
@@ -78,10 +78,10 @@
         </div>
 
         <div class="fc-surface-elevated p-3.5 space-y-2">
-            <label class="fc-label mb-0" for="macrodroid-modal-url">2. Action &rarr; HTTP POST Endpoint URL</label>
+            <label class="fc-label mb-0" for="webhook-guide-url">2. Action &rarr; HTTP POST Endpoint URL</label>
             <div class="flex flex-col sm:flex-row gap-2">
-                <input type="text" id="macrodroid-modal-url" class="fc-input min-h-[44px] flex-1 min-w-0 font-mono text-xs" value="{{ $paygConfig['webhook_url'] }}" readonly>
-                <button type="button" class="fc-btn fc-btn-ghost min-h-[44px] shrink-0 text-cyan-glow border-cyan-glow/35" id="btn-copy-macrodroid-url">
+                <input type="text" id="webhook-guide-url" class="fc-input min-h-[44px] flex-1 min-w-0 font-mono text-xs" value="{{ $paygConfig['webhook_url'] }}" readonly>
+                <button type="button" class="fc-btn fc-btn-ghost min-h-[44px] shrink-0 text-cyan-glow border-cyan-glow/35" id="btn-copy-webhook-guide-url">
                     <i class="fas fa-copy" aria-hidden="true"></i>
                     <span>Copy URL</span>
                 </button>
@@ -92,9 +92,9 @@
             <div class="text-xs font-semibold text-ink-primary">3. HTTP Headers (Required)</div>
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="font-mono text-xs text-ink-secondary break-all">
-                    X-PayG-Secret: <span id="macrodroid-secret-preview" class="font-semibold text-cyan-glow">Loading...</span>
+                    X-PayG-Secret: <span id="webhook-guide-secret-preview" class="font-semibold text-cyan-glow">Loading...</span>
                 </div>
-                <button type="button" class="fc-btn fc-btn-ghost min-h-[44px] sm:min-h-[34px] text-xs" id="btn-copy-macrodroid-secret">
+                <button type="button" class="fc-btn fc-btn-ghost min-h-[44px] sm:min-h-[34px] text-xs" id="btn-copy-webhook-guide-secret">
                     <i class="fas fa-key" aria-hidden="true"></i>
                     <span>Copy Secret</span>
                 </button>
@@ -107,12 +107,12 @@
         <div class="fc-surface-elevated p-3.5 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="text-xs font-semibold text-ink-primary">4. Query Parameters or JSON Body</div>
-                <button type="button" class="fc-btn fc-btn-ghost min-h-[44px] sm:min-h-[34px] text-xs text-cyan-glow border-cyan-glow/35" id="btn-copy-macrodroid-json">
+                <button type="button" class="fc-btn fc-btn-ghost min-h-[44px] sm:min-h-[34px] text-xs text-cyan-glow border-cyan-glow/35" id="btn-copy-webhook-guide-params">
                     <i class="fas fa-copy" aria-hidden="true"></i>
                     <span>Copy Parameters</span>
                 </button>
             </div>
-            <pre id="macrodroid-json-template" class="rounded-xl border border-border-subtle bg-canvas/90 p-3 font-mono text-xs text-ink-primary whitespace-pre-wrap">notification_text={notification}
+            <pre id="webhook-guide-params-template" class="rounded-xl border border-border-subtle bg-canvas/90 p-3 font-mono text-xs text-ink-primary whitespace-pre-wrap">notification_text={notification}
 app_package=[not_app_package]
 title=[not_title]</pre>
             <p class="text-[11px] text-ink-muted">
@@ -128,13 +128,13 @@ title=[not_title]</pre>
                 Test IDR amount extraction and check whether a matching UNPAID invoice exists (read-only; does not mutate payment status).
             </p>
             <div class="flex flex-col sm:flex-row gap-2">
-                <input type="text" id="macrodroid-dryrun-text" class="fc-input min-h-[44px] flex-1 min-w-0 text-xs" value="Kamu menerima pembayaran QRIS sebesar Rp150.342" aria-label="Sample notification text for dry run">
-                <button type="button" class="fc-btn fc-btn-primary min-h-[44px] shrink-0" id="btn-run-macrodroid-dryrun">
+                <input type="text" id="webhook-guide-dryrun-text" class="fc-input min-h-[44px] flex-1 min-w-0 text-xs" value="Kamu menerima pembayaran QRIS sebesar Rp150.342" aria-label="Sample notification text for dry run">
+                <button type="button" class="fc-btn fc-btn-primary min-h-[44px] shrink-0" id="btn-run-webhook-guide-dryrun">
                     <i class="fas fa-play" aria-hidden="true"></i>
                     <span>Test Matcher</span>
                 </button>
             </div>
-            <div id="macrodroid-dryrun-result" class="d-none alert rounded-xl border px-3.5 py-2.5 text-xs" role="status"></div>
+            <div id="webhook-guide-dryrun-result" class="d-none alert rounded-xl border px-3.5 py-2.5 text-xs" role="status"></div>
         </div>
     </div>
 

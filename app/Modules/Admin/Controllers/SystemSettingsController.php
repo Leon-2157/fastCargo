@@ -16,7 +16,7 @@ use Illuminate\Routing\Controller;
 
 class SystemSettingsController extends Controller
 {
-    private const SECRET_KEYS = ['custom_ai_api_key', 'gemini_api_key', 'mail_password', 'payg_secret'];
+    private const SECRET_KEYS = ['custom_ai_api_key', 'rest_llm_api_key', 'gemini_api_key', 'mail_password', 'payg_secret'];
 
     public function __construct(
         private readonly WaGatewayClient $waClient,
@@ -50,8 +50,8 @@ class SystemSettingsController extends Controller
     public function update(Request $request): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
-            'wa_ai_provider' => ['nullable', 'string', 'regex:/^(default|gemini|custom|disabled|(google_gemini_api|openai_compatible)::.+)$/'],
-            'mail_ai_provider' => ['nullable', 'string', 'regex:/^(default|gemini|custom|disabled|(google_gemini_api|openai_compatible)::.+)$/'],
+            'wa_ai_provider' => ['nullable', 'string', 'regex:/^(default|rest_llm|gemini|custom|disabled|(native_rest_llm|google_gemini_api|openai_compatible)::.+)$/'],
+            'mail_ai_provider' => ['nullable', 'string', 'regex:/^(default|rest_llm|gemini|custom|disabled|(native_rest_llm|google_gemini_api|openai_compatible)::.+)$/'],
             'custom_ai_provider_name' => ['nullable', 'string', 'max:120'],
             'custom_ai_base_url' => ['nullable', 'url', 'max:255'],
             'custom_ai_api_key' => ['nullable', 'string', 'max:255'],
@@ -59,6 +59,8 @@ class SystemSettingsController extends Controller
             'custom_ai_max_completion_tokens' => ['nullable', 'integer', 'min:1'],
             'custom_ai_max_output_tokens' => ['nullable', 'integer', 'min:1'],
             'custom_ai_max_tokens' => ['nullable', 'integer', 'min:1'],
+            'rest_llm_api_key' => ['nullable', 'string', 'max:255'],
+            'rest_llm_model' => ['nullable', 'string', 'max:120'],
             'gemini_api_key' => ['nullable', 'string', 'max:255'],
             'gemini_model' => ['nullable', 'string', 'max:120'],
             'operator_vpn_whitelist' => ['nullable', 'string', 'max:2000'],
@@ -74,7 +76,8 @@ class SystemSettingsController extends Controller
             'mail_encryption' => ['nullable', 'string', 'in:tls,ssl,none'],
             'mail_from_address' => ['nullable', 'email', 'max:255'],
             'mail_from_name' => ['nullable', 'string', 'max:255'],
-            'payg_active_mode' => ['nullable', 'string', 'in:auto,sgpay'],
+            'payg_active_mode' => ['nullable', 'string', 'in:auto,direct_qris,sgpay'],
+            'payg_qris_static_payload' => ['nullable', 'string'],
             'payg_sgpay_static_qr' => ['nullable', 'string'],
             'payg_secret' => ['nullable', 'string', 'max:255'],
         ]);
@@ -121,7 +124,7 @@ class SystemSettingsController extends Controller
 
     public function switchAiProvider(Request $request): RedirectResponse
     {
-        $validated = $request->validate(['ai_provider' => ['required', 'in:custom,gemini']]);
+        $validated = $request->validate(['ai_provider' => ['required', 'in:custom,rest_llm,gemini']]);
         $this->aiSettings->switchProvider($validated['ai_provider'], $request);
 
         return back()->with('success', "Active AI intelligence engine switched to {$validated['ai_provider']}.");
@@ -130,7 +133,9 @@ class SystemSettingsController extends Controller
     public function testAiConnection(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'provider' => ['required', 'string', 'in:gemini,custom'],
+            'provider' => ['required', 'string', 'in:rest_llm,gemini,custom'],
+            'rest_llm_api_key' => ['nullable', 'string'],
+            'rest_llm_model' => ['nullable', 'string'],
             'gemini_api_key' => ['nullable', 'string'],
             'gemini_model' => ['nullable', 'string'],
             'custom_ai_provider_name' => ['nullable', 'string', 'max:120'],
@@ -145,7 +150,7 @@ class SystemSettingsController extends Controller
     public function addAiModel(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'engine' => ['required', 'string', 'in:google_gemini_api,openai_compatible'],
+            'engine' => ['required', 'string', 'in:native_rest_llm,google_gemini_api,openai_compatible'],
             'model' => ['required', 'string', 'max:120', 'regex:/^[a-zA-Z0-9_\-\.\/]+$/'],
             'completion_tokens' => ['nullable', 'integer', 'min:1'],
             'output_tokens' => ['nullable', 'integer', 'min:1'],
@@ -159,7 +164,7 @@ class SystemSettingsController extends Controller
     public function deleteAiModel(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'engine' => ['required', 'string', 'in:google_gemini_api,openai_compatible'],
+            'engine' => ['required', 'string', 'in:native_rest_llm,google_gemini_api,openai_compatible'],
             'model' => ['required', 'string', 'max:120'],
         ]);
         $result = $this->aiSettings->deleteModel($validated, $request);

@@ -29,13 +29,13 @@ class QrisCheckoutBuilder
     {
         $amount = (float) $invoice->total_invoice_amount;
         $currency = $invoice->currency ?? 'IDR';
-        $staticQr = EmvcoTlvCodec::cleanQrisString((string) AdmSystemSetting::get('payg_sgpay_static_qr', ''));
+        $staticQr = $this->resolveStaticQrPayload();
         $hasValidStaticQr = $staticQr !== '' && $this->emvco->isValidEmvcoQris($staticQr);
         $staticMeta = $hasValidStaticQr ? $this->emvco->parseEmvcoMetadata($staticQr) : null;
         $merchant = [
             'merchant_name' => $staticMeta['merchant_name'] ?? 'FASTCARGO ASEAN LOGISTICS',
             'merchant_city' => $staticMeta['merchant_city'] ?? 'JAKARTA',
-            'acquirer_label' => $staticMeta['acquirer_label'] ?? 'SGpay QRIS',
+            'acquirer_label' => $staticMeta['acquirer_label'] ?? 'Direct QRIS',
             'static_qr_hash' => md5($staticQr),
         ];
 
@@ -47,7 +47,7 @@ class QrisCheckoutBuilder
             'customer_email' => $customer->email,
             'customer_phone' => $customer->phone ?? '',
             'country' => $options['country'] ?? 'Indonesia',
-            'engine_preference' => $options['engine'] ?? AdmSystemSetting::get('payg_active_mode', 'sgpay'),
+            'engine_preference' => $options['engine'] ?? AdmSystemSetting::get('payg_active_mode', 'direct_qris'),
             'channel_preference' => $options['channel'] ?? 'qris',
             'merchant_name' => $merchant['merchant_name'],
         ]);
@@ -68,6 +68,11 @@ class QrisCheckoutBuilder
                 }
             }
 
+            $resolvedEngine = strtolower((string) ($data['engine'] ?? 'direct_qris'));
+            if ($resolvedEngine === 'sgpay') {
+                $resolvedEngine = 'direct_qris';
+            }
+
             return $this->persistAndFormat($invoice, $customer, $merchant + [
                 'transaction_ref' => (string) $data['transaction_ref'],
                 'amount' => $amount,
@@ -79,7 +84,7 @@ class QrisCheckoutBuilder
                 'payment_url' => (string) ($data['payment_url'] ?? ''),
                 'expires_at' => isset($data['expires_at']) ? Carbon::parse($data['expires_at']) : now()->addMinutes(15),
                 'is_mock' => $isMock,
-                'engine' => (string) ($data['engine'] ?? 'sgpay'),
+                'engine' => $resolvedEngine,
                 'channel' => (string) ($data['channel'] ?? 'QRIS'),
                 'instructions' => $data['instructions'] ?? [],
             ]);
@@ -88,7 +93,7 @@ class QrisCheckoutBuilder
         $baseAmount = (int) round($amount);
         $uniqueCode = $this->allocateUniqueCode($baseAmount);
         $payableAmount = (float) ($baseAmount + $uniqueCode);
-        $ref = 'SGPAY-'.date('YmdHis').'-'.sprintf('%03d', $uniqueCode);
+        $ref = 'QRIS-'.date('YmdHis').'-'.sprintf('%03d', $uniqueCode);
         $qrString = $this->buildEmvcoPayload($ref, $payableAmount, $merchant['merchant_name']);
 
         return $this->persistAndFormat($invoice, $customer, $merchant + [
@@ -102,7 +107,7 @@ class QrisCheckoutBuilder
             'payment_url' => '',
             'expires_at' => now()->addMinutes(15),
             'is_mock' => ! $hasValidStaticQr,
-            'engine' => 'sgpay',
+            'engine' => (string) ($options['engine'] ?? 'direct_qris'),
             'channel' => 'QRIS',
             'gateway_mode' => $hasValidStaticQr ? 'STANDALONE_DIRECT_QRIS' : 'STANDALONE_FALLBACK',
             'instructions' => [
@@ -125,7 +130,7 @@ class QrisCheckoutBuilder
             return null;
         }
 
-        $currentStaticHash = md5(EmvcoTlvCodec::cleanQrisString((string) AdmSystemSetting::get('payg_sgpay_static_qr', '')));
+        $currentStaticHash = md5($this->resolveStaticQrPayload());
         $existingTx = $invoice->paymentTransactions()->where('payment_status', PaymentTransaction::STATUS_PENDING)->orderByDesc('created_at')->orderByDesc('id')->first();
 
         if ($existingTx) {
@@ -153,8 +158,8 @@ class QrisCheckoutBuilder
                     'is_mock' => (bool) ($payload['is_mock'] ?? false),
                     'merchant_name' => (string) ($payload['merchant_name'] ?? 'FASTCARGO ASEAN LOGISTICS'),
                     'merchant_city' => (string) ($payload['merchant_city'] ?? 'JAKARTA'),
-                    'acquirer_label' => (string) ($payload['acquirer_label'] ?? 'SGpay QRIS'),
-                    'engine' => strtolower((string) ($existingTx->payment_gateway ?? 'sgpay')),
+                    'acquirer_label' => (string) ($payload['acquirer_label'] ?? 'Direct QRIS'),
+                    'engine' => strtolower((string) ($existingTx->payment_gateway ?? 'direct_qris')),
                     'channel' => (string) ($existingTx->payment_channel ?? 'QRIS'),
                 ];
             }
@@ -204,7 +209,7 @@ class QrisCheckoutBuilder
 
     public function buildEmvcoPayload(string $ref, float $amount, string $merchantName): string
     {
-        $staticQr = EmvcoTlvCodec::cleanQrisString((string) AdmSystemSetting::get('payg_sgpay_static_qr', ''));
+        $staticQr = $this->resolveStaticQrPayload();
         if ($staticQr !== '' && $this->emvco->isValidEmvcoQris($staticQr)) {
             return $this->emvco->injectDynamicAmountIntoStaticQris($staticQr, $amount);
         }
@@ -237,6 +242,14 @@ class QrisCheckoutBuilder
             'payment_status' => 'PENDING',
             'raw_gateway_payload' => $rawPayload,
         ]);
+    }
+
+    private function resolveStaticQrPayload(): string
+    {
+        $raw = AdmSystemSetting::get('payg_qris_static_payload')
+            ?? AdmSystemSetting::get('payg_sgpay_static_qr', '');
+
+        return EmvcoTlvCodec::cleanQrisString((string) $raw);
     }
 
     /**

@@ -17,7 +17,7 @@ export function initLlmSettings(ctx = {}) {
     const aiModelsDeleteUrl = ctx.aiModelsDeleteUrl || '/settings/ai/models';
 
     const providerSelect = byId('ai_provider_select');
-    const geminiSection = byId('aiSectionGemini');
+    const primarySection = byId('aiSectionPrimaryLlm');
     const customSection = byId('aiSectionCustom');
     const btnSaveAi = byId('btnSaveAiSettings');
     const btnTestAi = byId('btnTestAiConnection');
@@ -28,9 +28,9 @@ export function initLlmSettings(ctx = {}) {
     let aiConnectionVerified = true;
 
     const applyProviderView = (view) => {
-        const isGemini = view === 'gemini';
-        geminiSection?.classList.toggle('d-none', !isGemini);
-        customSection?.classList.toggle('d-none', isGemini);
+        const isPrimary = view === 'rest_llm' || view === 'gemini';
+        primarySection?.classList.toggle('d-none', !isPrimary);
+        customSection?.classList.toggle('d-none', isPrimary);
     };
 
     const updateSaveButtonState = () => {
@@ -53,11 +53,13 @@ export function initLlmSettings(ctx = {}) {
         testFeedback.classList.remove('d-none');
     };
 
-    const engineList = (engine) => byId(engine === 'google_gemini_api' ? 'dropdownGeminiModelList' : 'dropdownCustomModelList');
+    const isPrimaryEngine = (engine) => engine === 'native_rest_llm' || engine === 'google_gemini_api';
+    const engineList = (engine) => byId(isPrimaryEngine(engine) ? 'dropdownPrimaryModelList' : 'dropdownCustomModelList');
 
     try {
-        const savedView = localStorage.getItem(STORAGE_KEY);
-        if (providerSelect && (savedView === 'gemini' || savedView === 'custom')) {
+        const rawSaved = localStorage.getItem(STORAGE_KEY);
+        const savedView = rawSaved === 'gemini' ? 'rest_llm' : rawSaved;
+        if (providerSelect && (savedView === 'rest_llm' || savedView === 'custom')) {
             providerSelect.value = savedView;
             applyProviderView(savedView);
         }
@@ -114,9 +116,9 @@ export function initLlmSettings(ctx = {}) {
             const val = (id) => byId(id)?.value || '';
             try {
                 const { data } = await postJson(aiTestUrl, 'POST', headers, {
-                    provider: providerSelect ? providerSelect.value : 'gemini',
-                    gemini_api_key: val('gemini_api_key'),
-                    gemini_model: val('gemini_model'),
+                    provider: providerSelect ? providerSelect.value : 'rest_llm',
+                    rest_llm_api_key: val('rest_llm_api_key'),
+                    rest_llm_model: val('rest_llm_model'),
                     custom_ai_provider_name: val('custom_ai_provider_name'),
                     custom_ai_base_url: val('custom_ai_base_url'),
                     custom_ai_api_key: val('custom_ai_api_key'),
@@ -134,9 +136,9 @@ export function initLlmSettings(ctx = {}) {
     });
 
     function selectAiModel(engine, modelName, completion, output, max) {
-        const isGemini = engine === 'google_gemini_api';
-        const input = byId(isGemini ? 'gemini_model' : 'custom_ai_model');
-        const label = byId(isGemini ? 'gemini_model_label' : 'custom_ai_model_label');
+        const isPrimary = isPrimaryEngine(engine);
+        const input = byId(isPrimary ? 'rest_llm_model' : 'custom_ai_model');
+        const label = byId(isPrimary ? 'rest_llm_model_label' : 'custom_ai_model_label');
         if (input) {
             input.value = modelName;
             input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -150,7 +152,7 @@ export function initLlmSettings(ctx = {}) {
             a.classList.toggle('font-semibold', active);
             a.classList.toggle('text-ink-secondary', !active);
         });
-        if (!isGemini) {
+        if (!isPrimary) {
             [['custom_ai_max_completion_tokens', completion], ['custom_ai_max_output_tokens', output], ['custom_ai_max_tokens', max]].forEach(([id, v]) => {
                 if (v && byId(id)) byId(id).value = v;
             });
@@ -162,7 +164,7 @@ export function initLlmSettings(ctx = {}) {
 
     function syncExternalAiSelects(engine, modelName, add) {
         const optVal = `${engine}::${modelName}`;
-        const optLabel = `[${engine === 'google_gemini_api' ? 'Primary REST LLM' : 'OpenAI Compatible'}] ${modelName}`;
+        const optLabel = `[${isPrimaryEngine(engine) ? 'Primary REST LLM' : 'OpenAI Compatible'}] ${modelName}`;
         ['wa_ai_provider', 'mail_ai_provider'].forEach((id) => {
             const sel = byId(id);
             if (!sel) return;
@@ -191,9 +193,9 @@ export function initLlmSettings(ctx = {}) {
     bindOnce(modalAddAiEl, 'shown.bs.modal', () => byId('new_model_name')?.focus());
 
     function openAddAiModelModal(engine) {
-        const resolved = engine || (providerSelect?.value === 'gemini' ? 'google_gemini_api' : 'openai_compatible');
+        const resolved = engine || ((providerSelect?.value === 'rest_llm' || providerSelect?.value === 'gemini') ? 'native_rest_llm' : 'openai_compatible');
         const titleEl = byId('modalAddAiTitleText');
-        if (titleEl) titleEl.textContent = `Add New AI Model (${resolved === 'google_gemini_api' ? 'Primary REST LLM' : 'OpenAI Compatible'})`;
+        if (titleEl) titleEl.textContent = `Add New AI Model (${isPrimaryEngine(resolved) ? 'Primary REST LLM' : 'OpenAI Compatible'})`;
         [['add_model_target_engine', resolved], ['new_model_name', ''], ['new_model_completion_tokens', '4096'], ['new_model_output_tokens', '2048'], ['new_model_max_tokens', '8192']].forEach(([id, v]) => {
             if (byId(id)) byId(id).value = v;
         });
@@ -201,7 +203,7 @@ export function initLlmSettings(ctx = {}) {
         window.bootstrap?.Modal?.getOrCreateInstance(modalAddAiEl)?.show();
     }
 
-    bindOnce(byId('btnAddGeminiModel'), 'click', () => openAddAiModelModal('google_gemini_api'));
+    bindOnce(byId('btnAddPrimaryModel'), 'click', () => openAddAiModelModal('native_rest_llm'));
     bindOnce(byId('btnAddCustomModel'), 'click', () => openAddAiModelModal('openai_compatible'));
 
     bindOnce(btnSubmitAddAi, 'click', async () => {
@@ -247,7 +249,7 @@ export function initLlmSettings(ctx = {}) {
         try {
             const { ok, data } = await postJson(aiModelsDeleteUrl, 'DELETE', headers, { engine, model: modelName });
             if (!ok || !data.success) { alert(data?.message || 'Failed to remove model.'); return; }
-            const removedActive = byId(engine === 'google_gemini_api' ? 'gemini_model' : 'custom_ai_model')?.value === modelName;
+            const removedActive = byId(isPrimaryEngine(engine) ? 'rest_llm_model' : 'custom_ai_model')?.value === modelName;
             targetList.querySelectorAll('.model-item').forEach((item) => { if (item.dataset.model === modelName) item.remove(); });
             if (removedActive) {
                 const first = targetList.querySelector('.model-item');
@@ -262,7 +264,7 @@ export function initLlmSettings(ctx = {}) {
         }
     }
 
-    ['dropdownGeminiModelList', 'dropdownCustomModelList'].forEach((listId) => {
+    ['dropdownPrimaryModelList', 'dropdownCustomModelList'].forEach((listId) => {
         bindOnce(byId(listId), 'click', (e) => {
             const deleteBtn = e.target.closest('[data-action="delete-model"]');
             if (deleteBtn) { e.preventDefault(); e.stopPropagation(); deleteAiModel(deleteBtn.dataset.engine, deleteBtn.dataset.model); return; }
@@ -270,12 +272,12 @@ export function initLlmSettings(ctx = {}) {
             if (!selectLink) return;
             e.preventDefault();
             selectAiModel(selectLink.dataset.engine, selectLink.dataset.model, selectLink.dataset.completion, selectLink.dataset.output, selectLink.dataset.max);
-            const toggleBtn = byId(selectLink.dataset.engine === 'google_gemini_api' ? 'dropdownGeminiModelBtn' : 'dropdownCustomModelBtn');
+            const toggleBtn = byId(isPrimaryEngine(selectLink.dataset.engine) ? 'dropdownPrimaryModelBtn' : 'dropdownCustomModelBtn');
             if (toggleBtn) window.bootstrap?.Dropdown?.getInstance(toggleBtn)?.hide();
         });
     });
 
-    [['btnDeleteGeminiModel', 'google_gemini_api', 'gemini_model'], ['btnDeleteCustomModel', 'openai_compatible', 'custom_ai_model']].forEach(([btnId, eng, inputId]) => {
+    [['btnDeletePrimaryModel', 'native_rest_llm', 'rest_llm_model'], ['btnDeleteCustomModel', 'openai_compatible', 'custom_ai_model']].forEach(([btnId, eng, inputId]) => {
         bindOnce(byId(btnId), 'click', () => { const v = byId(inputId)?.value; if (v) deleteAiModel(eng, v); });
     });
 }

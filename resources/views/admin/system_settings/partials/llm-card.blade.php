@@ -1,11 +1,11 @@
 @php
     $currentAi = $aiConfig['active_provider'] ?? 'custom';
-    $isGemini = in_array($currentAi, ['gemini'], true);
+    $isPrimaryRest = in_array($currentAi, ['rest_llm', 'gemini'], true);
 @endphp
 
 <x-ui.card title="AI / LLM Engine" subtitle="Active inference router, credentials, and model registry" icon="sparkle" padding="p-5">
     <x-slot:actions>
-        <span id="activeAiBadge" class="fc-badge {{ $isGemini ? 'fc-badge-cyan' : 'fc-badge-indigo' }}">
+        <span id="activeAiBadge" class="fc-badge {{ $isPrimaryRest ? 'fc-badge-cyan' : 'fc-badge-indigo' }}">
             Active: {{ $aiConfig['active_label'] ?? strtoupper($currentAi) }}
         </span>
     </x-slot:actions>
@@ -16,8 +16,8 @@
             <label class="fc-label mb-1" for="ai_provider_select">Select Active AI Engine</label>
             <div class="flex flex-col sm:flex-row gap-2 min-w-0">
                 <select id="ai_provider_select" name="ai_provider" class="fc-select min-h-[44px] flex-1 min-w-0">
-                    <option value="gemini" {{ $isGemini ? 'selected' : '' }}>Primary REST LLM</option>
-                    <option value="custom" {{ !$isGemini ? 'selected' : '' }}>OpenAI Compatible</option>
+                    <option value="rest_llm" {{ $isPrimaryRest ? 'selected' : '' }}>Primary REST LLM</option>
+                    <option value="custom" {{ !$isPrimaryRest ? 'selected' : '' }}>OpenAI Compatible</option>
                 </select>
                 <button id="btnSwitchEngine" type="submit" class="fc-btn fc-btn-primary min-h-[44px] shrink-0">
                     <i class="fas fa-sync-alt" aria-hidden="true"></i>

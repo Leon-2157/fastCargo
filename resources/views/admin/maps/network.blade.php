@@ -18,15 +18,13 @@
 @endphp
 
 @section('spatial-canvas')
-  <div class="sticky top-16 h-[560px] lg:h-[calc(100dvh-4rem)] w-full">
-    <x-cockpit-map
-      map-id="adminNetworkMap"
-      :title="$selectedCountry ? 'Network Drill-Down: ' . $selectedCountry : 'Country Operators (ON), Hubs & PJH Network'"
-      :payload="$mapPayload"
-      :refresh-url="route('admin.maps.network.data', $selectedCountry ? ['country' => $selectedCountry] : [], false)"
-      height-class="h-full min-h-[440px]"
-    />
-  </div>
+  <x-cockpit-map
+    map-id="adminNetworkMap"
+    :title="$selectedCountry ? 'Network Drill-Down: ' . $selectedCountry : 'Country Operators (ON), Hubs & PJH Network'"
+    :payload="$mapPayload"
+    :refresh-url="route('admin.maps.network.data', $selectedCountry ? ['country' => $selectedCountry] : [], false)"
+    height-class="h-full min-h-[360px]"
+  />
 @endsection
 
 @section('content')

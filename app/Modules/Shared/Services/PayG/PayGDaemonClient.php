@@ -37,8 +37,9 @@ class PayGDaemonClient
             Log::debug('PayG daemon unreachable', ['error' => $e->getMessage()]);
         }
 
-        $activeMode = (string) AdmSystemSetting::get('payg_active_mode', 'sgpay');
-        $staticQr = (string) AdmSystemSetting::get('payg_sgpay_static_qr', '');
+        $activeMode = (string) AdmSystemSetting::get('payg_active_mode', 'direct_qris');
+        $staticQr = (string) (AdmSystemSetting::get('payg_qris_static_payload')
+            ?? AdmSystemSetting::get('payg_sgpay_static_qr', ''));
 
         return [
             'reachable' => false,
@@ -46,8 +47,8 @@ class PayGDaemonClient
             'version' => '2.0.0',
             'active_mode' => $activeMode,
             'engines' => [
-                'sgpay' => [
-                    'engine' => 'sgpay',
+                'direct_qris' => [
+                    'engine' => 'direct_qris',
                     'active' => true,
                     'connected' => ! empty($staticQr),
                     'details' => ! empty($staticQr) ? 'Static QRIS Configured' : 'Offline / Standalone',
@@ -91,7 +92,7 @@ class PayGDaemonClient
     public function configureStaticQr(string $staticQr): array
     {
         $staticQr = EmvcoTlvCodec::cleanQrisString($staticQr);
-        AdmSystemSetting::set('payg_sgpay_static_qr', $staticQr);
+        AdmSystemSetting::set('payg_qris_static_payload', $staticQr);
         $url = $this->getServiceUrl();
 
         try {

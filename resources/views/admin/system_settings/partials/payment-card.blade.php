@@ -1,6 +1,6 @@
 @php
-    $oldStaticQr = old('payg_sgpay_static_qr');
-    $currentStaticQrValue = $oldStaticQr !== null ? (string) $oldStaticQr : (string) ($paygConfig['sgpay_static_qr'] ?? '');
+    $oldStaticQr = old('payg_qris_static_payload');
+    $currentStaticQrValue = $oldStaticQr !== null ? (string) $oldStaticQr : (string) ($paygConfig['qris_static_payload'] ?? $paygConfig['sgpay_static_qr'] ?? '');
     if ($oldStaticQr !== null) {
         $paygQrService = app(\App\Modules\Shared\Services\PayGPaymentGatewayService::class);
         $merchantMeta = $currentStaticQrValue !== '' ? $paygQrService->parseEmvcoMetadata($currentStaticQrValue) : null;
@@ -30,7 +30,7 @@
     <form method="POST" action="{{ route('admin.settings.update', [], false) }}" id="formPaygSettings" class="space-y-4 min-w-0">
         @csrf
         @method('PUT')
-        <input type="hidden" name="payg_active_mode" id="payg_active_mode" value="sgpay">
+        <input type="hidden" name="payg_active_mode" id="payg_active_mode" value="direct_qris">
 
         <div class="fc-surface-elevated p-4 min-w-0">
             <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-start min-w-0">
@@ -111,11 +111,11 @@
                     </div>
 
                     <div class="min-w-0">
-                        <label class="fc-label" for="payg_sgpay_static_qr">
+                        <label class="fc-label" for="payg_qris_static_payload">
                             <i class="fas fa-qrcode text-amber-glow mr-1" aria-hidden="true"></i> Static QRIS String
                         </label>
-                        <textarea id="payg_sgpay_static_qr" name="payg_sgpay_static_qr" class="fc-textarea font-mono text-xs @error('payg_sgpay_static_qr') is-invalid @enderror" rows="5" placeholder="0002010102112659...6304XXXX">{{ $currentStaticQrValue }}</textarea>
-                        @error('payg_sgpay_static_qr')
+                        <textarea id="payg_qris_static_payload" name="payg_qris_static_payload" class="fc-textarea font-mono text-xs @error('payg_qris_static_payload') is-invalid @enderror" rows="5" placeholder="0002010102112659...6304XXXX">{{ $currentStaticQrValue }}</textarea>
+                        @error('payg_qris_static_payload')
                             <p role="alert" class="mt-1.5 text-xs font-medium text-[#FDA4AF]">{{ $message }}</p>
                         @enderror
                     </div>
@@ -150,11 +150,11 @@
                 <button
                     type="button"
                     class="fc-btn fc-btn-ghost min-h-[44px] sm:min-h-[34px] text-xs text-[#6EE7B7] border-emerald-glow/35 hover:border-emerald-glow"
-                    id="btn-open-macrodroid-guide"
+                    id="btn-open-webhook-guide"
                     data-bs-toggle="modal"
                     data-fc-toggle="modal"
-                    data-bs-target="#modalMacroDroidGuide"
-                    data-fc-target="#modalMacroDroidGuide"
+                    data-bs-target="#modalWebhookListenerGuide"
+                    data-fc-target="#modalWebhookListenerGuide"
                 >
                     <i class="fas fa-mobile-alt" aria-hidden="true"></i>
                     <span>Mobile Notification Webhook Listener</span>

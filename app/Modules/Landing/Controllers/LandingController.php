@@ -12,6 +12,8 @@ class LandingController extends Controller
         return view('landing.index', [
             'waSupportPhone' => PublicPortalContextService::waSupportPhone(),
             'demoTrackingNumber' => PublicPortalContextService::demoTrackingNumber(),
+            'aseanGateways' => PublicPortalContextService::aseanGateways(),
+            'globeCorridors' => PublicPortalContextService::globeCorridors(),
         ]);
     }
 }

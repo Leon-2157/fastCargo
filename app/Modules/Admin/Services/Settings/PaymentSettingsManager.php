@@ -20,8 +20,10 @@ class PaymentSettingsManager
     public function buildConfig(): array
     {
         $paygStatus = $this->paygService->getGatewayStatus();
-        $paygActiveMode = AdmSystemSetting::get('payg_active_mode', 'sgpay');
-        $paygStaticQr = PayGPaymentGatewayService::cleanQrisString((string) AdmSystemSetting::get('payg_sgpay_static_qr', ''));
+        $paygActiveMode = AdmSystemSetting::get('payg_active_mode', 'direct_qris');
+        $rawStaticQr = AdmSystemSetting::get('payg_qris_static_payload')
+            ?? AdmSystemSetting::get('payg_sgpay_static_qr', '');
+        $paygStaticQr = PayGPaymentGatewayService::cleanQrisString((string) $rawStaticQr);
         $paygSecret = (string) AdmSystemSetting::get('payg_secret', config('payg.secret', ''));
         $merchantPreview = $paygStaticQr !== '' ? $this->paygService->parseEmvcoMetadata($paygStaticQr) : null;
         $staticQrSvg = ($paygStaticQr !== '' && ($merchantPreview['valid'] ?? false))
@@ -32,6 +34,7 @@ class PaymentSettingsManager
             'paygConfig' => [
                 'status' => $paygStatus,
                 'active_mode' => (string) $paygActiveMode,
+                'qris_static_payload' => $paygStaticQr,
                 'sgpay_static_qr' => $paygStaticQr,
                 'merchant_preview' => $merchantPreview,
                 'static_qr_svg' => $staticQrSvg,
@@ -52,27 +55,29 @@ class PaymentSettingsManager
      */
     public function validateAndNormalizeStaticQr(array $validated): array
     {
-        if (! array_key_exists('payg_sgpay_static_qr', $validated)) {
-            return $validated;
+        foreach (['payg_qris_static_payload', 'payg_sgpay_static_qr'] as $fieldKey) {
+            if (! array_key_exists($fieldKey, $validated)) {
+                continue;
+            }
+
+            if ($validated[$fieldKey] === null) {
+                $validated[$fieldKey] = '';
+
+                continue;
+            }
+
+            $cleanedQr = PayGPaymentGatewayService::cleanQrisString((string) $validated[$fieldKey]);
+            if ($cleanedQr !== '' && ! $this->paygService->isValidEmvcoQris($cleanedQr)) {
+                $meta = $this->paygService->parseEmvcoMetadata($cleanedQr);
+                $reason = $meta['error'] ?? 'Invalid EMVCo ASPI QRIS format or CRC-16 checksum.';
+
+                throw ValidationException::withMessages([
+                    $fieldKey => "Invalid static QRIS: {$reason}",
+                ]);
+            }
+
+            $validated[$fieldKey] = $cleanedQr;
         }
-
-        if ($validated['payg_sgpay_static_qr'] === null) {
-            $validated['payg_sgpay_static_qr'] = '';
-
-            return $validated;
-        }
-
-        $cleanedQr = PayGPaymentGatewayService::cleanQrisString((string) $validated['payg_sgpay_static_qr']);
-        if ($cleanedQr !== '' && ! $this->paygService->isValidEmvcoQris($cleanedQr)) {
-            $meta = $this->paygService->parseEmvcoMetadata($cleanedQr);
-            $reason = $meta['error'] ?? 'Invalid EMVCo ASPI QRIS format or CRC-16 checksum.';
-
-            throw ValidationException::withMessages([
-                'payg_sgpay_static_qr' => "Invalid static QRIS: {$reason}",
-            ]);
-        }
-
-        $validated['payg_sgpay_static_qr'] = $cleanedQr;
 
         return $validated;
     }
@@ -88,10 +93,13 @@ class PaymentSettingsManager
         if (isset($validated['payg_active_mode'])) {
             $daemonConfig['active_mode'] = (string) $validated['payg_active_mode'];
         }
-        if (isset($validated['payg_sgpay_static_qr'])) {
-            $this->paygService->configureStaticQr((string) $validated['payg_sgpay_static_qr']);
-            $daemonConfig['sgpay_static_qr'] = (string) $validated['payg_sgpay_static_qr'];
+
+        $staticQr = $validated['payg_qris_static_payload'] ?? $validated['payg_sgpay_static_qr'] ?? null;
+        if ($staticQr !== null) {
+            $this->paygService->configureStaticQr((string) $staticQr);
+            $daemonConfig['sgpay_static_qr'] = (string) $staticQr;
         }
+
         if (isset($validated['payg_secret']) && ! empty($validated['payg_secret']) && ! str_starts_with((string) $validated['payg_secret'], '••••')) {
             $daemonConfig['shared_secret'] = (string) $validated['payg_secret'];
         }

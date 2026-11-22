@@ -5,22 +5,20 @@
 @section('content')
 @php
   $customerPortalUrl = rtrim((string) config('app.portal_urls.customer', 'http://customer.fastcargo.local:8080'), '/');
-  $aseanGateways = [
-    ['code' => 'IDJKT', 'country' => 'ID', 'city' => 'Jakarta', 'hub' => 'Tanjung Priok Gateway', 'modes' => 'SEA · AIR'],
-    ['code' => 'SGSIN', 'country' => 'SG', 'city' => 'Singapore', 'hub' => 'PSA Tuas Mega Port', 'modes' => 'SEA · AIR'],
-    ['code' => 'MYPKG', 'country' => 'MY', 'city' => 'Port Klang', 'hub' => 'Westports Maritime Hub', 'modes' => 'SEA · ROAD'],
-    ['code' => 'THBKK', 'country' => 'TH', 'city' => 'Bangkok', 'hub' => 'Laem Chabang Port', 'modes' => 'SEA · ROAD · AIR'],
-    ['code' => 'VNSGN', 'country' => 'VN', 'city' => 'Ho Chi Minh', 'hub' => 'Cat Lai Terminal', 'modes' => 'SEA · AIR'],
-    ['code' => 'PHMNL', 'country' => 'PH', 'city' => 'Manila', 'hub' => 'Manila International Port', 'modes' => 'SEA · AIR'],
-    ['code' => 'MMRGN', 'country' => 'MM', 'city' => 'Yangon', 'hub' => 'Thilawa Port Terminal', 'modes' => 'SEA · AIR'],
-    ['code' => 'KHPNH', 'country' => 'KH', 'city' => 'Phnom Penh', 'hub' => 'Autonomous River Port', 'modes' => 'ROAD · SEA'],
-    ['code' => 'LAVTE', 'country' => 'LA', 'city' => 'Vientiane', 'hub' => 'Thanaleng Dry Port', 'modes' => 'ROAD'],
-    ['code' => 'BNBWN', 'country' => 'BN', 'city' => 'Bandar Seri Begawan', 'hub' => 'Muara Deepwater Port', 'modes' => 'SEA'],
-  ];
+  $aseanGateways = $aseanGateways ?? [];
+  $globeCorridors = $globeCorridors ?? [];
+  $gatewayCountryCodes = collect($aseanGateways)->pluck('country')->filter()->unique()->values();
 @endphp
 
 <section class="relative overflow-hidden bg-canvas border-b border-border-hairline lg:min-h-[640px]" id="top" aria-labelledby="hero-title">
-  <div id="landingGlobeMap" data-landing-globe class="fc-globe-canvas absolute inset-0 h-full w-full" aria-label="Interactive 3D ASEAN freight corridor globe"></div>
+  <div
+    id="landingGlobeMap"
+    data-landing-globe
+    data-hubs='@json($aseanGateways, JSON_HEX_APOS)'
+    data-corridors='@json($globeCorridors, JSON_HEX_APOS)'
+    class="fc-globe-canvas absolute inset-0 h-full w-full"
+    aria-label="Interactive 3D ASEAN freight corridor globe"
+  ></div>
   <div class="pointer-events-none absolute inset-0 bg-gradient-to-b from-canvas/90 via-canvas/82 to-canvas/95 lg:bg-gradient-to-r lg:from-canvas/95 lg:via-canvas/78 lg:to-canvas/35" aria-hidden="true"></div>
   <div class="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-canvas to-transparent" aria-hidden="true"></div>
 
@@ -88,7 +86,7 @@
 
           <div class="grid grid-cols-3 gap-2.5 text-center">
             <div class="fc-surface-elevated p-2.5">
-              <div class="font-mono text-lg font-bold text-cyan-glow tabular-nums">10</div>
+              <div class="font-mono text-lg font-bold text-cyan-glow tabular-nums">{{ count($aseanGateways) }}</div>
               <div class="text-[11px] text-ink-muted">ASEAN Nations</div>
             </div>
             <div class="fc-surface-elevated p-2.5">
@@ -149,8 +147,8 @@
 
       <div class="fc-glass-panel rounded-2xl border border-border-hairline bg-surface-1 p-5 lg:col-span-12">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <h3 class="font-display text-sm font-semibold uppercase tracking-wider text-ink-primary">10 ASEAN Primary Hub Gateways</h3>
-          <span class="font-mono text-xs text-ink-muted">ID · SG · MY · TH · VN · PH · MM · KH · LA · BN</span>
+          <h3 class="font-display text-sm font-semibold uppercase tracking-wider text-ink-primary">{{ count($aseanGateways) }} ASEAN Primary Hub Gateways</h3>
+          <span class="font-mono text-xs text-ink-muted">{{ $gatewayCountryCodes->implode(' · ') ?: 'ASEAN' }}</span>
         </div>
         <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-5">
           @foreach($aseanGateways as $gw)

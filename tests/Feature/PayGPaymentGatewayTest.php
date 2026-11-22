@@ -101,7 +101,7 @@ class PayGPaymentGatewayTest extends TestCase
         $checkout = $service->generateCheckout($this->invoice, $this->customer);
 
         $result = $service->processSettlement($checkout['transaction_ref'], [
-            'engine' => 'sgpay',
+            'engine' => 'direct_qris',
             'test_run' => true,
         ]);
 
@@ -414,8 +414,8 @@ class PayGPaymentGatewayTest extends TestCase
             ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->put('http://admin.fastcargo.local/settings', [
-                'payg_active_mode' => 'sgpay',
-                'payg_sgpay_static_qr' => $validStaticQris,
+                'payg_active_mode' => 'direct_qris',
+                'payg_qris_static_payload' => $validStaticQris,
             ]);
 
         $response->assertSessionHasNoErrors();
@@ -423,10 +423,10 @@ class PayGPaymentGatewayTest extends TestCase
 
         $this->assertDatabaseHas('adm_system_settings', [
             'key' => 'payg_active_mode',
-            'value' => 'sgpay',
+            'value' => 'direct_qris',
         ]);
         $this->assertDatabaseHas('adm_system_settings', [
-            'key' => 'payg_sgpay_static_qr',
+            'key' => 'payg_qris_static_payload',
             'value' => $validStaticQris,
         ]);
     }
@@ -440,7 +440,7 @@ class PayGPaymentGatewayTest extends TestCase
         $this->assertEquals('3699', $crc);
     }
 
-    public function test_payg_standalone_fallback_for_sgpay_when_daemon_unreachable(): void
+    public function test_payg_standalone_fallback_for_direct_qris_when_daemon_unreachable(): void
     {
         // Mock daemon failure by setting unreachable service URL
         config(['payg.service_url' => 'http://unreachable-daemon-host.invalid:9999']);
@@ -448,12 +448,12 @@ class PayGPaymentGatewayTest extends TestCase
 
         $service = app(PayGPaymentGatewayService::class);
 
-        $sgpayResult = $service->generateCheckout($this->invoice, $this->customer, ['engine' => 'sgpay']);
-        $this->assertEquals('sgpay', $sgpayResult['engine']);
-        $this->assertGreaterThan(0, $sgpayResult['unique_code']);
-        $this->assertLessThanOrEqual(999, $sgpayResult['unique_code']);
-        $this->assertEquals($sgpayResult['amount'] + $sgpayResult['unique_code'], $sgpayResult['payable_amount']);
-        $this->assertNotEmpty($sgpayResult['qr_string']);
-        $this->assertNotEmpty($sgpayResult['qr_svg']);
+        $directQrisResult = $service->generateCheckout($this->invoice, $this->customer, ['engine' => 'direct_qris']);
+        $this->assertEquals('direct_qris', $directQrisResult['engine']);
+        $this->assertGreaterThan(0, $directQrisResult['unique_code']);
+        $this->assertLessThanOrEqual(999, $directQrisResult['unique_code']);
+        $this->assertEquals($directQrisResult['amount'] + $directQrisResult['unique_code'], $directQrisResult['payable_amount']);
+        $this->assertNotEmpty($directQrisResult['qr_string']);
+        $this->assertNotEmpty($directQrisResult['qr_svg']);
     }
 }

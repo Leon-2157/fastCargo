@@ -73,6 +73,9 @@ echo "==> [2/6] Syncing latest code from origin/main..."
 git fetch origin main
 git reset --hard origin/main
 
+echo "==> Building frontend assets with Vite..."
+npm install --no-save && npm run build
+
 echo "==> [3/6] Rebuilding and starting Docker Compose stack (with Cloudflare Tunnel)..."
 docker compose -f compose.yaml --profile tunnel up -d --build --remove-orphans
 
@@ -100,6 +103,7 @@ echo "Backup created successfully: $BACKUP_FILE"
 ls -1t "${BACKUP_DIR}"/pre-deploy-*.sql.gz 2>/dev/null | tail -n +11 | xargs -r rm -f
 
 echo "==> [5/6] Running database migrations & production seeders..."
+docker compose -f compose.yaml exec -T php composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
 docker compose -f compose.yaml exec -T php php artisan migrate --force
 docker compose -f compose.yaml exec -T php php artisan db:seed --class=ProductionMasterSeeder --force
 

@@ -154,7 +154,7 @@ class PaymentWebhookMatcher
     }
 
     /**
-     * Auto-match an Android notification webhook (e.g. MacroDroid Free) to a unique 24h pending transaction by exact IDR amount.
+     * Auto-match an incoming mobile notification webhook to a unique 24h pending transaction by exact IDR amount.
      */
     public function matchNotificationWebhook(Request $request, PayGPaymentGatewayService $paygService): JsonResponse
     {
@@ -237,7 +237,7 @@ class PaymentWebhookMatcher
 
             $matchedTx = $candidates->first();
             $gatewayData = array_merge($request->all(), [
-                'source' => 'MACRODROID_NOTIFICATION',
+                'source' => 'MOBILE_NOTIFICATION_WEBHOOK',
                 'matched_amount' => $matchedAmount,
                 'notification_text' => $notificationText,
                 'notification_title' => $notificationTitle,

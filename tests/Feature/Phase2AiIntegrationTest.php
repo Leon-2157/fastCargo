@@ -33,14 +33,14 @@ class Phase2AiIntegrationTest extends TestCase
             ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post('http://admin.fastcargo.local/settings/ai/switch', [
-                'ai_provider' => 'gemini',
+                'ai_provider' => 'rest_llm',
             ]);
 
         $response->assertRedirect();
         $response->assertSessionHas('success');
 
-        $this->assertSame('gemini', AdmSystemSetting::where('key', 'ai_provider')->value('value'));
-        $this->assertSame('gemini', AiManager::activeProviderKey());
+        $this->assertSame('rest_llm', AdmSystemSetting::where('key', 'ai_provider')->value('value'));
+        $this->assertSame('rest_llm', AiManager::activeProviderKey());
         $this->assertInstanceOf(NativeRestLlmProvider::class, AiManager::provider());
 
         $audit = DB::table('adm_immutable_audit_trails')
@@ -49,7 +49,7 @@ class Phase2AiIntegrationTest extends TestCase
             ->first();
 
         $this->assertNotNull($audit);
-        $this->assertStringContainsString('gemini', (string) $audit->after);
+        $this->assertStringContainsString('rest_llm', (string) $audit->after);
 
         // Switching back to custom takes effect immediately without restart
         $this->actingAs($admin, 'admin')
@@ -103,7 +103,7 @@ class Phase2AiIntegrationTest extends TestCase
                 'custom_ai_base_url' => 'http://127.0.0.1:20128/v1',
                 'custom_ai_api_key' => '',
                 'custom_ai_model' => 'default-model-high',
-                'gemini_model' => 'gemini-2.5-flash',
+                'rest_llm_model' => 'gemini-2.5-flash',
             ]);
 
         $update->assertRedirect();
@@ -119,17 +119,17 @@ class Phase2AiIntegrationTest extends TestCase
         );
         $this->assertSame(
             'gemini-2.5-flash',
-            AdmSystemSetting::where('key', 'gemini_model')->value('value')
+            AdmSystemSetting::where('key', 'rest_llm_model')->value('value')
         );
     }
 
-    public function test_ai_manager_routes_to_custom_and_falls_back_to_gemini_on_error(): void
+    public function test_ai_manager_routes_to_custom_and_falls_back_to_rest_llm_on_error(): void
     {
         AdmSystemSetting::updateOrCreate(['key' => 'ai_provider'], ['value' => 'custom', 'type' => 'string']);
         AdmSystemSetting::updateOrCreate(['key' => 'custom_ai_base_url'], ['value' => 'http://custom-ai.test/v1', 'type' => 'string']);
         AdmSystemSetting::updateOrCreate(['key' => 'custom_ai_api_key'], ['value' => 'test-custom-key', 'type' => 'string']);
-        AdmSystemSetting::updateOrCreate(['key' => 'gemini_api_key'], ['value' => 'test-gemini-key', 'type' => 'string']);
-        AdmSystemSetting::updateOrCreate(['key' => 'gemini_model'], ['value' => 'gemini-2.0-flash', 'type' => 'string']);
+        AdmSystemSetting::updateOrCreate(['key' => 'rest_llm_api_key'], ['value' => 'test-rest-llm-key', 'type' => 'string']);
+        AdmSystemSetting::updateOrCreate(['key' => 'rest_llm_model'], ['value' => 'gemini-2.0-flash', 'type' => 'string']);
         AiManager::reset();
 
         Http::fake([
@@ -158,7 +158,7 @@ class Phase2AiIntegrationTest extends TestCase
             }
 
             return ! str_contains($request->url(), '?key=')
-                && $request->hasHeader('x-goog-api-key', 'test-gemini-key');
+                && $request->hasHeader('x-goog-api-key', 'test-rest-llm-key');
         });
     }
 
@@ -216,8 +216,8 @@ class Phase2AiIntegrationTest extends TestCase
         $this->assertInstanceOf(OpenAiCompatibleProvider::class, AiManager::forWhatsApp());
         $this->assertInstanceOf(OpenAiCompatibleProvider::class, AiManager::forEmail());
 
-        // Explicit Gemini
-        AdmSystemSetting::updateOrCreate(['key' => 'wa_ai_provider'], ['value' => 'gemini', 'type' => 'string']);
+        // Explicit Primary REST LLM
+        AdmSystemSetting::updateOrCreate(['key' => 'wa_ai_provider'], ['value' => 'rest_llm', 'type' => 'string']);
         AiManager::reset();
         $this->assertTrue(AiManager::isWaAiEnabled());
         $this->assertInstanceOf(NativeRestLlmProvider::class, AiManager::forWhatsApp());
@@ -240,7 +240,7 @@ class Phase2AiIntegrationTest extends TestCase
 
         // Case insensitivity & whitespace normalization
         AdmSystemSetting::updateOrCreate(['key' => 'wa_ai_provider'], ['value' => ' DISABLED ', 'type' => 'string']);
-        AdmSystemSetting::updateOrCreate(['key' => 'mail_ai_provider'], ['value' => ' Gemini ', 'type' => 'string']);
+        AdmSystemSetting::updateOrCreate(['key' => 'mail_ai_provider'], ['value' => ' Rest_Llm ', 'type' => 'string']);
         AiManager::reset();
 
         $this->assertFalse(AiManager::isWaAiEnabled());
@@ -257,14 +257,14 @@ class Phase2AiIntegrationTest extends TestCase
             ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->put('http://admin.fastcargo.local/settings', [
-                'wa_ai_provider' => 'gemini',
+                'wa_ai_provider' => 'rest_llm',
                 'mail_ai_provider' => 'disabled',
             ]);
 
         $update->assertRedirect();
         $update->assertSessionHas('success');
 
-        $this->assertSame('gemini', AdmSystemSetting::where('key', 'wa_ai_provider')->value('value'));
+        $this->assertSame('rest_llm', AdmSystemSetting::where('key', 'wa_ai_provider')->value('value'));
         $this->assertSame('disabled', AdmSystemSetting::where('key', 'mail_ai_provider')->value('value'));
 
         $page = $this->actingAs($admin, 'admin')
@@ -361,7 +361,7 @@ class Phase2AiIntegrationTest extends TestCase
     {
         AdmSystemSetting::updateOrCreate(
             ['key' => 'wa_ai_provider'],
-            ['value' => 'google_gemini_api::gemini-1.5-flash', 'type' => 'string']
+            ['value' => 'native_rest_llm::gemini-1.5-flash', 'type' => 'string']
         );
         AdmSystemSetting::updateOrCreate(
             ['key' => 'mail_ai_provider'],
@@ -388,16 +388,18 @@ class Phase2AiIntegrationTest extends TestCase
             ->get('http://admin.fastcargo.local/settings');
 
         $page->assertStatus(200);
-        $page->assertSee('id="gemini_model"', false);
+        $page->assertSee('id="aiSectionPrimaryLlm"', false);
+        $page->assertSee('id="rest_llm_model"', false);
         $page->assertSee('id="custom_ai_model"', false);
-        $page->assertSee('id="dropdownGeminiModelBtn"', false);
+        $page->assertSee('id="dropdownPrimaryModelBtn"', false);
         $page->assertSee('id="dropdownCustomModelBtn"', false);
-        $page->assertSee('id="dropdownGeminiModelList"', false);
+        $page->assertSee('id="dropdownPrimaryModelList"', false);
         $page->assertSee('id="dropdownCustomModelList"', false);
-        $page->assertSee('id="btnAddGeminiModel"', false);
+        $page->assertSee('id="btnAddPrimaryModel"', false);
         $page->assertSee('id="btnAddCustomModel"', false);
-        $page->assertSee('id="btnDeleteGeminiModel"', false);
+        $page->assertSee('id="btnDeletePrimaryModel"', false);
         $page->assertSee('id="btnDeleteCustomModel"', false);
+        $page->assertSee('id="btn-apply-mail-defaults"', false);
         $page->assertSee('id="modalAddAiModel"', false);
         $page->assertSee('id="add_model_target_engine"', false);
         $page->assertSee('id="modalAddAiTitleText"', false);
@@ -414,7 +416,7 @@ class Phase2AiIntegrationTest extends TestCase
             ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->put('http://admin.fastcargo.local/settings', [
-                'wa_ai_provider' => 'google_gemini_api::gemini-flash-lite-latest',
+                'wa_ai_provider' => 'native_rest_llm::gemini-flash-lite-latest',
                 'mail_ai_provider' => 'openai_compatible::default-model',
             ]);
 
@@ -422,7 +424,7 @@ class Phase2AiIntegrationTest extends TestCase
         $update->assertSessionHas('success');
 
         $this->assertSame(
-            'google_gemini_api::gemini-flash-lite-latest',
+            'native_rest_llm::gemini-flash-lite-latest',
             AdmSystemSetting::where('key', 'wa_ai_provider')->value('value')
         );
         $this->assertSame(
@@ -537,5 +539,11 @@ class Phase2AiIntegrationTest extends TestCase
 
         $this->assertSame('custom', AiManager::activeProviderKey());
         $this->assertInstanceOf(OpenAiCompatibleProvider::class, AiManager::provider());
+
+        AdmSystemSetting::updateOrCreate(['key' => 'ai_provider'], ['value' => 'gemini', 'type' => 'string']);
+        AiManager::reset();
+
+        $this->assertSame('rest_llm', AiManager::activeProviderKey());
+        $this->assertInstanceOf(NativeRestLlmProvider::class, AiManager::provider());
     }
 }

@@ -1,8 +1,8 @@
 @php
     $currentMailAi = old('mail_ai_provider', $mailAiProvider ?? 'default');
-    $knownMailValues = ['disabled', 'default', 'gemini', 'custom'];
-    foreach ($aiModelsRegistry['google_gemini_api'] ?? [] as $gm) {
-        $knownMailValues[] = 'google_gemini_api::' . $gm['model'];
+    $knownMailValues = ['disabled', 'default', 'rest_llm', 'gemini', 'custom'];
+    foreach ($aiModelsRegistry['native_rest_llm'] ?? $aiModelsRegistry['google_gemini_api'] ?? [] as $gm) {
+        $knownMailValues[] = 'native_rest_llm::' . $gm['model'];
     }
     foreach ($aiModelsRegistry['openai_compatible'] ?? [] as $cm) {
         $knownMailValues[] = 'openai_compatible::' . $cm['model'];
@@ -50,8 +50,8 @@
                 <select id="mail_ai_provider" name="mail_ai_provider" class="fc-select min-h-[44px]">
                     <option value="disabled" {{ $currentMailAi === 'disabled' ? 'selected' : '' }}>Disabled</option>
                     <option value="default" {{ $currentMailAi === 'default' ? 'selected' : '' }}>Auto (Active: {{ $aiConfig['active_label'] }})</option>
-                    @foreach ($aiModelsRegistry['google_gemini_api'] ?? [] as $m)
-                        <option value="google_gemini_api::{{ $m['model'] }}" {{ $currentMailAi === 'google_gemini_api::' . $m['model'] ? 'selected' : '' }}>
+                    @foreach ($aiModelsRegistry['native_rest_llm'] ?? $aiModelsRegistry['google_gemini_api'] ?? [] as $m)
+                        <option value="native_rest_llm::{{ $m['model'] }}" {{ $currentMailAi === 'native_rest_llm::' . $m['model'] ? 'selected' : '' }}>
                             [Primary REST LLM] {{ $m['model'] }}
                         </option>
                     @endforeach
@@ -60,9 +60,9 @@
                             [OpenAI Compatible] {{ $m['model'] }}
                         </option>
                     @endforeach
-                    @if (in_array($currentMailAi, ['gemini', 'custom'], true))
+                    @if (in_array($currentMailAi, ['rest_llm', 'gemini', 'custom'], true))
                         <option value="{{ $currentMailAi }}" selected>
-                            [Legacy] {{ $currentMailAi === 'gemini' ? 'Primary REST LLM' : $aiConfig['custom_ai_provider_name'] ?? 'Custom AI' }}
+                            [Legacy] {{ in_array($currentMailAi, ['rest_llm', 'gemini'], true) ? 'Primary REST LLM' : $aiConfig['custom_ai_provider_name'] ?? 'Custom AI' }}
                         </option>
                     @endif
                     @if (!in_array($currentMailAi, $knownMailValues, true) && !empty($currentMailAi))
@@ -80,7 +80,7 @@
                 <button
                     type="button"
                     class="fc-btn fc-btn-ghost min-h-[44px] sm:min-h-[34px] text-xs text-cyan-glow border-cyan-glow/35 hover:border-cyan-glow"
-                    id="btn-preset-resend"
+                    id="btn-apply-mail-defaults"
                     data-host="{{ (string) config('mail.mailers.smtp.host', '') }}"
                     data-port="{{ (string) config('mail.mailers.smtp.port', '587') }}"
                     data-encryption="{{ (string) config('mail.mailers.smtp.encryption', 'tls') }}"

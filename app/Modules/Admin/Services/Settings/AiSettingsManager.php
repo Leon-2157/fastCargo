@@ -19,10 +19,15 @@ class AiSettingsManager
     public function buildConfig(): array
     {
         $customAiKey = AiManager::settingValue('custom_ai_api_key', (string) config('ai.providers.custom.api_key', ''));
-        $geminiKey = AiManager::settingValue('gemini_api_key', (string) config('ai.providers.gemini.api_key', ''));
+        $restLlmKey = AiManager::settingValue(
+            'rest_llm_api_key',
+            AiManager::settingValue('gemini_api_key', (string) config('ai.providers.rest_llm.api_key', config('ai.providers.gemini.api_key', '')))
+        );
         $registry = AiManager::getAiModelsRegistry();
 
-        $defaultGeminiModel = $registry['google_gemini_api'][0]['model'] ?? (string) config('ai.providers.gemini.model', 'default-model');
+        $cfgRestModel = (string) config('ai.providers.rest_llm.model', config('ai.providers.gemini.model', 'default-model'));
+        $defaultRestModel = $registry['native_rest_llm'][0]['model'] ?? $cfgRestModel;
+        $restModel = AiManager::settingValue('rest_llm_model', AiManager::settingValue('gemini_model', $defaultRestModel));
         $defaultCustomModel = $registry['openai_compatible'][0]['model'] ?? (string) config('ai.providers.custom.model', 'default-model');
         $waAiProvider = (string) AdmSystemSetting::get('wa_ai_provider', 'default');
         $mailAiProvider = (string) AdmSystemSetting::get('mail_ai_provider', 'default');
@@ -40,9 +45,12 @@ class AiSettingsManager
                 'custom_ai_max_output_tokens' => AiManager::settingValue('custom_ai_max_output_tokens', '2048'),
                 'custom_ai_max_tokens' => AiManager::settingValue('custom_ai_max_tokens', '8192'),
                 'custom_ai_key_configured' => $customAiKey !== '',
-                'gemini_api_key' => $geminiKey !== '' ? '••••••••••••••••' : '',
-                'gemini_model' => $sv('gemini_model', 'ai.providers.gemini.model', $defaultGeminiModel),
-                'gemini_key_configured' => $geminiKey !== '',
+                'rest_llm_api_key' => $restLlmKey !== '' ? '••••••••••••••••' : '',
+                'rest_llm_model' => $restModel,
+                'rest_llm_key_configured' => $restLlmKey !== '',
+                'gemini_api_key' => $restLlmKey !== '' ? '••••••••••••••••' : '',
+                'gemini_model' => $restModel,
+                'gemini_key_configured' => $restLlmKey !== '',
                 'models_registry' => $registry,
                 'wa_ai_provider' => $waAiProvider,
                 'mail_ai_provider' => $mailAiProvider,
@@ -89,12 +97,12 @@ class AiSettingsManager
             AiManager::saveAiModelsRegistry($registry);
         }
 
-        if (! empty($validated['gemini_model'])) {
-            $model = trim((string) $validated['gemini_model']);
+        $restModelInput = trim((string) ($validated['rest_llm_model'] ?? $validated['gemini_model'] ?? ''));
+        if ($restModelInput !== '') {
             $registry = AiManager::getAiModelsRegistry();
-            $models = $registry['google_gemini_api'] ?? [];
-            if (! collect($models)->contains('model', $model)) {
-                $registry['google_gemini_api'][] = ['model' => $model, 'completion_tokens' => 4096, 'output_tokens' => 2048, 'max_tokens' => 8192];
+            $models = $registry['native_rest_llm'] ?? [];
+            if (! collect($models)->contains('model', $restModelInput)) {
+                $registry['native_rest_llm'][] = ['model' => $restModelInput, 'completion_tokens' => 4096, 'output_tokens' => 2048, 'max_tokens' => 8192];
                 AiManager::saveAiModelsRegistry($registry);
             }
         }
@@ -103,7 +111,7 @@ class AiSettingsManager
     public function switchProvider(string $provider, Request $request): void
     {
         $previous = AdmSystemSetting::where('key', 'ai_provider')->value('value');
-        AdmSystemSetting::updateOrCreate(['key' => 'ai_provider'], ['value' => $provider, 'type' => 'string', 'description' => 'Active AI provider: custom or gemini']);
+        AdmSystemSetting::updateOrCreate(['key' => 'ai_provider'], ['value' => $provider, 'type' => 'string', 'description' => 'Active AI provider: custom or rest_llm']);
         AiManager::reset();
         AuditLogService::record('AI_PROVIDER_SWITCHED', 'adm_system_settings', 'ai_provider', ['ai_provider' => $previous], ['ai_provider' => $provider], $request);
     }
@@ -114,26 +122,30 @@ class AiSettingsManager
      */
     public function testConnection(array $validated): array
     {
-        $provider = $validated['provider'] === 'gemini' ? 'gemini' : 'custom';
+        $provider = in_array($validated['provider'] ?? '', ['rest_llm', 'gemini'], true) ? 'rest_llm' : 'custom';
         $startTime = microtime(true);
         $apiKey = '';
 
         try {
-            if ($provider === 'gemini') {
-                $apiKey = $this->resolveInputOrSetting($validated['gemini_api_key'] ?? '', 'gemini_api_key', 'ai.providers.gemini.api_key');
+            if ($provider === 'rest_llm') {
+                $rawKey = trim((string) (($validated['rest_llm_api_key'] ?? '') ?: ($validated['gemini_api_key'] ?? '')));
+                $apiKey = ($rawKey !== '' && ! str_starts_with($rawKey, '••••'))
+                    ? $rawKey
+                    : AiManager::settingValue('rest_llm_api_key', AiManager::settingValue('gemini_api_key', (string) config('ai.providers.rest_llm.api_key', config('ai.providers.gemini.api_key', ''))));
                 if ($apiKey === '') {
-                    return ['success' => false, 'message' => 'Gemini API Key is required to perform connection test.'];
+                    return ['success' => false, 'message' => 'Primary REST LLM API Key is required to perform connection test.'];
                 }
-                $baseUrl = rtrim(AiManager::settingValue('gemini_base_url', (string) config('ai.providers.gemini.base_url', '')), '/');
+                $baseUrl = rtrim(AiManager::settingValue('rest_llm_base_url', AiManager::settingValue('gemini_base_url', (string) config('ai.providers.rest_llm.base_url', config('ai.providers.gemini.base_url', '')))), '/');
                 if ($baseUrl === '') {
-                    return ['success' => false, 'message' => 'Gemini base URL is not configured.'];
+                    return ['success' => false, 'message' => 'Primary REST LLM base URL is not configured.'];
                 }
-                $model = trim((string) ($validated['gemini_model'] ?? '')) ?: AiManager::settingValue('gemini_model', (string) config('ai.providers.gemini.model', 'default-model'));
+                $model = trim((string) (($validated['rest_llm_model'] ?? '') ?: ($validated['gemini_model'] ?? '')))
+                    ?: AiManager::settingValue('rest_llm_model', AiManager::settingValue('gemini_model', (string) config('ai.providers.rest_llm.model', config('ai.providers.gemini.model', 'default-model'))));
                 $response = Http::timeout(8)->post("{$baseUrl}/models/{$model}:generateContent?key={$apiKey}", [
                     'contents' => [['parts' => [['text' => 'FastCargo health ping. Reply with only: OK']]]],
                 ]);
 
-                return $this->formatPingResponse($response, 'Gemini API rejected request', 'Google Gemini', $model, $startTime);
+                return $this->formatPingResponse($response, 'Primary REST LLM API rejected request', 'Primary REST LLM', $model, $startTime);
             }
 
             $baseUrl = rtrim(trim((string) ($validated['custom_ai_base_url'] ?? '')) ?: AiManager::settingValue('custom_ai_base_url', (string) config('ai.providers.custom.base_url', '')), '/');
@@ -164,7 +176,7 @@ class AiSettingsManager
     /** @return array{status: int, body: array<string, mixed>} */
     public function addModel(array $validated, Request $request): array
     {
-        $engine = $validated['engine'];
+        $engine = $validated['engine'] === 'google_gemini_api' ? 'native_rest_llm' : $validated['engine'];
         $modelName = trim((string) $validated['model']);
         $registry = AiManager::getAiModelsRegistry();
 
@@ -185,7 +197,7 @@ class AiSettingsManager
     /** @return array{status: int, body: array<string, mixed>} */
     public function deleteModel(array $validated, Request $request): array
     {
-        $engine = $validated['engine'];
+        $engine = $validated['engine'] === 'google_gemini_api' ? 'native_rest_llm' : $validated['engine'];
         $modelName = trim((string) $validated['model']);
         $registry = AiManager::getAiModelsRegistry();
         $models = $registry[$engine] ?? [];
@@ -202,8 +214,13 @@ class AiSettingsManager
         $registry[$engine] = $filtered;
         AiManager::saveAiModelsRegistry($registry);
         $fallback = $filtered[0];
-        if ($engine === 'google_gemini_api' && AiManager::settingValue('gemini_model') === $modelName) {
-            AdmSystemSetting::set('gemini_model', $fallback['model']);
+        if ($engine === 'native_rest_llm') {
+            if (AiManager::settingValue('rest_llm_model', AiManager::settingValue('gemini_model')) === $modelName) {
+                AdmSystemSetting::set('rest_llm_model', $fallback['model']);
+                if (AdmSystemSetting::get('gemini_model') === $modelName) {
+                    AdmSystemSetting::set('gemini_model', $fallback['model']);
+                }
+            }
         } elseif ($engine === 'openai_compatible' && AiManager::settingValue('custom_ai_model') === $modelName) {
             AdmSystemSetting::set('custom_ai_model', $fallback['model']);
             AdmSystemSetting::set('custom_ai_max_completion_tokens', (string) ($fallback['completion_tokens'] ?? 4096));
@@ -212,7 +229,8 @@ class AiSettingsManager
         }
 
         foreach (['wa_ai_provider', 'mail_ai_provider'] as $channelKey) {
-            if (AiManager::settingValue($channelKey) === "{$engine}::{$modelName}") {
+            $currentChannel = AiManager::settingValue($channelKey);
+            if ($currentChannel === "{$engine}::{$modelName}" || ($engine === 'native_rest_llm' && $currentChannel === "google_gemini_api::{$modelName}")) {
                 AdmSystemSetting::set($channelKey, 'default');
             }
         }

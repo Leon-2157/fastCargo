@@ -36,7 +36,7 @@ export function initPaymentSettings(ctx = {}) {
     const btnCopyWebhook = document.getElementById('btn-copy-payg-webhook');
     const paygWebhookInput = document.getElementById('payg_webhook_url');
 
-    const staticQrTextarea = document.getElementById('payg_sgpay_static_qr');
+    const staticQrTextarea = document.getElementById('payg_qris_static_payload');
     const qrPreviewFrame = document.getElementById('qris-preview-frame');
     const qrisDropzone = document.getElementById('qris-dropzone');
     const qrisImageInput = document.getElementById('qris-image-input');
@@ -219,28 +219,28 @@ export function initPaymentSettings(ctx = {}) {
         });
     }
 
-    const modalMacroDroidGuide = document.getElementById('modalMacroDroidGuide');
-    const macrodroidSecretPreview = document.getElementById('macrodroid-secret-preview');
-    if (modalMacroDroidGuide && macrodroidSecretPreview && modalMacroDroidGuide.dataset.fcBound !== '1') {
-        modalMacroDroidGuide.dataset.fcBound = '1';
-        modalMacroDroidGuide.addEventListener('show.bs.modal', async () => {
+    const modalWebhookGuide = document.getElementById('modalWebhookListenerGuide');
+    const webhookSecretPreview = document.getElementById('webhook-guide-secret-preview');
+    if (modalWebhookGuide && webhookSecretPreview && modalWebhookGuide.dataset.fcBound !== '1') {
+        modalWebhookGuide.dataset.fcBound = '1';
+        modalWebhookGuide.addEventListener('show.bs.modal', async () => {
             try {
-                macrodroidSecretPreview.textContent = (await resolveActivePaygSecret()) || '<configured payg_secret>';
+                webhookSecretPreview.textContent = (await resolveActivePaygSecret()) || '<configured payg_secret>';
             } catch {
-                macrodroidSecretPreview.textContent = '<configured payg_secret>';
+                webhookSecretPreview.textContent = '<configured payg_secret>';
             }
         });
     }
 
-    const macroUrlInput = document.getElementById('macrodroid-modal-url');
-    const macroJsonEl = document.getElementById('macrodroid-json-template');
-    if (macroUrlInput) bindCopyButton(document.getElementById('btn-copy-macrodroid-url'), () => macroUrlInput.value);
-    bindCopyButton(document.getElementById('btn-copy-macrodroid-secret'), resolveActivePaygSecret);
-    if (macroJsonEl) bindCopyButton(document.getElementById('btn-copy-macrodroid-json'), () => macroJsonEl.textContent.trim());
+    const webhookUrlInput = document.getElementById('webhook-guide-url');
+    const webhookParamsEl = document.getElementById('webhook-guide-params-template');
+    if (webhookUrlInput) bindCopyButton(document.getElementById('btn-copy-webhook-guide-url'), () => webhookUrlInput.value);
+    bindCopyButton(document.getElementById('btn-copy-webhook-guide-secret'), resolveActivePaygSecret);
+    if (webhookParamsEl) bindCopyButton(document.getElementById('btn-copy-webhook-guide-params'), () => webhookParamsEl.textContent.trim());
 
-    const dryrunText = document.getElementById('macrodroid-dryrun-text');
-    const btnDryrun = document.getElementById('btn-run-macrodroid-dryrun');
-    const dryrunResult = document.getElementById('macrodroid-dryrun-result');
+    const dryrunText = document.getElementById('webhook-guide-dryrun-text');
+    const btnDryrun = document.getElementById('btn-run-webhook-guide-dryrun');
+    const dryrunResult = document.getElementById('webhook-guide-dryrun-result');
     if (btnDryrun && dryrunText && dryrunResult && btnDryrun.dataset.fcBound !== '1') {
         btnDryrun.dataset.fcBound = '1';
         btnDryrun.addEventListener('click', async () => {

@@ -4,7 +4,7 @@ export function initMailSettings(ctx = {}) {
     const smtpCredentialsRow = document.getElementById('smtpCredentialsRow');
     const badgeMailDriver = document.getElementById('badge-mail-driver');
     const badgeMailStatus = document.getElementById('badge-mail-status');
-    const presetBtn = document.getElementById('btn-preset-resend');
+    const presetBtn = document.getElementById('btn-apply-mail-defaults');
 
     const initialSmtpClass = badgeMailStatus?.dataset.smtpClass || badgeMailStatus?.className || 'fc-badge fc-badge-crimson';
     const initialSmtpHtml = badgeMailStatus?.dataset.smtpHtml || badgeMailStatus?.innerHTML || '';

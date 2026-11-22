@@ -23,7 +23,7 @@
                             placeholder="Type pickup city or street (e.g. Padang), then select or press Enter...">
                     </div>
                     <div id="originPinGeocodeResults" wire:ignore
-                        class="d-none mt-1.5 max-h-44 overflow-y-auto rounded-lg border border-border-hairline bg-surface-0/95 divide-y divide-border-subtle [&_.list-group-item]:w-full [&_.list-group-item]:text-left [&_.list-group-item]:px-3 [&_.list-group-item]:py-2.5 [&_.list-group-item]:text-xs [&_.list-group-item]:text-ink-secondary [&_.list-group-item-action]:cursor-pointer [&_.list-group-item-action:hover]:bg-surface-2 [&_.list-group-item-action:hover]:text-ink-primary [&_.list-group-item.active]:bg-cyan-glow/15 [&_.list-group-item.active]:text-cyan-glow"></div>
+                        class="d-none mt-1.5 max-h-44 overflow-y-auto rounded-lg border border-border-hairline bg-surface-0/95 divide-y divide-border-subtle [&_.fc-geocode-item]:w-full [&_.fc-geocode-item]:text-left [&_.fc-geocode-item]:px-3 [&_.fc-geocode-item]:py-2.5 [&_.fc-geocode-item]:text-xs [&_.fc-geocode-item]:text-ink-secondary [&_.fc-geocode-item-action]:cursor-pointer [&_.fc-geocode-item-action:hover]:bg-surface-2 [&_.fc-geocode-item-action:hover]:text-ink-primary [&_.fc-geocode-item.active]:bg-cyan-glow/15 [&_.fc-geocode-item.active]:text-cyan-glow"></div>
                     @error('originPortId')
                         <p role="alert" class="mt-1.5 text-xs text-crimson-glow font-medium">{{ $message }}</p>
                     @enderror
@@ -42,7 +42,7 @@
                             placeholder="Type delivery city or street across ASEAN, then select or press Enter...">
                     </div>
                     <div id="destPinGeocodeResults" wire:ignore
-                        class="d-none mt-1.5 max-h-44 overflow-y-auto rounded-lg border border-border-hairline bg-surface-0/95 divide-y divide-border-subtle [&_.list-group-item]:w-full [&_.list-group-item]:text-left [&_.list-group-item]:px-3 [&_.list-group-item]:py-2.5 [&_.list-group-item]:text-xs [&_.list-group-item]:text-ink-secondary [&_.list-group-item-action]:cursor-pointer [&_.list-group-item-action:hover]:bg-surface-2 [&_.list-group-item-action:hover]:text-ink-primary [&_.list-group-item.active]:bg-cyan-glow/15 [&_.list-group-item.active]:text-cyan-glow"></div>
+                        class="d-none mt-1.5 max-h-44 overflow-y-auto rounded-lg border border-border-hairline bg-surface-0/95 divide-y divide-border-subtle [&_.fc-geocode-item]:w-full [&_.fc-geocode-item]:text-left [&_.fc-geocode-item]:px-3 [&_.fc-geocode-item]:py-2.5 [&_.fc-geocode-item]:text-xs [&_.fc-geocode-item]:text-ink-secondary [&_.fc-geocode-item-action]:cursor-pointer [&_.fc-geocode-item-action:hover]:bg-surface-2 [&_.fc-geocode-item-action:hover]:text-ink-primary [&_.fc-geocode-item.active]:bg-cyan-glow/15 [&_.fc-geocode-item.active]:text-cyan-glow"></div>
                     @error('destinationPortId')
                         <p role="alert" class="mt-1.5 text-xs text-crimson-glow font-medium">{{ $message }}</p>
                     @enderror

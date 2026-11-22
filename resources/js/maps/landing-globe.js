@@ -1,39 +1,88 @@
 import maplibregl from 'maplibre-gl';
 import { createGlobeMap, escapeHtml } from './globe-core.js';
 
-const ASEAN_HUBS = [
-    { code: 'IDJKT', country: 'ID', city: 'Jakarta', name: 'Tanjung Priok Gateway', coords: [106.885, -6.102] },
-    { code: 'SGSIN', country: 'SG', city: 'Singapore', name: 'PSA Tuas Mega Port', coords: [103.635, 1.264] },
-    { code: 'MYPKG', country: 'MY', city: 'Port Klang', name: 'Westports Maritime Hub', coords: [101.398, 3.002] },
-    { code: 'THBKK', country: 'TH', city: 'Bangkok', name: 'Laem Chabang Port', coords: [100.882, 13.083] },
-    { code: 'VNSGN', country: 'VN', city: 'Ho Chi Minh', name: 'Cat Lai Terminal', coords: [106.793, 10.761] },
-    { code: 'PHMNL', country: 'PH', city: 'Manila', name: 'Manila International Port', coords: [120.955, 14.599] },
-    { code: 'MMRGN', country: 'MM', city: 'Yangon', name: 'Thilawa Port Terminal', coords: [96.265, 16.678] },
-    { code: 'KHPNH', country: 'KH', city: 'Phnom Penh', name: 'Phnom Penh Autonomous Port', coords: [104.917, 11.588] },
-    { code: 'LAVTE', country: 'LA', city: 'Vientiane', name: 'Thanaleng Dry Port', coords: [102.633, 17.886] },
-    { code: 'BNBWN', country: 'BN', city: 'Bandar Seri Begawan', name: 'Muara Deepwater Port', coords: [115.072, 5.028] },
+const FALLBACK_HUBS = [
+    { code: 'IDJKT', country: 'ID', city: 'Jakarta', name: 'Tanjung Priok Port', coords: [106.8847, -6.105] },
+    { code: 'SGSIN', country: 'SG', city: 'Singapore', name: 'Port of Singapore (PSA)', coords: [103.8198, 1.2654] },
 ];
 
-const CORRIDOR_PAIRS = [
-    ['IDJKT', 'SGSIN', 'SEA'],
-    ['SGSIN', 'MYPKG', 'SEA'],
-    ['MYPKG', 'THBKK', 'TRUCK'],
-    ['THBKK', 'KHPNH', 'TRUCK'],
-    ['THBKK', 'LAVTE', 'TRUCK'],
-    ['THBKK', 'MMRGN', 'AIR'],
-    ['SGSIN', 'VNSGN', 'SEA'],
-    ['VNSGN', 'PHMNL', 'AIR'],
-    ['SGSIN', 'BNBWN', 'SEA'],
-    ['BNBWN', 'PHMNL', 'SEA'],
+const FALLBACK_CORRIDORS = [
+    { from: FALLBACK_HUBS[0], to: FALLBACK_HUBS[1], mode: 'SEA' },
 ];
 
-const HUB_LOOKUP = Object.fromEntries(ASEAN_HUBS.map((h) => [h.code, h]));
+export const ASEAN_CORRIDORS = [...FALLBACK_CORRIDORS];
 
-export const ASEAN_CORRIDORS = CORRIDOR_PAIRS.map(([fromCode, toCode, mode]) => ({
-    from: HUB_LOOKUP[fromCode],
-    to: HUB_LOOKUP[toCode],
-    mode,
-}));
+function parseDatasetJson(raw) {
+    if (!raw || typeof raw !== 'string') {
+        return [];
+    }
+    try {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
+function hasValidCoords(coords) {
+    return Array.isArray(coords)
+        && coords.length === 2
+        && Number.isFinite(Number(coords[0]))
+        && Number.isFinite(Number(coords[1]))
+        && Math.abs(Number(coords[1])) <= 90
+        && Math.abs(Number(coords[0])) <= 180;
+}
+
+function normalizeHub(raw) {
+    if (!raw || typeof raw !== 'object' || !hasValidCoords(raw.coords)) {
+        return null;
+    }
+    return {
+        code: String(raw.code || raw.id || ''),
+        country: String(raw.country || raw.country_code || ''),
+        city: String(raw.city || ''),
+        name: String(raw.name || raw.hub || ''),
+        coords: [Number(raw.coords[0]), Number(raw.coords[1])],
+    };
+}
+
+function resolveHubEndpoint(endpoint, lookup) {
+    if (typeof endpoint === 'string') {
+        return lookup[endpoint] || null;
+    }
+    return normalizeHub(endpoint);
+}
+
+function resolveGlobeData(container, options) {
+    const rawHubs = Array.isArray(options.hubs)
+        ? options.hubs
+        : parseDatasetJson(container.dataset.hubs);
+    const parsedHubs = rawHubs.map(normalizeHub).filter(Boolean);
+    const hubs = parsedHubs.length > 0 ? parsedHubs : FALLBACK_HUBS;
+
+    const hubLookup = Object.fromEntries(hubs.map((h) => [h.code, h]));
+    const rawCorridors = Array.isArray(options.corridors)
+        ? options.corridors
+        : parseDatasetJson(container.dataset.corridors);
+
+    const parsedCorridors = rawCorridors
+        .map((c) => {
+            const from = resolveHubEndpoint(c?.from, hubLookup);
+            const to = resolveHubEndpoint(c?.to, hubLookup);
+            if (!from || !to) return null;
+            return {
+                from,
+                to,
+                mode: String(c.mode || 'SEA').toUpperCase(),
+            };
+        })
+        .filter(Boolean);
+
+    const corridors = parsedCorridors.length > 0 ? parsedCorridors : FALLBACK_CORRIDORS;
+    ASEAN_CORRIDORS.splice(0, ASEAN_CORRIDORS.length, ...corridors);
+
+    return { hubs, corridors };
+}
 
 function buildArcCoordinates(fromCoords, toCoords, steps = 28) {
     const coords = [];
@@ -57,6 +106,8 @@ export function initLandingGlobe(options = {}) {
     }
     container.dataset.fcGlobeInit = '1';
 
+    const { hubs, corridors } = resolveGlobeData(container, options);
+
     const map = createGlobeMap(container, {
         center: options.center || [109.5, 4.2],
         zoom: options.zoom ?? 3.1,
@@ -68,7 +119,7 @@ export function initLandingGlobe(options = {}) {
         attributionControl: false,
     });
 
-    const corridorFeatures = ASEAN_CORRIDORS.map((c) => ({
+    const corridorFeatures = corridors.map((c) => ({
         type: 'Feature',
         properties: {
             mode: c.mode,
@@ -80,7 +131,7 @@ export function initLandingGlobe(options = {}) {
         },
     }));
 
-    const hubFeatures = ASEAN_HUBS.map((hub) => ({
+    const hubFeatures = hubs.map((hub) => ({
         type: 'Feature',
         properties: hub,
         geometry: { type: 'Point', coordinates: hub.coords },
@@ -202,8 +253,8 @@ export function initLandingGlobe(options = {}) {
 
     return {
         map,
-        hubs: ASEAN_HUBS,
-        corridors: ASEAN_CORRIDORS,
+        hubs,
+        corridors,
         destroy() {
             if (spinRaf) cancelAnimationFrame(spinRaf);
             if (resumeTimer) clearTimeout(resumeTimer);

@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
-class SgpayMacroDroidIntegrationTest extends TestCase
+class DirectQrisWebhookIntegrationTest extends TestCase
 {
     use RefreshDatabase;
 
@@ -91,7 +91,7 @@ class SgpayMacroDroidIntegrationTest extends TestCase
 
         return AdmInvoice::create([
             'id' => Str::uuid()->toString(),
-            'invoice_number' => 'INV-SG-'.strtoupper(Str::random(6)),
+            'invoice_number' => 'INV-QR-'.strtoupper(Str::random(6)),
             'user_id' => $resolvedUser->id,
             'cargo_booking_id' => $booking->id,
             'total_invoice_amount' => $amount,
@@ -109,13 +109,13 @@ class SgpayMacroDroidIntegrationTest extends TestCase
             ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->put('http://admin.fastcargo.local/settings', [
-                'payg_active_mode' => 'sgpay',
-                'payg_sgpay_static_qr' => $badCrc,
+                'payg_active_mode' => 'direct_qris',
+                'payg_qris_static_payload' => $badCrc,
             ]);
 
-        $resp->assertSessionHasErrors('payg_sgpay_static_qr');
+        $resp->assertSessionHasErrors('payg_qris_static_payload');
         $this->assertDatabaseMissing('adm_system_settings', [
-            'key' => 'payg_sgpay_static_qr',
+            'key' => 'payg_qris_static_payload',
             'value' => $badCrc,
         ]);
 
@@ -123,11 +123,11 @@ class SgpayMacroDroidIntegrationTest extends TestCase
             ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->put('http://admin.fastcargo.local/settings', [
-                'payg_active_mode' => 'sgpay',
-                'payg_sgpay_static_qr' => 'https://not-a-qris.example.com/pay',
+                'payg_active_mode' => 'direct_qris',
+                'payg_qris_static_payload' => 'https://not-a-qris.example.com/pay',
             ]);
 
-        $nonQris->assertSessionHasErrors('payg_sgpay_static_qr');
+        $nonQris->assertSessionHasErrors('payg_qris_static_payload');
     }
 
     public function test_admin_saves_gopay_static_qris_and_settings_page_displays_svg_and_merchant_badges(): void
@@ -140,9 +140,9 @@ class SgpayMacroDroidIntegrationTest extends TestCase
             ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->put('http://admin.fastcargo.local/settings', [
-                'payg_active_mode' => 'sgpay',
-                'payg_sgpay_static_qr' => self::VALID_GOPAY_STATIC_QRIS."\n",
-                'payg_secret' => 'custom-macrodroid-secret-999',
+                'payg_active_mode' => 'direct_qris',
+                'payg_qris_static_payload' => self::VALID_GOPAY_STATIC_QRIS."\n",
+                'payg_secret' => 'custom-webhook-secret-999',
             ]);
 
         $update->assertSessionHasNoErrors();
@@ -150,7 +150,7 @@ class SgpayMacroDroidIntegrationTest extends TestCase
 
         $this->assertEquals(
             self::VALID_GOPAY_STATIC_QRIS,
-            AdmSystemSetting::get('payg_sgpay_static_qr')
+            AdmSystemSetting::get('payg_qris_static_payload')
         );
 
         $viewResp = $this->actingAs($this->admin, 'admin')
@@ -164,7 +164,9 @@ class SgpayMacroDroidIntegrationTest extends TestCase
         $viewResp->assertSee('ID1020030040050');
         $viewResp->assertSee('CRC-16 Valid');
         $viewResp->assertSee('<svg', false);
-        $viewResp->assertDontSee('custom-macrodroid-secret-999');
+        $viewResp->assertSee('id="modalWebhookListenerGuide"', false);
+        $viewResp->assertSee('id="btn-open-webhook-guide"', false);
+        $viewResp->assertDontSee('custom-webhook-secret-999');
     }
 
     public function test_admin_qr_preview_reveal_secret_and_webhook_dryrun_endpoints(): void
@@ -175,8 +177,8 @@ class SgpayMacroDroidIntegrationTest extends TestCase
         PaymentTransaction::create([
             'invoice_id' => $invoice->id,
             'payer_user_id' => $this->customer->id,
-            'transaction_ref' => 'SGPAY-DRYRUN-01',
-            'payment_gateway' => 'SGPAY',
+            'transaction_ref' => 'QRIS-DRYRUN-01',
+            'payment_gateway' => 'DIRECT_QRIS',
             'payment_channel' => 'QRIS',
             'amount' => 150342,
             'payment_status' => PaymentTransaction::STATUS_PENDING,
@@ -243,7 +245,7 @@ class SgpayMacroDroidIntegrationTest extends TestCase
 
     public function test_payg_dynamic_payload_preserves_real_merchant_tags_over_synthetic_daemon_fallback(): void
     {
-        AdmSystemSetting::set('payg_sgpay_static_qr', self::VALID_GOPAY_STATIC_QRIS);
+        AdmSystemSetting::set('payg_qris_static_payload', self::VALID_GOPAY_STATIC_QRIS);
         $invoice = $this->createUnpaidInvoice(150000);
         $service = app(PayGPaymentGatewayService::class);
 
@@ -252,10 +254,10 @@ class SgpayMacroDroidIntegrationTest extends TestCase
             '*/api/checkout/create' => Http::response([
                 'success' => true,
                 'data' => [
-                    'transaction_ref' => 'SGPAY-DAEMON-SYNTHETIC',
+                    'transaction_ref' => 'QRIS-DAEMON-SYNTHETIC',
                     'payable_amount' => 150342,
                     'unique_code' => 342,
-                    'engine' => 'sgpay',
+                    'engine' => 'direct_qris',
                     'channel' => 'QRIS',
                     'qr_string' => '00020101021226580014ID.DANA.WWW011893600911002233445552045411530336054061503425802ID5925FASTCARGO ASEAN LOGISTICS6007JAKARTA63041234',
                     'is_mock' => true,
@@ -285,14 +287,14 @@ class SgpayMacroDroidIntegrationTest extends TestCase
 
     public function test_verify_payg_signature_supports_triple_auth_and_rejects_unauthorized(): void
     {
-        AdmSystemSetting::set('payg_secret', 'macrodroid-super-secret-777');
+        AdmSystemSetting::set('payg_secret', 'webhook-super-secret-777');
         $invoice = $this->createUnpaidInvoice(200000);
 
         $tx1 = PaymentTransaction::create([
             'invoice_id' => $invoice->id,
             'payer_user_id' => $this->customer->id,
-            'transaction_ref' => 'SGPAY-AUTH-01',
-            'payment_gateway' => 'SGPAY',
+            'transaction_ref' => 'QRIS-AUTH-01',
+            'payment_gateway' => 'DIRECT_QRIS',
             'payment_channel' => 'QRIS',
             'amount' => 200111,
             'payment_status' => PaymentTransaction::STATUS_PENDING,
@@ -321,7 +323,7 @@ class SgpayMacroDroidIntegrationTest extends TestCase
             'app_package' => 'com.gojek.gobiz',
             'title' => 'GoBiz',
         ], [
-            'X-PayG-Secret' => 'macrodroid-super-secret-777',
+            'X-PayG-Secret' => 'webhook-super-secret-777',
         ]);
 
         $okSecret->assertStatus(200)
@@ -332,9 +334,9 @@ class SgpayMacroDroidIntegrationTest extends TestCase
             ]);
     }
 
-    public function test_macrodroid_webhook_parses_all_indonesian_idr_formats_and_settles_exact_match(): void
+    public function test_mobile_notification_webhook_parses_all_indonesian_idr_formats_and_settles_exact_match(): void
     {
-        AdmSystemSetting::set('payg_secret', 'macro-format-secret');
+        AdmSystemSetting::set('payg_secret', 'webhook-format-secret');
 
         $cases = [
             ['amount' => 150342, 'payload' => ['notification_text' => 'Kamu menerima pembayaran QRIS sebesar Rp150.342', 'app_package' => 'com.gojek.gobiz', 'title' => 'GoBiz']],
@@ -349,8 +351,8 @@ class SgpayMacroDroidIntegrationTest extends TestCase
             $tx = PaymentTransaction::create([
                 'invoice_id' => $invoice->id,
                 'payer_user_id' => $this->customer->id,
-                'transaction_ref' => 'SGPAY-FMT-'.$index,
-                'payment_gateway' => 'SGPAY',
+                'transaction_ref' => 'QRIS-FMT-'.$index,
+                'payment_gateway' => 'DIRECT_QRIS',
                 'payment_channel' => 'QRIS',
                 'amount' => $case['amount'],
                 'payment_status' => PaymentTransaction::STATUS_PENDING,
@@ -359,7 +361,7 @@ class SgpayMacroDroidIntegrationTest extends TestCase
             $resp = $this->postJson(
                 'http://fastcargo.local/api/internal/payg/webhook',
                 $case['payload'],
-                ['X-PayG-Secret' => 'macro-format-secret']
+                ['X-PayG-Secret' => 'webhook-format-secret']
             );
 
             $resp->assertStatus(200)
@@ -375,7 +377,7 @@ class SgpayMacroDroidIntegrationTest extends TestCase
             $invoice->refresh();
             $this->assertEquals(PaymentTransaction::STATUS_SETTLEMENT, $tx->payment_status);
             $this->assertEquals(AdmInvoice::STATUS_PAID_SETTLED, $invoice->payment_status);
-            $this->assertEquals('MACRODROID_NOTIFICATION', $tx->raw_gateway_payload['source'] ?? null);
+            $this->assertEquals('MOBILE_NOTIFICATION_WEBHOOK', $tx->raw_gateway_payload['source'] ?? null);
 
             $escrow = AdmEscrowLedger::where('cargo_booking_id', $invoice->cargo_booking_id)->first();
             $this->assertNotNull($escrow);
@@ -387,13 +389,13 @@ class SgpayMacroDroidIntegrationTest extends TestCase
         }
     }
 
-    public function test_macrodroid_webhook_rejects_negative_zero_unparsable_stale_and_ambiguous_matches(): void
+    public function test_mobile_notification_webhook_rejects_negative_zero_unparsable_stale_and_ambiguous_matches(): void
     {
-        AdmSystemSetting::set('payg_secret', 'macro-edge-secret');
+        AdmSystemSetting::set('payg_secret', 'webhook-edge-secret');
 
         // 1. Empty payload preserves 400
         $this->postJson('http://fastcargo.local/api/internal/payg/webhook', [], [
-            'X-PayG-Secret' => 'macro-edge-secret',
+            'X-PayG-Secret' => 'webhook-edge-secret',
         ])->assertStatus(400)
             ->assertJson(['message' => 'Missing transaction_ref parameter.']);
 
@@ -407,7 +409,7 @@ class SgpayMacroDroidIntegrationTest extends TestCase
             ['amount' => 0],
         ] as $invalidPayload) {
             $this->postJson('http://fastcargo.local/api/internal/payg/webhook', $invalidPayload, [
-                'X-PayG-Secret' => 'macro-edge-secret',
+                'X-PayG-Secret' => 'webhook-edge-secret',
             ])->assertStatus(422);
         }
 
@@ -416,8 +418,8 @@ class SgpayMacroDroidIntegrationTest extends TestCase
         $staleTx = PaymentTransaction::create([
             'invoice_id' => $staleInvoice->id,
             'payer_user_id' => $this->customer->id,
-            'transaction_ref' => 'SGPAY-STALE-25H',
-            'payment_gateway' => 'SGPAY',
+            'transaction_ref' => 'QRIS-STALE-25H',
+            'payment_gateway' => 'DIRECT_QRIS',
             'payment_channel' => 'QRIS',
             'amount' => 170555,
             'payment_status' => PaymentTransaction::STATUS_PENDING,
@@ -426,7 +428,7 @@ class SgpayMacroDroidIntegrationTest extends TestCase
 
         $this->postJson('http://fastcargo.local/api/internal/payg/webhook', [
             'notification_text' => 'Pembayaran QRIS masuk Rp 170.555',
-        ], ['X-PayG-Secret' => 'macro-edge-secret'])->assertStatus(404);
+        ], ['X-PayG-Secret' => 'webhook-edge-secret'])->assertStatus(404);
 
         $this->assertEquals(AdmInvoice::STATUS_UNPAID, $staleInvoice->fresh()->payment_status);
         $this->assertDatabaseHas('adm_immutable_audit_trails', [
@@ -440,8 +442,8 @@ class SgpayMacroDroidIntegrationTest extends TestCase
         PaymentTransaction::create([
             'invoice_id' => $invA->id,
             'payer_user_id' => $this->customer->id,
-            'transaction_ref' => 'SGPAY-AMB-A',
-            'payment_gateway' => 'SGPAY',
+            'transaction_ref' => 'QRIS-AMB-A',
+            'payment_gateway' => 'DIRECT_QRIS',
             'payment_channel' => 'QRIS',
             'amount' => 250333,
             'payment_status' => PaymentTransaction::STATUS_PENDING,
@@ -449,8 +451,8 @@ class SgpayMacroDroidIntegrationTest extends TestCase
         PaymentTransaction::create([
             'invoice_id' => $invB->id,
             'payer_user_id' => $this->customer->id,
-            'transaction_ref' => 'SGPAY-AMB-B',
-            'payment_gateway' => 'SGPAY',
+            'transaction_ref' => 'QRIS-AMB-B',
+            'payment_gateway' => 'DIRECT_QRIS',
             'payment_channel' => 'QRIS',
             'amount' => 250333,
             'payment_status' => PaymentTransaction::STATUS_PENDING,
@@ -458,7 +460,7 @@ class SgpayMacroDroidIntegrationTest extends TestCase
 
         $this->postJson('http://fastcargo.local/api/internal/payg/webhook', [
             'notification_text' => 'Pembayaran QRIS masuk Rp250.333',
-        ], ['X-PayG-Secret' => 'macro-edge-secret'])
+        ], ['X-PayG-Secret' => 'webhook-edge-secret'])
             ->assertStatus(409)
             ->assertJson(['candidate_count' => 2]);
 
@@ -473,8 +475,8 @@ class SgpayMacroDroidIntegrationTest extends TestCase
         $olderTx = PaymentTransaction::create([
             'invoice_id' => $invSame->id,
             'payer_user_id' => $this->customer->id,
-            'transaction_ref' => 'SGPAY-SAME-OLD',
-            'payment_gateway' => 'SGPAY',
+            'transaction_ref' => 'QRIS-SAME-OLD',
+            'payment_gateway' => 'DIRECT_QRIS',
             'payment_channel' => 'QRIS',
             'amount' => 333444,
             'payment_status' => PaymentTransaction::STATUS_PENDING,
@@ -484,8 +486,8 @@ class SgpayMacroDroidIntegrationTest extends TestCase
         $latestTx = PaymentTransaction::create([
             'invoice_id' => $invSame->id,
             'payer_user_id' => $this->customer->id,
-            'transaction_ref' => 'SGPAY-SAME-NEW',
-            'payment_gateway' => 'SGPAY',
+            'transaction_ref' => 'QRIS-SAME-NEW',
+            'payment_gateway' => 'DIRECT_QRIS',
             'payment_channel' => 'QRIS',
             'amount' => 333444,
             'payment_status' => PaymentTransaction::STATUS_PENDING,
@@ -493,7 +495,7 @@ class SgpayMacroDroidIntegrationTest extends TestCase
 
         $this->postJson('http://fastcargo.local/api/internal/payg/webhook', [
             'notification_text' => 'Pembayaran QRIS masuk Rp 333.444,00',
-        ], ['X-PayG-Secret' => 'macro-edge-secret'])
+        ], ['X-PayG-Secret' => 'webhook-edge-secret'])
             ->assertStatus(200)
             ->assertJson(['transaction_ref' => $latestTx->transaction_ref]);
 
@@ -502,7 +504,7 @@ class SgpayMacroDroidIntegrationTest extends TestCase
 
     public function test_customer_checkout_reuses_pending_tx_supports_regenerate_and_status_polling_with_tenant_isolation(): void
     {
-        AdmSystemSetting::set('payg_sgpay_static_qr', self::VALID_GOPAY_STATIC_QRIS);
+        AdmSystemSetting::set('payg_qris_static_payload', self::VALID_GOPAY_STATIC_QRIS);
         AdmSystemSetting::set('payg_secret', 'e2e-poll-secret');
 
         config(['payg.service_url' => 'http://unreachable-daemon.invalid:9999']);
@@ -510,7 +512,7 @@ class SgpayMacroDroidIntegrationTest extends TestCase
 
         $invoice = $this->createUnpaidInvoice(400000);
 
-        // First page visit creates pending SGpay checkout with real merchant metadata
+        // First page visit creates pending Direct QRIS checkout with real merchant metadata
         $visit1 = $this->actingAs($this->customer, 'customer')
             ->withSession(['customer_two_factor_verified' => true])
             ->get("http://customer.fastcargo.local/invoices/{$invoice->id}");
@@ -600,7 +602,7 @@ class SgpayMacroDroidIntegrationTest extends TestCase
 
         $this->assertEquals(AdmInvoice::STATUS_UNPAID, $invoice->fresh()->payment_status);
 
-        // Simulate MacroDroid notification with Android non-breaking space U+00A0 hitting webhook
+        // Simulate mobile notification with Android non-breaking space U+00A0 hitting webhook
         $this->postJson('http://fastcargo.local/api/internal/payg/webhook', [
             'notification_text' => "Kamu menerima pembayaran QRIS sebesar Rp\u{00A0}{$formattedAmount},00",
             'app_package' => 'com.gojek.gobiz',
@@ -634,7 +636,7 @@ class SgpayMacroDroidIntegrationTest extends TestCase
 
     public function test_admin_validation_error_shows_submitted_qr_status_instead_of_stale_db_merchant(): void
     {
-        AdmSystemSetting::set('payg_sgpay_static_qr', self::VALID_GOPAY_STATIC_QRIS, 'payment');
+        AdmSystemSetting::set('payg_qris_static_payload', self::VALID_GOPAY_STATIC_QRIS, 'payment');
 
         $invalidQr = '0002010102115910BADMERCHANT63040000';
 
@@ -644,8 +646,8 @@ class SgpayMacroDroidIntegrationTest extends TestCase
             ->from('http://admin.fastcargo.local/settings')
             ->followingRedirects()
             ->put('http://admin.fastcargo.local/settings', [
-                'payg_active_mode' => 'sgpay',
-                'payg_sgpay_static_qr' => $invalidQr,
+                'payg_active_mode' => 'direct_qris',
+                'payg_qris_static_payload' => $invalidQr,
             ]);
 
         $resp->assertStatus(200);
@@ -668,8 +670,8 @@ class SgpayMacroDroidIntegrationTest extends TestCase
                 'id' => Str::uuid()->toString(),
                 'invoice_id' => $existingInvoice->id,
                 'payer_user_id' => $this->customer->id,
-                'transaction_ref' => 'SGPAY-TAKEN-'.sprintf('%03d', $offset),
-                'payment_gateway' => 'SGPAY',
+                'transaction_ref' => 'QRIS-TAKEN-'.sprintf('%03d', $offset),
+                'payment_gateway' => 'DIRECT_QRIS',
                 'payment_channel' => 'QRIS',
                 'amount' => 150000 + $offset,
                 'payment_status' => PaymentTransaction::STATUS_PENDING,

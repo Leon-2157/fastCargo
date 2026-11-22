@@ -7,7 +7,7 @@ use App\Modules\Shared\AI\Contracts\AiProviderInterface;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
-// Native REST generative LLM provider (e.g. Google Gemini REST API) configured via runtime settings.
+// Native REST generative LLM provider configured via runtime settings.
 class NativeRestLlmProvider implements AiProviderInterface
 {
     private string $baseUrl;
@@ -20,9 +20,13 @@ class NativeRestLlmProvider implements AiProviderInterface
 
     public function __construct(?string $apiKey = null, ?string $model = null, ?string $baseUrl = null)
     {
-        $this->baseUrl = rtrim($baseUrl ?? AiManager::settingValue('gemini_base_url', (string) config('ai.providers.gemini.base_url', '')), '/');
-        $this->apiKey = $apiKey ?? AiManager::settingValue('gemini_api_key', (string) config('ai.providers.gemini.api_key', ''));
-        $this->model = $model ?? AiManager::settingValue('gemini_model', (string) config('ai.providers.gemini.model', ''));
+        $defaultUrl = (string) config('ai.providers.rest_llm.base_url', config('ai.providers.gemini.base_url', ''));
+        $defaultKey = (string) config('ai.providers.rest_llm.api_key', config('ai.providers.gemini.api_key', ''));
+        $defaultModel = (string) config('ai.providers.rest_llm.model', config('ai.providers.gemini.model', ''));
+
+        $this->baseUrl = rtrim($baseUrl ?? AiManager::settingValue('rest_llm_base_url', AiManager::settingValue('gemini_base_url', $defaultUrl)), '/');
+        $this->apiKey = $apiKey ?? AiManager::settingValue('rest_llm_api_key', AiManager::settingValue('gemini_api_key', $defaultKey));
+        $this->model = $model ?? AiManager::settingValue('rest_llm_model', AiManager::settingValue('gemini_model', $defaultModel));
         $this->timeout = (int) config('ai.timeout', 30);
     }
 
@@ -90,6 +94,9 @@ class NativeRestLlmProvider implements AiProviderInterface
 
     public function name(): string
     {
-        return AiManager::settingValue('gemini_provider_name', 'Gemini');
+        return AiManager::settingValue(
+            'rest_llm_provider_name',
+            AiManager::settingValue('gemini_provider_name', (string) config('ai.providers.rest_llm.name', 'Primary REST LLM'))
+        );
     }
 }

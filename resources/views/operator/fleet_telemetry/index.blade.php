@@ -60,24 +60,30 @@
                 </div>
             </x-ui.card>
 
-            <x-ui.card title="Regional Sea & Corridor Conditions" icon="radar">
+            <x-ui.card title="Active Regional Hub & Corridor Telemetry" icon="radar">
                 <dl class="space-y-2.5 text-xs">
-                    <div class="fc-surface-elevated p-2.5 flex items-center justify-between gap-2">
-                        <dt class="text-ink-muted">Jakarta Hub</dt>
-                        <dd class="font-mono text-ink-primary tabular-nums">29&deg;C &bull; Calm Sea</dd>
-                    </div>
-                    <div class="fc-surface-elevated p-2.5 flex items-center justify-between gap-2">
-                        <dt class="text-ink-muted">Singapore Straits</dt>
-                        <dd class="font-mono text-ink-primary tabular-nums">28&deg;C &bull; Moderate</dd>
-                    </div>
-                    <div class="fc-surface-elevated p-2.5 flex items-center justify-between gap-2">
-                        <dt class="text-ink-muted">Port Klang</dt>
-                        <dd class="font-mono text-ink-primary tabular-nums">30&deg;C &bull; Clear</dd>
-                    </div>
-                    <div class="fc-surface-elevated p-2.5 flex items-center justify-between gap-2">
-                        <dt class="text-ink-muted">Bangkok Gulf</dt>
-                        <dd class="font-mono text-ink-primary tabular-nums">31&deg;C &bull; Light Swell</dd>
-                    </div>
+                    @forelse ($activeHubMetrics as $hub)
+                        <div class="fc-surface-elevated p-2.5 space-y-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <dt class="font-mono font-semibold text-ink-primary truncate">
+                                    {{ $hub['code'] }} &middot; {{ $hub['city'] }}, {{ $hub['country'] }}
+                                </dt>
+                                <x-ui.badge :tone="$hub['mode'] === 'AIR' ? 'indigo' : ($hub['mode'] === 'ROAD' ? 'amber' : 'cyan')" size="xs">
+                                    {{ $hub['mode'] }}
+                                </x-ui.badge>
+                            </div>
+                            <dd class="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums text-ink-muted">
+                                <span>{{ $hub['manifests_count'] }} Manifests &bull; {{ $hub['cargo_count'] }} Cargo</span>
+                                <span class="{{ $hub['status'] === 'ACTIVE TRAFFIC' ? 'text-[#6EE7B7]' : 'text-cyan-glow' }} font-semibold">
+                                    {{ $hub['status'] }}
+                                </span>
+                            </dd>
+                        </div>
+                    @empty
+                        <div class="p-3 text-center text-xs text-ink-muted">
+                            No active regional hubs registered yet.
+                        </div>
+                    @endforelse
                 </dl>
             </x-ui.card>
         </div>

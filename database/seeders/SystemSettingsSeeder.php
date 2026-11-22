@@ -14,7 +14,7 @@ class SystemSettingsSeeder extends Seeder
                 'key' => 'ai_provider',
                 'value' => 'custom',
                 'type' => 'string',
-                'description' => 'Active AI provider: custom or gemini',
+                'description' => 'Active AI provider: custom or rest_llm',
             ],
             [
                 'key' => 'operator_vpn_whitelist',

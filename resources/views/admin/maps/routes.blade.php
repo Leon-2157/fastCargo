@@ -9,7 +9,7 @@
     title="ASEAN Cross-Border Cargo & Hub Officer Operations"
     :payload="$mapPayload"
     :refresh-url="route('admin.maps.routes.data', [], false)"
-    height-class="h-full min-h-[calc(100dvh-4rem)]"
+    height-class="h-full min-h-[360px]"
   />
 @endsection
 

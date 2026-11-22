@@ -75,7 +75,7 @@
     </div>
   </div>
 
-  <div class="relative flex-1 flex flex-col min-w-0">
+  <div class="relative flex-1 flex flex-col min-w-0 min-h-0">
     <div
       id="{{ $mapId }}"
       class="cockpit-map-canvas w-full {{ $heightClass }}"

@@ -38,8 +38,10 @@
         <main id="main" class="flex-1 flex flex-col min-w-0">
           @hasSection('spatial-mode')
             <div class="relative flex-1 min-h-[calc(100dvh-4rem)] fc-orbital-grid">
-              <div class="absolute inset-0 z-0">
-                @yield('spatial-canvas')
+              <div class="absolute inset-0 z-0 pointer-events-none">
+                <div class="sticky top-16 h-[calc(100dvh-4rem)] w-full pointer-events-auto">
+                  @yield('spatial-canvas')
+                </div>
               </div>
 
               <div class="relative z-10 pointer-events-none px-4 sm:px-6 lg:px-8 py-5 space-y-4">

@@ -175,7 +175,7 @@ export function attachGeocoderInput({ inputEl, resultsEl, onSelect, debounceMs =
     };
 
     const refreshHighlight = () => {
-        results.querySelectorAll('button.list-group-item').forEach((btn, idx) => {
+        results.querySelectorAll('button.fc-geocode-item').forEach((btn, idx) => {
             btn.classList.toggle('active', idx === activeIndex);
         });
     };
@@ -184,7 +184,7 @@ export function attachGeocoderInput({ inputEl, resultsEl, onSelect, debounceMs =
         currentMatches = matches;
         activeIndex = matches.length > 0 ? 0 : -1;
         if (matches.length === 0) {
-            results.innerHTML = '<div class="list-group-item text-xs text-ink-muted">No exact match found. Try a nearby city/street, or click directly on the map to pin your location.</div>';
+            results.innerHTML = '<div class="fc-geocode-item text-xs text-ink-muted">No exact match found. Try a nearby city/street, or click directly on the map to pin your location.</div>';
             results.classList.remove('d-none');
             return;
         }
@@ -192,7 +192,7 @@ export function attachGeocoderInput({ inputEl, resultsEl, onSelect, debounceMs =
         matches.forEach((m, idx) => {
             const item = document.createElement('button');
             item.type = 'button';
-            item.className = `list-group-item list-group-item-action text-xs py-2${idx === activeIndex ? ' active' : ''}`;
+            item.className = `fc-geocode-item fc-geocode-item-action text-xs py-2${idx === activeIndex ? ' active' : ''}`;
             item.textContent = m.label;
             item.addEventListener('click', () => selectSuggestion(m));
             results.appendChild(item);
@@ -209,7 +209,7 @@ export function attachGeocoderInput({ inputEl, resultsEl, onSelect, debounceMs =
             return;
         }
         const reqId = ++latestReqId;
-        results.innerHTML = '<div class="list-group-item text-xs text-ink-muted">Searching suggestions...</div>';
+        results.innerHTML = '<div class="fc-geocode-item text-xs text-ink-muted">Searching suggestions...</div>';
         results.classList.remove('d-none');
 
         try {
@@ -224,7 +224,7 @@ export function attachGeocoderInput({ inputEl, resultsEl, onSelect, debounceMs =
             if (reqId !== latestReqId) return;
             currentMatches = [];
             activeIndex = -1;
-            results.innerHTML = '<div class="list-group-item text-xs text-amber-glow">Address search is temporarily busy. Click directly on the map to pin your exact location.</div>';
+            results.innerHTML = '<div class="fc-geocode-item text-xs text-amber-glow">Address search is temporarily busy. Click directly on the map to pin your exact location.</div>';
             results.classList.remove('d-none');
         }
     };

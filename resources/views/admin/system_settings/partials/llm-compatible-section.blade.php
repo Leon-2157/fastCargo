@@ -4,7 +4,7 @@
     $hasSelectedCustom = collect($customModels)->contains('model', $selectedCustomModel);
 @endphp
 
-<div id="aiSectionCustom" class="space-y-4 min-w-0 {{ $isGemini ? 'd-none' : '' }}">
+<div id="aiSectionCustom" class="space-y-4 min-w-0 {{ $isPrimaryRest ? 'd-none' : '' }}">
     <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-glow">
         <i class="fas fa-server" aria-hidden="true"></i>
         <span>OpenAI Compatible</span>
