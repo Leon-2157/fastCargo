@@ -131,7 +131,7 @@
                         <div wire:ignore class="inline-flex rounded-xl border border-border-hairline bg-surface-0/80 p-0.5"
                             role="group" aria-label="Active map pin target">
                             <button type="button" id="wizardPinTargetOrigin" data-pin-target="origin" aria-pressed="true"
-                                class="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow aria-[pressed=true]:bg-cyan-deep aria-[pressed=true]:text-white aria-[pressed=true]:shadow-glow-cyan aria-[pressed=false]:text-ink-secondary aria-[pressed=false]:hover:text-ink-primary">
+                                class="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow aria-[pressed=true]:bg-[#0369A1] aria-[pressed=true]:text-white aria-[pressed=true]:shadow-glow-cyan aria-[pressed=false]:text-ink-secondary aria-[pressed=false]:hover:text-ink-primary">
                                 <x-icon name="crosshair" :size="14" />
                                 <span>Pin: Pickup</span>
                             </button>

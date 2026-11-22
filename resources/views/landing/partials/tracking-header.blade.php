@@ -14,7 +14,7 @@
             data-fc-copy="{{ $booking->tracking_number }}"
             data-copy-label-target="#copyBtnText"
             data-copied-text="Copied!"
-            class="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border border-cyan-glow/35 bg-cyan-glow/10 px-2.5 py-1 text-xs font-medium text-cyan-glow hover:bg-cyan-glow/20 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
+            class="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border border-cyan-glow/35 bg-cyan-glow/10 px-2.5 py-1 text-xs font-medium text-cyan-glow hover:bg-cyan-glow/20 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
           >
             <i class="far fa-copy text-xs" aria-hidden="true"></i>
             <span id="copyBtnText">Copy</span>

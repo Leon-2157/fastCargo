@@ -86,8 +86,8 @@
           </div>
           <div class="fc-surface-elevated p-3.5 flex items-center justify-between gap-2">
             <span class="text-ink-muted">Account Status</span>
-            <x-ui.badge :status="$user->account_status ?? 'ACTIVE'" size="xs" dot>
-              {{ $user->account_status ?? 'ACTIVE' }}
+            <x-ui.badge :status="$user->status ?? 'ACTIVE'" size="xs" dot>
+              {{ $user->status ?? 'ACTIVE' }}
             </x-ui.badge>
           </div>
         </div>
