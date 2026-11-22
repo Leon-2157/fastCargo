@@ -30,9 +30,10 @@ class TrackingPublicController extends Controller
             ->first();
 
         $waSupportPhone = PublicPortalContextService::waSupportPhone();
+        $demoTrackingNumber = PublicPortalContextService::demoTrackingNumber();
 
         if (! $booking) {
-            return view('landing.tracking-not-found', compact('trackingNumber', 'waSupportPhone'));
+            return view('landing.tracking-not-found', compact('trackingNumber', 'waSupportPhone', 'demoTrackingNumber'));
         }
 
         // Redirect signed-in owners on the customer domain to their authenticated tracking view.
@@ -48,6 +49,7 @@ class TrackingPublicController extends Controller
             'booking' => $booking,
             'liveSnapshot' => $this->telemetryCache->buildBookingSnapshot($booking, true),
             'waSupportPhone' => $waSupportPhone,
+            'demoTrackingNumber' => $demoTrackingNumber,
         ]);
     }
 

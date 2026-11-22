@@ -3,196 +3,243 @@
 @section('title', 'FastCargo — ASEAN Cross-Border Freight & Logistics Operating System')
 
 @section('content')
-  <!-- ===== HERO SECTION ===== -->
-  <section class="hero" id="top" aria-labelledby="hero-title">
-    <div class="hero-bg" aria-hidden="true">
-      <img src="/assets/landing/img/hero.jpg" alt="" loading="eager" decoding="async">
-      <span class="hero-veil"></span>
-      <span class="hero-grid"></span>
-    </div>
-    <div class="container hero-grid-layout">
-      <div class="hero-copy">
-        <a class="hero-badge" href="#services">
-          <span class="dot" aria-hidden="true"></span>
-          Now Live: 10 ASEAN Countries Multi-Modal Coverage
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M5 3l5 5-5 5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        </a>
-        <h1 id="hero-title">Unified ASEAN Freight Operations from One Cockpit.</h1>
-        <p class="hero-lead">FastCargo orchestrates sea vessels, cargo airliners, and cross-border road fleets across Indonesia, Singapore, Malaysia, and the greater ASEAN corridor with automated customs clearance and escrow settlement.</p>
+@php
+  $customerPortalUrl = rtrim((string) config('app.portal_urls.customer', 'http://customer.fastcargo.local:8080'), '/');
+  $aseanGateways = [
+    ['code' => 'IDJKT', 'country' => 'ID', 'city' => 'Jakarta', 'hub' => 'Tanjung Priok Gateway', 'modes' => 'SEA · AIR'],
+    ['code' => 'SGSIN', 'country' => 'SG', 'city' => 'Singapore', 'hub' => 'PSA Tuas Mega Port', 'modes' => 'SEA · AIR'],
+    ['code' => 'MYPKG', 'country' => 'MY', 'city' => 'Port Klang', 'hub' => 'Westports Maritime Hub', 'modes' => 'SEA · ROAD'],
+    ['code' => 'THBKK', 'country' => 'TH', 'city' => 'Bangkok', 'hub' => 'Laem Chabang Port', 'modes' => 'SEA · ROAD · AIR'],
+    ['code' => 'VNSGN', 'country' => 'VN', 'city' => 'Ho Chi Minh', 'hub' => 'Cat Lai Terminal', 'modes' => 'SEA · AIR'],
+    ['code' => 'PHMNL', 'country' => 'PH', 'city' => 'Manila', 'hub' => 'Manila International Port', 'modes' => 'SEA · AIR'],
+    ['code' => 'MMRGN', 'country' => 'MM', 'city' => 'Yangon', 'hub' => 'Thilawa Port Terminal', 'modes' => 'SEA · AIR'],
+    ['code' => 'KHPNH', 'country' => 'KH', 'city' => 'Phnom Penh', 'hub' => 'Autonomous River Port', 'modes' => 'ROAD · SEA'],
+    ['code' => 'LAVTE', 'country' => 'LA', 'city' => 'Vientiane', 'hub' => 'Thanaleng Dry Port', 'modes' => 'ROAD'],
+    ['code' => 'BNBWN', 'country' => 'BN', 'city' => 'Bandar Seri Begawan', 'hub' => 'Muara Deepwater Port', 'modes' => 'SEA'],
+  ];
+@endphp
 
-        <!-- Live Tracking Input in Hero -->
-        <div class="card p-3 mb-4" id="track" style="background: rgba(14, 23, 42, 0.75); border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 14px; box-shadow: 0 10px 30px -10px rgba(2, 6, 23, 0.6), 0 0 25px -5px rgba(56, 189, 248, 0.15); backdrop-filter: blur(12px);">
-          <form id="trackForm" action="" method="GET" onsubmit="event.preventDefault(); const resi = document.getElementById('trackingInput').value.trim(); if(resi) window.location.href='/track/'+encodeURIComponent(resi);">
-            <div class="d-flex justify-content-between align-items-center mb-1">
-              <label class="form-label text-light small mb-0 fw-semibold" for="trackingInput">Instant Public Cargo Tracker</label>
-              <button type="button" class="btn btn-sm p-0 text-decoration-none" onclick="document.getElementById('trackingInput').value='RPN-20261106-001'; document.getElementById('trackForm').requestSubmit();" title="Click to test live tracking with demo shipment">
-                <span class="badge bg-info bg-opacity-20 text-info border border-info border-opacity-30 px-2 py-1" style="cursor: pointer; font-size: 0.72rem;">Demo: RPN-20261106-001 &rarr;</span>
-              </button>
+<section class="relative overflow-hidden bg-canvas border-b border-border-hairline lg:min-h-[640px]" id="top" aria-labelledby="hero-title">
+  <div id="landingGlobeMap" data-landing-globe class="fc-globe-canvas absolute inset-0 h-full w-full" aria-label="Interactive 3D ASEAN freight corridor globe"></div>
+  <div class="pointer-events-none absolute inset-0 bg-gradient-to-b from-canvas/90 via-canvas/82 to-canvas/95 lg:bg-gradient-to-r lg:from-canvas/95 lg:via-canvas/78 lg:to-canvas/35" aria-hidden="true"></div>
+  <div class="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-canvas to-transparent" aria-hidden="true"></div>
+
+  <div class="pointer-events-none relative z-10 mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-16 lg:px-8 lg:py-20">
+    <div class="grid grid-cols-1 items-end gap-8 lg:grid-cols-12">
+      <div class="pointer-events-auto space-y-6 lg:col-span-7">
+        <a href="#services" class="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border-strong bg-surface-0/85 px-3.5 py-1.5 text-xs font-medium text-cyan-glow backdrop-blur-md hover:bg-surface-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow">
+          <span class="h-2 w-2 rounded-full bg-emerald-glow ais-live-dot" aria-hidden="true"></span>
+          <span>Live Network: 10 ASEAN Countries Multi-Modal Coverage</span>
+          <span aria-hidden="true">&rarr;</span>
+        </a>
+
+        <div class="space-y-3">
+          <h1 id="hero-title" class="font-display text-3xl font-bold tracking-tight text-ink-primary sm:text-5xl lg:text-[3.25rem] lg:leading-[1.08]">
+            Unified ASEAN Freight Operations from One Cockpit.
+          </h1>
+          <p class="max-w-2xl text-base leading-relaxed text-ink-secondary sm:text-lg">
+            FastCargo coordinates sea vessels, cargo airliners, and cross-border road fleets across Indonesia, Singapore, Malaysia, and the greater ASEAN corridor with automated customs clearance and escrow settlement.
+          </p>
+        </div>
+
+        <div id="track" class="fc-floating-hud rounded-2xl border border-border-strong p-4 sm:p-5">
+          <form id="trackForm" action="" method="GET" class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label for="trackingInput" class="font-display text-xs font-semibold uppercase tracking-wider text-ink-secondary">
+                Instant Public Cargo Tracker
+              </label>
+              @if(!empty($demoTrackingNumber))
+                <button type="button" data-demo-track="{{ $demoTrackingNumber }}" class="min-h-[44px] sm:min-h-[32px] inline-flex items-center gap-1.5 rounded-full border border-cyan-glow/40 bg-cyan-glow/10 px-3 py-1 text-xs font-mono font-medium text-cyan-glow hover:bg-cyan-glow/20 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow" title="Track active demo shipment">
+                  <span>Demo: {{ $demoTrackingNumber }}</span>
+                  <span aria-hidden="true">&rarr;</span>
+                </button>
+              @endif
             </div>
-            <div class="input-group">
-              <input type="text" id="trackingInput" name="resi" class="form-control landing-input" placeholder="e.g. RPN-20261106-001" autocomplete="off" required>
-              <button class="btn btn-primary px-4 fw-semibold" type="submit">Track Shipment</button>
+
+            <div class="flex flex-col gap-2.5 sm:flex-row">
+              <input type="text" id="trackingInput" name="resi" class="fc-input min-h-[46px] flex-1 font-mono text-sm" placeholder="Enter waybill number (e.g. RPN-...)" autocomplete="off" required>
+              <x-ui.button type="submit" variant="primary" size="md" icon="search" class="w-full sm:w-auto shrink-0">Track Shipment</x-ui.button>
             </div>
           </form>
         </div>
 
-        <div class="hero-actions">
-          <a class="btn btn-primary btn-lg" href="{{ config('app.portal_urls.customer', 'http://customer.fastcargo.local:8080') }}/register">Start Shipping as Customer</a>
-          <a class="btn btn-play" href="#operator-apply">
-            <span class="play-ring" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="16" height="16"><path d="M9 7.5v9l7-4.5-7-4.5Z" fill="currentColor"/></svg>
-            </span>
-            Apply as Operator Hub
-          </a>
+        <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <x-ui.button variant="primary" size="lg" href="{{ $customerPortalUrl }}/register" class="w-full sm:w-auto">Start Shipping as Customer</x-ui.button>
+          <x-ui.button variant="secondary" size="lg" href="#operator-apply" icon="plus" class="w-full sm:w-auto">Apply as Operator Hub</x-ui.button>
         </div>
-        <ul class="hero-trust">
-          <li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 10.5l3 3 7-7.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Automated Escrow</li>
-          <li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 10.5l3 3 7-7.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Live IoT Telemetry</li>
-          <li><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5 10.5l3 3 7-7.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>24/7 AI Logistics Agent</li>
+
+        <ul class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-ink-secondary" role="list">
+          <li class="inline-flex items-center gap-1.5"><x-icon name="check" :size="15" class="text-emerald-glow" /><span>Automated Escrow</span></li>
+          <li class="inline-flex items-center gap-1.5"><x-icon name="radar" :size="15" class="text-cyan-glow" /><span>Live IoT Telemetry</span></li>
+          <li class="inline-flex items-center gap-1.5"><x-icon name="sparkle" :size="15" class="text-indigo-glow" /><span>24/7 AI Logistics Agent</span></li>
+          <li class="inline-flex items-center gap-1.5"><x-icon name="shield" :size="15" class="text-amber-glow" /><span>Direct QRIS Pay</span></li>
         </ul>
       </div>
 
-      <!-- Live Cockpit Mockup Preview -->
-      <div class="hero-mock reveal" data-reveal>
-        <div class="mock-window">
-          <div class="mock-chrome">
-            <span class="tl tl-r"></span><span class="tl tl-y"></span><span class="tl tl-g"></span>
-            <span class="mock-url">ops.fastcargo.internal / fleet / telemetry / asean-corridor</span>
-          </div>
-          <div class="mock-body text-white">
-            <div class="mock-side" aria-hidden="true">
-              <span class="ms-logo"></span>
-              <span class="ms-item is-active"></span>
-              <span class="ms-item"></span>
-              <span class="ms-item short"></span>
+      <aside class="pointer-events-auto lg:col-span-5" aria-label="ASEAN 3D Globe Telemetry Legend">
+        <div class="fc-floating-hud rounded-2xl border border-border-hairline p-4 sm:p-5 space-y-4">
+          <div class="flex items-center justify-between gap-2 border-b border-border-subtle pb-3">
+            <div class="flex items-center gap-2">
+              <x-icon name="globe" :size="18" class="text-cyan-glow" />
+              <h2 class="font-display text-sm font-semibold text-ink-primary">ASEAN 3D Satellite Globe</h2>
             </div>
-            <div class="mock-main">
-              <div class="d-flex justify-content-between align-items-center gap-2">
-                <span class="text-info fw-bold small">LIVE FLEET TELEMETRY — MALACCA STRAIT</span>
-                <span class="badge bg-success flex-shrink-0">NETWORK ONLINE</span>
-              </div>
-              <div class="p-3 bg-black bg-opacity-50 rounded border border-secondary border-opacity-25 font-monospace small">
-                <div class="text-success">&gt; KM Sora Bahari 08 [VESSEL] — SPD: 18.2 kts | HDG: 042°</div>
-                <div class="text-light opacity-75">&gt; Route: Tanjung Priok (IDJKT) &rarr; Singapore PSA (SGSIN)</div>
-                <div class="text-info">&gt; Est. Arrival: 04:30 UTC | Status: SAILING (Normal Weather)</div>
-              </div>
-              <div class="mock-kpis">
-                <div class="kpi">
-                  <span class="kpi-label">ASEAN Ports</span>
-                  <span class="kpi-value">50+</span>
-                </div>
-                <div class="kpi">
-                  <span class="kpi-label">SLA On-Time</span>
-                  <span class="kpi-value up">99.8%</span>
-                </div>
-                <div class="kpi">
-                  <span class="kpi-label">Instant Dana Pay</span>
-                  <span class="kpi-chip ok">QRIS Ready</span>
-                </div>
-              </div>
+            <x-ui.badge tone="emerald" size="xs" dot pulse>NETWORK ONLINE</x-ui.badge>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2.5 text-center">
+            <div class="fc-surface-elevated p-2.5">
+              <div class="font-mono text-lg font-bold text-cyan-glow tabular-nums">10</div>
+              <div class="text-[11px] text-ink-muted">ASEAN Nations</div>
+            </div>
+            <div class="fc-surface-elevated p-2.5">
+              <div class="font-mono text-lg font-bold text-indigo-glow tabular-nums">3</div>
+              <div class="text-[11px] text-ink-muted">Cargo Modes</div>
+            </div>
+            <div class="fc-surface-elevated p-2.5">
+              <div class="font-mono text-lg font-bold text-emerald-glow tabular-nums">QRIS</div>
+              <div class="text-[11px] text-ink-muted">Escrow Ready</div>
             </div>
           </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary">
+            <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-cyan-glow" aria-hidden="true"></span>Sea Corridor</span>
+            <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-indigo-glow" aria-hidden="true"></span>Air Express</span>
+            <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-amber-glow" aria-hidden="true"></span>Road Fleet</span>
+          </div>
+          <p class="text-[11px] text-ink-muted">Drag the globe to inspect regional corridors or click any green hub beacon for port coordinates.</p>
+        </div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<section class="fc-orbital-grid border-b border-border-hairline py-14 sm:py-20" id="services" aria-labelledby="services-title">
+  <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-8">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div class="space-y-2 max-w-2xl">
+        <x-ui.badge tone="cyan" size="sm" dot>Network Grid</x-ui.badge>
+        <h2 id="services-title" class="font-display text-2xl font-bold tracking-tight text-ink-primary sm:text-3xl">
+          Multi-Modal Corridors Across 10 ASEAN Nations
+        </h2>
+        <p class="text-sm sm:text-base text-ink-secondary">
+          Single-waybill routing across major maritime terminals, international cargo airports, and bonded cross-border road gateways.
+        </p>
+      </div>
+      <x-ui.badge tone="indigo" size="sm">Hub-and-Spoke Architecture</x-ui.badge>
+    </div>
+
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-12">
+      <x-ui.card icon="ship" title="Ocean & Multi-Modal Freight" subtitle="Maritime Consolidation & ISO Tracking" interactive class="lg:col-span-5">
+        <p class="text-sm leading-relaxed text-ink-secondary">
+          Consolidated ocean shipping across Tanjung Priok, Singapore PSA, Port Klang, Laem Chabang, Cat Lai, Manila, Yangon, and Muara with manifest locking and automated port handoffs.
+        </p>
+      </x-ui.card>
+
+      <x-ui.card icon="plane" title="Air Express Cargo" subtitle="Priority Airport-to-Airport Linehaul" interactive class="lg:col-span-4">
+        <p class="text-sm leading-relaxed text-ink-secondary">
+          Time-critical air freight between CGK, SIN, KUL, BKK, SGN, and MNL international terminals with automated customs green-channel pre-clearance.
+        </p>
+      </x-ui.card>
+
+      <x-ui.card icon="truck" title="Cross-Border Road Fleet" subtitle="Bonded Overland & ePOD" interactive class="lg:col-span-3">
+        <p class="text-sm leading-relaxed text-ink-secondary">
+          Overland trucking across Indonesian corridors, Sadao border, Phnom Penh, and Vientiane dry ports with electronic Proof of Delivery.
+        </p>
+      </x-ui.card>
+
+      <div class="fc-glass-panel rounded-2xl border border-border-hairline bg-surface-1 p-5 lg:col-span-12">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-display text-sm font-semibold uppercase tracking-wider text-ink-primary">10 ASEAN Primary Hub Gateways</h3>
+          <span class="font-mono text-xs text-ink-muted">ID · SG · MY · TH · VN · PH · MM · KH · LA · BN</span>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-5">
+          @foreach($aseanGateways as $gw)
+            <div class="fc-surface-elevated p-3 space-y-1 min-w-0">
+              <div class="flex items-center justify-between gap-1">
+                <span class="font-mono text-xs font-bold text-cyan-glow">{{ $gw['code'] }}</span>
+                <span class="font-mono text-[11px] text-ink-muted">{{ $gw['country'] }}</span>
+              </div>
+              <div class="text-xs font-semibold text-ink-primary break-words">{{ $gw['city'] }}</div>
+              <div class="text-[11px] text-ink-muted break-words">{{ $gw['hub'] }}</div>
+              <div class="font-mono text-[10px] text-emerald-glow">{{ $gw['modes'] }}</div>
+            </div>
+          @endforeach
         </div>
       </div>
     </div>
-  </section>
+  </div>
+</section>
 
-  <!-- ===== ASEAN NETWORK COVERAGE ===== -->
-  <section class="py-5 bg-dark" id="services">
-    <div class="container py-4">
-      <div class="text-center mb-5">
-        <span class="badge bg-primary px-3 py-2 text-uppercase mb-2">Network Grid</span>
-        <h2 class="text-white">Connecting 10 ASEAN Nations</h2>
-        <p class="text-light opacity-75 max-w-xl mx-auto">Seamless freight forwarding across major seaports, international airports, and overland trade gateways.</p>
+<section class="bg-canvas py-14 sm:py-20" id="operator-apply" aria-labelledby="operator-apply-title">
+  <div class="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
+    <x-ui.card padding="p-6 sm:p-8">
+      <div class="mb-6 space-y-2 text-center">
+        <x-ui.badge tone="amber" size="sm" dot>Operator Network</x-ui.badge>
+        <h2 id="operator-apply-title" class="font-display text-2xl font-bold text-ink-primary sm:text-3xl">Apply to Become a FastCargo Hub Operator</h2>
+        <p class="mx-auto max-w-xl text-sm text-ink-secondary">Operating a logistics warehouse, port terminal, or regional fleet in ASEAN? Submit your station profile for compliance review and registration credentials.</p>
       </div>
 
-      <div class="row g-4 text-white">
-        <div class="col-md-4">
-          <div class="card h-100 border-secondary border-opacity-25 p-4" style="background: #131c31;">
-            <div class="mb-3 text-primary fs-3">🚢</div>
-            <h4 class="text-white mb-2">Ocean Freight (LCL &amp; FCL)</h4>
-            <p class="text-light opacity-75 small mb-0">Consolidated shipping across Jakarta, Surabaya, Singapore, Port Klang, Bangkok, and Manila with automated manifest locking and ISO container tracking.</p>
-          </div>
-        </div>
-        <div class="col-md-4">
-          <div class="card h-100 border-secondary border-opacity-25 p-4" style="background: #131c31;">
-            <div class="mb-3 text-info fs-3">✈️</div>
-            <h4 class="text-white mb-2">Air Express Cargo</h4>
-            <p class="text-light opacity-75 small mb-0">Time-critical priority air cargo between CGK, SIN, KUL, BKK, SGN, and MNL international hubs with automated customs green-channel coordination.</p>
-          </div>
-        </div>
-        <div class="col-md-4">
-          <div class="card h-100 border-secondary border-opacity-25 p-4" style="background: #131c31;">
-            <div class="mb-3 text-success fs-3">🚚</div>
-            <h4 class="text-white mb-2">Cross-Border Road Transport</h4>
-            <p class="text-light opacity-75 small mb-0">Bonded overland trucking across Indonesia island networks, Sadao border, and Greater Mekong corridors with electronic Proof of Delivery (ePOD).</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
+      @if(session('success'))
+        <x-ui.alert type="success" class="mb-5">{{ session('success') }}</x-ui.alert>
+      @endif
 
-  <!-- ===== OPERATOR APPLICATION FORM ===== -->
-  <section class="py-5" id="operator-apply" style="background: #090E17;">
-    <div class="container py-4">
-      <div class="row justify-content-center">
-        <div class="col-lg-8">
-          <div class="card bg-dark border-secondary border-opacity-50 p-4 p-md-5 text-white">
-            <div class="text-center mb-4">
-              <span class="badge bg-warning text-dark px-3 py-2 text-uppercase mb-2 fw-bold">Operator Network</span>
-              <h3 class="text-white">Apply to Become a FastCargo Hub Operator</h3>
-              <p class="text-light opacity-75 small">Are you a logistics warehouse, port handler, or fleet owner in ASEAN? Submit your application. Our administrative team will review your qualifications and deliver your secure registration token.</p>
-            </div>
+      @if($errors->any())
+        <x-ui.alert type="danger" title="Please check the highlighted fields" class="mb-5">
+          <ul class="list-disc pl-4 space-y-1">
+            @foreach($errors->all() as $err)
+              <li>{{ $err }}</li>
+            @endforeach
+          </ul>
+        </x-ui.alert>
+      @endif
 
-            @if(session('success'))
-              <div class="alert alert-success bg-success bg-opacity-25 border-success text-white mb-4">
-                {{ session('success') }}
-              </div>
-            @endif
-
-            @if($errors->any())
-              <div class="alert alert-danger bg-danger bg-opacity-25 border-danger text-white mb-4">
-                <ul class="mb-0 small">
-                  @foreach($errors->all() as $err)
-                    <li>{{ $err }}</li>
-                  @endforeach
-                </ul>
-              </div>
-            @endif
-
-            <form action="{{ route('operator.apply', [], false) }}" method="POST">
-              @csrf
-              <div class="row g-3">
-                <div class="col-md-6">
-                  <label class="form-label small text-light" for="operator_name">Full Name (PIC)</label>
-                  <input type="text" id="operator_name" name="name" class="form-control landing-input" value="{{ old('name') }}" placeholder="Captain or Station Manager name" autocomplete="name" required>
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small text-light" for="operator_email">Business Email Address</label>
-                  <input type="email" id="operator_email" name="email" class="form-control landing-input" value="{{ old('email') }}" placeholder="ops@yourcompany.com" autocomplete="email" required>
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small text-light" for="operator_phone">Direct Phone / WhatsApp Number</label>
-                  <input type="text" id="operator_phone" name="phone" class="form-control landing-input" value="{{ old('phone') }}" placeholder="+628123456789" autocomplete="tel" required>
-                </div>
-                <div class="col-md-6">
-                  <label class="form-label small text-light" for="operator_hub_name">Hub / Company Legal Name</label>
-                  <input type="text" id="operator_hub_name" name="hub_name" class="form-control landing-input" value="{{ old('hub_name') }}" placeholder="PT Nusantara Logistik Hub" autocomplete="organization" required>
-                </div>
-                <div class="col-md-12">
-                  <label class="form-label small text-light" for="operator_city">Operating City &amp; Country</label>
-                  <input type="text" id="operator_city" name="city" class="form-control landing-input" value="{{ old('city') }}" placeholder="Batam / Riau Islands, Indonesia" autocomplete="address-level2" required>
-                </div>
-                <div class="col-12 mt-4 text-center">
-                  <button type="submit" class="btn btn-primary btn-lg w-100">Submit Application for Review</button>
-                  <small class="text-light opacity-75 mt-2 d-block">Upon approval by FastCargo Compliance, you will receive an invitation token with encrypted registration credentials valid for 7 days.</small>
-                </div>
-              </div>
-            </form>
-          </div>
+      <form action="{{ route('operator.apply', [], false) }}" method="POST" class="space-y-4">
+        @csrf
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <x-ui.input id="operator_name" name="name" label="Full Name (PIC)" :value="old('name')" :error="$errors->first('name')" placeholder="Station Manager name" autocomplete="name" required />
+          <x-ui.input id="operator_email" name="email" type="email" label="Business Email Address" :value="old('email')" :error="$errors->first('email')" placeholder="ops@station-example.org" autocomplete="email" required />
+          <x-ui.input id="operator_phone" name="phone" label="Direct Phone / WhatsApp Number" :value="old('phone')" :error="$errors->first('phone')" placeholder="+628123456789" autocomplete="tel" required />
+          <x-ui.input id="operator_hub_name" name="hub_name" label="Hub / Organization Name" :value="old('hub_name')" :error="$errors->first('hub_name')" placeholder="PT Nusantara Logistik Hub" autocomplete="organization" required />
         </div>
-      </div>
-    </div>
-  </section>
+        <x-ui.input id="operator_city" name="city" label="Operating City & Country" :value="old('city')" :error="$errors->first('city')" placeholder="Batam / Riau Islands, Indonesia" autocomplete="address-level2" required />
+
+        <div class="pt-2 space-y-2 text-center">
+          <x-ui.button type="submit" variant="primary" size="lg" class="w-full">Submit Application for Review</x-ui.button>
+          <p class="text-xs text-ink-muted">Upon compliance approval, you will receive an encrypted registration invitation token valid for 7 days.</p>
+        </div>
+      </form>
+    </x-ui.card>
+  </div>
+</section>
 @endsection
 
+@push('scripts')
+<script>
+  (function () {
+    const bindLandingTracker = () => {
+      const form = document.getElementById('trackForm');
+      const input = document.getElementById('trackingInput');
+      if (form && input) {
+        form.addEventListener('submit', (ev) => {
+          ev.preventDefault();
+          const code = input.value.trim();
+          if (code) window.location.href = '/track/' + encodeURIComponent(code);
+        });
+      }
+      document.querySelectorAll('[data-demo-track]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const demoCode = btn.getAttribute('data-demo-track');
+          if (!demoCode || !input || !form) return;
+          input.value = demoCode;
+          form.requestSubmit();
+        });
+      });
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bindLandingTracker, { once: true });
+    } else {
+      bindLandingTracker();
+    }
+  })();
+</script>
+@endpush
