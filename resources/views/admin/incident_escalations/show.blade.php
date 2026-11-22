@@ -21,7 +21,7 @@
     :badge-tone="$statusBadge['tone']"
   >
     <x-slot:breadcrumbs>
-      <a href="{{ route('admin.incidents.index') }}" class="hover:text-cyan-glow transition">Field Incident Queue</a>
+      <a href="{{ route('admin.incidents.index') }}" class="inline-flex min-h-[44px] sm:min-h-0 items-center hover:text-cyan-glow transition">Field Incident Queue</a>
       <span aria-hidden="true">/</span>
       <span class="font-mono text-ink-primary">{{ $incident->incident_ticket_no }}</span>
     </x-slot:breadcrumbs>

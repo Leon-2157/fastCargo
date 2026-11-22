@@ -17,7 +17,7 @@
         badge-tone="emerald"
     >
         <x-slot:breadcrumbs>
-            <a href="{{ route('operator.bookings.show', $booking->id) }}" class="hover:text-cyan-glow transition">{{ $booking->tracking_number }}</a>
+            <a href="{{ route('operator.bookings.show', $booking->id) }}" class="inline-flex min-h-[44px] sm:min-h-0 items-center hover:text-cyan-glow transition">{{ $booking->tracking_number }}</a>
             <span aria-hidden="true">/</span>
             <span class="text-ink-primary">ePOD Terminal</span>
         </x-slot:breadcrumbs>

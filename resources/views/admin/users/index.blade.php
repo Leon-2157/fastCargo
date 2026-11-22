@@ -101,7 +101,7 @@
           <tr>
             <td class="min-w-0">
               <div class="flex flex-wrap items-center gap-1.5">
-                <a href="{{ route('admin.users.show', $u->id) }}" class="font-semibold text-ink-primary hover:text-cyan-glow transition">
+                <a href="{{ route('admin.users.show', $u->id) }}" class="inline-flex min-h-[44px] sm:min-h-0 items-center font-semibold text-ink-primary hover:text-cyan-glow transition">
                   {{ $u->name }}
                 </a>
                 @if($isSelf)

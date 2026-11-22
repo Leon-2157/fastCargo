@@ -72,6 +72,12 @@
         align-items: center;
         min-height: 2.75rem;
     }
+
+    /* Override unlayered maplibre-gl.css 29px sizing on mobile viewports. */
+    .maplibregl-ctrl-group button {
+        width: 44px !important;
+        height: 44px !important;
+    }
 }
 
 .maplibregl-popup-content {

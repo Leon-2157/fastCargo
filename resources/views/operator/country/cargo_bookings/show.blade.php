@@ -24,7 +24,7 @@
     :subtitle="'Country Desk: ' . $countryCode . ' · Corridor: ' . ($originHub?->id ?? '-') . ' → ' . ($destHub?->id ?? '-')"
   >
     <x-slot:breadcrumbs>
-      <a href="{{ route('operator.country.bookings.index') }}" class="text-cyan-glow hover:underline">
+      <a href="{{ route('operator.country.bookings.index') }}" class="inline-flex min-h-[44px] sm:min-h-0 items-center text-cyan-glow hover:underline">
         &larr; Back to Paid Bookings
       </a>
       <span aria-hidden="true">/</span>

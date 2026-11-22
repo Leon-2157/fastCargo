@@ -21,7 +21,7 @@
         :badge-tone="$statusTone"
     >
         <x-slot:breadcrumbs>
-            <a href="{{ route('operator.manifests.index') }}" class="hover:text-cyan-glow transition">Manifests</a>
+            <a href="{{ route('operator.manifests.index') }}" class="inline-flex min-h-[44px] sm:min-h-0 items-center hover:text-cyan-glow transition">Manifests</a>
             <span aria-hidden="true">/</span>
             <span class="font-mono text-ink-primary">{{ $manifest->manifest_number }}</span>
         </x-slot:breadcrumbs>
@@ -95,7 +95,7 @@
                             <td>
                                 @if ($item->cargoBooking)
                                     <a href="{{ route('operator.bookings.show', $item->cargoBooking->id) }}"
-                                        class="font-mono font-semibold text-cyan-glow hover:underline tabular-nums">
+                                        class="inline-flex min-h-[44px] sm:min-h-0 items-center font-mono font-semibold text-cyan-glow hover:underline tabular-nums">
                                         {{ $item->cargoBooking->tracking_number }}
                                     </a>
                                 @else

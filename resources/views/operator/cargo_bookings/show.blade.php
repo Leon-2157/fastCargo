@@ -34,7 +34,7 @@
         :badge-tone="$statusTone"
     >
         <x-slot:breadcrumbs>
-            <a href="{{ route('operator.bookings.index') }}" class="hover:text-cyan-glow transition">Consignments</a>
+            <a href="{{ route('operator.bookings.index') }}" class="inline-flex min-h-[44px] sm:min-h-0 items-center hover:text-cyan-glow transition">Consignments</a>
             <span aria-hidden="true">/</span>
             <span class="font-mono text-ink-primary">{{ $booking->tracking_number }}</span>
         </x-slot:breadcrumbs>

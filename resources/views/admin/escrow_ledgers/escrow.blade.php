@@ -9,7 +9,7 @@
     subtitle="Transparent escrow governance: 30% Gate-In &bull; 40% Vessel Sailing &bull; 30% ePOD Delivery Confirmation."
   >
     <x-slot:breadcrumbs>
-      <a href="{{ route('admin.finance.index') }}" class="hover:text-cyan-glow transition">Finance Cockpit</a>
+      <a href="{{ route('admin.finance.index') }}" class="inline-flex min-h-[44px] sm:min-h-0 items-center hover:text-cyan-glow transition">Finance Cockpit</a>
       <span aria-hidden="true">/</span>
       <span class="text-ink-primary">Escrow Ledger</span>
     </x-slot:breadcrumbs>

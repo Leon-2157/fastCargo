@@ -46,7 +46,7 @@
                         <div class="p-3.5 text-xs space-y-1">
                             <div class="flex items-center justify-between gap-2">
                                 <a href="{{ route('operator.manifests.show', $m->id) }}"
-                                    class="font-mono font-bold text-cyan-glow hover:underline tabular-nums">
+                                    class="inline-flex min-h-[44px] sm:min-h-0 items-center font-mono font-bold text-cyan-glow hover:underline tabular-nums">
                                     {{ $m->manifest_number }}
                                 </a>
                                 <x-ui.badge :status="$m->status" size="xs">{{ $m->status }}</x-ui.badge>

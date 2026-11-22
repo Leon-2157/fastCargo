@@ -20,7 +20,7 @@
     :badge-tone="$roleTone"
   >
     <x-slot:breadcrumbs>
-      <a href="{{ route('admin.users.index') }}" class="hover:text-cyan-glow transition">User Directory</a>
+      <a href="{{ route('admin.users.index') }}" class="inline-flex min-h-[44px] sm:min-h-0 items-center hover:text-cyan-glow transition">User Directory</a>
       <span aria-hidden="true">/</span>
       <span class="text-ink-primary">{{ $user->name }}</span>
     </x-slot:breadcrumbs>

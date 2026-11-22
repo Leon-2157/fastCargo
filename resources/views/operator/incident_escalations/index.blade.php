@@ -45,14 +45,14 @@
                     <tr>
                         <td>
                             <a href="{{ route('operator.incidents.show', $inc->id) }}"
-                                class="font-mono text-sm font-bold text-cyan-glow hover:underline tabular-nums">
+                                class="inline-flex min-h-[44px] sm:min-h-0 items-center font-mono text-sm font-bold text-cyan-glow hover:underline tabular-nums">
                                 {{ $inc->incident_ticket_no }}
                             </a>
                         </td>
                         <td>
                             @if ($inc->cargoBooking)
                                 <a href="{{ route('operator.bookings.show', $inc->cargoBooking->id) }}"
-                                    class="font-mono text-xs font-semibold text-ink-primary hover:text-cyan-glow hover:underline tabular-nums">
+                                    class="inline-flex min-h-[44px] sm:min-h-0 items-center font-mono text-xs font-semibold text-ink-primary hover:text-cyan-glow hover:underline tabular-nums">
                                     {{ $inc->cargoBooking->tracking_number }}
                                 </a>
                             @else

@@ -24,7 +24,7 @@
     :badge-tone="$statusBadge['tone']"
   >
     <x-slot:breadcrumbs>
-      <a href="{{ route('admin.invitations.index') }}" class="hover:text-cyan-glow transition">Operator Applications</a>
+      <a href="{{ route('admin.invitations.index') }}" class="inline-flex min-h-[44px] sm:min-h-0 items-center hover:text-cyan-glow transition">Operator Applications</a>
       <span aria-hidden="true">/</span>
       <span class="text-ink-primary">{{ $invitation->name }}</span>
     </x-slot:breadcrumbs>

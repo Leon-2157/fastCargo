@@ -59,7 +59,7 @@
             <td class="min-w-0">
               <a
                 href="{{ route('operator.country.bookings.show', $booking->id) }}"
-                class="font-mono text-sm font-bold text-cyan-glow hover:underline tabular-nums"
+                class="inline-flex min-h-[44px] sm:min-h-0 items-center font-mono text-sm font-bold text-cyan-glow hover:underline tabular-nums"
               >
                 {{ $booking->tracking_number }}
               </a>
@@ -160,7 +160,7 @@
               @if($leg->cargoBooking)
                 <a
                   href="{{ route('operator.country.bookings.show', $leg->cargo_booking_id) }}"
-                  class="font-mono text-sm font-bold text-cyan-glow hover:underline tabular-nums"
+                  class="inline-flex min-h-[44px] sm:min-h-0 items-center font-mono text-sm font-bold text-cyan-glow hover:underline tabular-nums"
                 >
                   {{ $leg->cargoBooking->tracking_number }}
                 </a>

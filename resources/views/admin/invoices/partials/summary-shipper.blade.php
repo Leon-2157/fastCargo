@@ -72,7 +72,7 @@
       <div class="rounded-xl border border-border-subtle bg-surface-0/70 p-3">
         <dt class="text-ink-muted">Account Owner</dt>
         <dd class="mt-0.5">
-          <a href="{{ route('admin.users.show', $shipper->id) }}" class="font-semibold text-cyan-glow hover:underline">
+          <a href="{{ route('admin.users.show', $shipper->id) }}" class="inline-flex min-h-[44px] sm:min-h-0 items-center font-semibold text-cyan-glow hover:underline">
             {{ $shipper->name }}
           </a>
         </dd>

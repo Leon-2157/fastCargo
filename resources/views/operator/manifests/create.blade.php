@@ -11,7 +11,7 @@
         badge-tone="amber"
     >
         <x-slot:breadcrumbs>
-            <a href="{{ route('operator.manifests.index') }}" class="hover:text-cyan-glow transition">Manifests</a>
+            <a href="{{ route('operator.manifests.index') }}" class="inline-flex min-h-[44px] sm:min-h-0 items-center hover:text-cyan-glow transition">Manifests</a>
             <span aria-hidden="true">/</span>
             <span class="text-ink-primary">New Manifest</span>
         </x-slot:breadcrumbs>

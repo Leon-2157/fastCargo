@@ -99,7 +99,7 @@
                         <td>
                             <a
                                 href="{{ route('operator.manifests.show', $manifest->id) }}"
-                                class="font-mono text-sm font-bold text-cyan-glow hover:underline tabular-nums"
+                                class="inline-flex min-h-[44px] sm:min-h-0 items-center font-mono text-sm font-bold text-cyan-glow hover:underline tabular-nums"
                             >
                                 {{ $manifest->manifest_number }}
                             </a>

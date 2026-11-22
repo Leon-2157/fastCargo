@@ -21,7 +21,7 @@
     :badge-tone="$statusBadge['tone']"
   >
     <x-slot:breadcrumbs>
-      <a href="{{ route('admin.invoices.index') }}" class="hover:text-cyan-glow transition">Master Invoices Ledger</a>
+      <a href="{{ route('admin.invoices.index') }}" class="inline-flex min-h-[44px] sm:min-h-0 items-center hover:text-cyan-glow transition">Master Invoices Ledger</a>
       <span aria-hidden="true">/</span>
       <span class="font-mono text-ink-primary">{{ $invoice->invoice_number }}</span>
     </x-slot:breadcrumbs>

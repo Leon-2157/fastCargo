@@ -108,7 +108,7 @@
           @endphp
           <tr>
             <td>
-              <a href="{{ route('admin.invoices.show', $inv->id) }}" class="font-mono font-bold text-cyan-glow hover:underline tabular-nums">
+              <a href="{{ route('admin.invoices.show', $inv->id) }}" class="inline-flex min-h-[44px] sm:min-h-0 items-center font-mono font-bold text-cyan-glow hover:underline tabular-nums">
                 {{ $inv->invoice_number }}
               </a>
             </td>

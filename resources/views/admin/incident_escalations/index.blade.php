@@ -120,7 +120,7 @@
           @endphp
           <tr>
             <td>
-              <a href="{{ route('admin.incidents.show', $inc->id) }}" class="font-mono font-bold text-cyan-glow hover:underline tabular-nums">
+              <a href="{{ route('admin.incidents.show', $inc->id) }}" class="inline-flex min-h-[44px] sm:min-h-0 items-center font-mono font-bold text-cyan-glow hover:underline tabular-nums">
                 {{ $inc->incident_ticket_no }}
               </a>
             </td>

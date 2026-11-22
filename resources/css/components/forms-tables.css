@@ -196,6 +196,17 @@
     .fc-btn {
         min-height: 2.75rem;
     }
+
+    nav[aria-label="Pagination Navigation"] a,
+    nav[aria-label="Pagination Navigation"] > div > span,
+    nav[aria-label="Pagination Navigation"] span[aria-disabled] > span,
+    nav[aria-label="Pagination Navigation"] span[aria-current="page"] > span {
+        min-height: 2.75rem;
+        min-width: 2.75rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
 }
 
 .fc-btn-primary {

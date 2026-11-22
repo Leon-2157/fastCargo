@@ -49,7 +49,7 @@
                     <tr>
                         <td>
                             <a href="{{ route('operator.bookings.show', $booking->id, false) }}"
-                                class="font-mono text-sm font-bold text-cyan-glow hover:underline tabular-nums">
+                                class="inline-flex min-h-[44px] sm:min-h-0 items-center font-mono text-sm font-bold text-cyan-glow hover:underline tabular-nums">
                                 {{ $booking->tracking_number }}
                             </a>
                         </td>
