@@ -2,16 +2,22 @@
 
 namespace App\Providers;
 
+use App\Modules\Customer\Livewire\BookingWizard;
+use App\Modules\Shared\Livewire\AiChatWidget;
 use App\Modules\Shared\Services\MailSettingsService;
+use App\Modules\Shared\Services\WebsocketHttpBroadcaster;
 use Illuminate\Foundation\Auth\User;
+use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
+use Pusher\Pusher;
 
 class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // Bind User model ke Spatie Permission — gunakan model kita bukan default Laravel
+        // Bind Spatie Permission to the custom FastCargo User model instead of Laravel default.
         $this->app->bind(
             User::class,
             \App\Modules\Shared\Models\User::class
@@ -20,11 +26,21 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // Apply dynamic SMTP/Mail settings from database
+        // Apply dynamic SMTP/Mail settings from database.
         MailSettingsService::apply();
 
-        // Override model Auth agar semua package (Spatie, dsb) pakai model FastCargo
+        // Provide native HTTP WebSocket broadcast driver when pusher/pusher-php-server is absent.
+        if (! class_exists(Pusher::class)) {
+            Broadcast::extend('pusher', function ($app, array $config) {
+                return new WebsocketHttpBroadcaster($config);
+            });
+        }
+
+        // Ensure all third-party auth consumers resolve the modular User model.
         config(['auth.providers.users.model' => \App\Modules\Shared\Models\User::class]);
+
+        Livewire::component('booking-wizard', BookingWizard::class);
+        Livewire::component('ai-chat-widget', AiChatWidget::class);
 
         if (str_starts_with((string) config('app.url'), 'https://')) {
             URL::forceScheme('https');

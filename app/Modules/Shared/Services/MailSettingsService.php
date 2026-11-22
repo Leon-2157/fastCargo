@@ -33,12 +33,12 @@ class MailSettingsService
             }
 
             $mailer = $settings['mail_mailer'] ?? config('mail.default', 'smtp');
-            $host = $settings['mail_host'] ?? config('mail.mailers.smtp.host', 'smtp.resend.com');
+            $host = $settings['mail_host'] ?? config('mail.mailers.smtp.host', '');
             $port = (int) ($settings['mail_port'] ?? config('mail.mailers.smtp.port', 465));
-            $username = $settings['mail_username'] ?? config('mail.mailers.smtp.username', 'resend');
+            $username = $settings['mail_username'] ?? config('mail.mailers.smtp.username', '');
             $password = $settings['mail_password'] ?? config('mail.mailers.smtp.password', '');
             $encryption = $settings['mail_encryption'] ?? config('mail.mailers.smtp.encryption', 'tls');
-            $fromAddress = $settings['mail_from_address'] ?? config('mail.from.address', 'noreply@leonproject.my.id');
+            $fromAddress = $settings['mail_from_address'] ?? config('mail.from.address', 'noreply@example.com');
             $fromName = $settings['mail_from_name'] ?? config('mail.from.name', 'FastCargo');
 
             $scheme = null;
@@ -60,7 +60,7 @@ class MailSettingsService
                 'mail.from.name' => $fromName,
             ]);
 
-            // Purge cached transport so changes take effect immediately
+            // Purge cached transport so changes take effect immediately.
             if (app()->bound('mail.manager')) {
                 try {
                     app('mail.manager')->purge($mailer);
@@ -68,11 +68,10 @@ class MailSettingsService
                         app('mail.manager')->purge('smtp');
                     }
                 } catch (Throwable) {
-                    // Ignore during early bootstrap
+                    // Ignore during early bootstrap.
                 }
             }
         } catch (Throwable $e) {
-            // Silently ignore during migration/early boot when tables don't exist
             Log::debug('MailSettingsService::apply skipped: '.$e->getMessage());
         }
     }
@@ -101,12 +100,12 @@ class MailSettingsService
 
         return [
             'mail_mailer' => $settings->get('mail_mailer', config('mail.default', 'smtp')),
-            'mail_host' => $settings->get('mail_host', config('mail.mailers.smtp.host', 'smtp.resend.com')),
+            'mail_host' => $settings->get('mail_host', config('mail.mailers.smtp.host', '')),
             'mail_port' => $settings->get('mail_port', config('mail.mailers.smtp.port', 465)),
-            'mail_username' => $settings->get('mail_username', config('mail.mailers.smtp.username', 'resend')),
+            'mail_username' => $settings->get('mail_username', config('mail.mailers.smtp.username', '')),
             'mail_password' => trim((string) $password) !== '' ? '••••••••••••••••' : '',
             'mail_encryption' => $settings->get('mail_encryption', config('mail.mailers.smtp.encryption', 'tls')),
-            'mail_from_address' => $settings->get('mail_from_address', config('mail.from.address', 'noreply@leonproject.my.id')),
+            'mail_from_address' => $settings->get('mail_from_address', config('mail.from.address', 'noreply@example.com')),
             'mail_from_name' => $settings->get('mail_from_name', config('mail.from.name', 'FastCargo')),
             'is_password_configured' => trim((string) $password) !== '',
             'last_test' => is_array($lastTest) ? $lastTest : null,

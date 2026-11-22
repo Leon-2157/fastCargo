@@ -1,0 +1,243 @@
+<?php
+
+namespace App\Modules\Admin\Services\Settings;
+
+use App\Modules\Shared\AI\AiManager;
+use App\Modules\Shared\Models\AdmSystemSetting;
+use App\Modules\Shared\Services\AuditLogService;
+use Illuminate\Http\Client\Response;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+class AiSettingsManager
+{
+    /**
+     * @return array{aiConfig: array<string, mixed>, aiModelsRegistry: array<string, mixed>, waAiProvider: string, mailAiProvider: string}
+     */
+    public function buildConfig(): array
+    {
+        $customAiKey = AiManager::settingValue('custom_ai_api_key', (string) config('ai.providers.custom.api_key', ''));
+        $geminiKey = AiManager::settingValue('gemini_api_key', (string) config('ai.providers.gemini.api_key', ''));
+        $registry = AiManager::getAiModelsRegistry();
+
+        $defaultGeminiModel = $registry['google_gemini_api'][0]['model'] ?? (string) config('ai.providers.gemini.model', 'default-model');
+        $defaultCustomModel = $registry['openai_compatible'][0]['model'] ?? (string) config('ai.providers.custom.model', 'default-model');
+        $waAiProvider = (string) AdmSystemSetting::get('wa_ai_provider', 'default');
+        $mailAiProvider = (string) AdmSystemSetting::get('mail_ai_provider', 'default');
+        $sv = static fn (string $k, string $cfg, string $fb = ''): string => AiManager::settingValue($k, (string) config($cfg, $fb));
+
+        return [
+            'aiConfig' => [
+                'active_provider' => AiManager::activeProviderKey(),
+                'active_label' => AiManager::activeProviderLabel(),
+                'custom_ai_provider_name' => $sv('custom_ai_provider_name', 'ai.providers.custom.name', 'Custom AI'),
+                'custom_ai_base_url' => $sv('custom_ai_base_url', 'ai.providers.custom.base_url'),
+                'custom_ai_api_key' => $customAiKey !== '' ? '••••••••••••••••' : '',
+                'custom_ai_model' => $sv('custom_ai_model', 'ai.providers.custom.model', $defaultCustomModel),
+                'custom_ai_max_completion_tokens' => AiManager::settingValue('custom_ai_max_completion_tokens', '4096'),
+                'custom_ai_max_output_tokens' => AiManager::settingValue('custom_ai_max_output_tokens', '2048'),
+                'custom_ai_max_tokens' => AiManager::settingValue('custom_ai_max_tokens', '8192'),
+                'custom_ai_key_configured' => $customAiKey !== '',
+                'gemini_api_key' => $geminiKey !== '' ? '••••••••••••••••' : '',
+                'gemini_model' => $sv('gemini_model', 'ai.providers.gemini.model', $defaultGeminiModel),
+                'gemini_key_configured' => $geminiKey !== '',
+                'models_registry' => $registry,
+                'wa_ai_provider' => $waAiProvider,
+                'mail_ai_provider' => $mailAiProvider,
+            ],
+            'aiModelsRegistry' => $registry,
+            'waAiProvider' => $waAiProvider,
+            'mailAiProvider' => $mailAiProvider,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    public function syncModelRegistryFromUpdate(array $validated): void
+    {
+        if (! empty($validated['custom_ai_model'])) {
+            $model = trim((string) $validated['custom_ai_model']);
+            $registry = AiManager::getAiModelsRegistry();
+            $models = $registry['openai_compatible'] ?? [];
+            $found = false;
+            $tokenMap = ['custom_ai_max_completion_tokens' => 'completion_tokens', 'custom_ai_max_output_tokens' => 'output_tokens', 'custom_ai_max_tokens' => 'max_tokens'];
+
+            foreach ($models as $idx => $entry) {
+                if (($entry['model'] ?? '') !== $model) {
+                    continue;
+                }
+                foreach ($tokenMap as $inputKey => $regKey) {
+                    if (isset($validated[$inputKey])) {
+                        $models[$idx][$regKey] = (int) $validated[$inputKey];
+                    }
+                }
+                $found = true;
+                break;
+            }
+            if (! $found) {
+                $models[] = [
+                    'model' => $model,
+                    'completion_tokens' => (int) ($validated['custom_ai_max_completion_tokens'] ?? 4096),
+                    'output_tokens' => (int) ($validated['custom_ai_max_output_tokens'] ?? 2048),
+                    'max_tokens' => (int) ($validated['custom_ai_max_tokens'] ?? 8192),
+                ];
+            }
+            $registry['openai_compatible'] = $models;
+            AiManager::saveAiModelsRegistry($registry);
+        }
+
+        if (! empty($validated['gemini_model'])) {
+            $model = trim((string) $validated['gemini_model']);
+            $registry = AiManager::getAiModelsRegistry();
+            $models = $registry['google_gemini_api'] ?? [];
+            if (! collect($models)->contains('model', $model)) {
+                $registry['google_gemini_api'][] = ['model' => $model, 'completion_tokens' => 4096, 'output_tokens' => 2048, 'max_tokens' => 8192];
+                AiManager::saveAiModelsRegistry($registry);
+            }
+        }
+    }
+
+    public function switchProvider(string $provider, Request $request): void
+    {
+        $previous = AdmSystemSetting::where('key', 'ai_provider')->value('value');
+        AdmSystemSetting::updateOrCreate(['key' => 'ai_provider'], ['value' => $provider, 'type' => 'string', 'description' => 'Active AI provider: custom or gemini']);
+        AiManager::reset();
+        AuditLogService::record('AI_PROVIDER_SWITCHED', 'adm_system_settings', 'ai_provider', ['ai_provider' => $previous], ['ai_provider' => $provider], $request);
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    public function testConnection(array $validated): array
+    {
+        $provider = $validated['provider'] === 'gemini' ? 'gemini' : 'custom';
+        $startTime = microtime(true);
+        $apiKey = '';
+
+        try {
+            if ($provider === 'gemini') {
+                $apiKey = $this->resolveInputOrSetting($validated['gemini_api_key'] ?? '', 'gemini_api_key', 'ai.providers.gemini.api_key');
+                if ($apiKey === '') {
+                    return ['success' => false, 'message' => 'Gemini API Key is required to perform connection test.'];
+                }
+                $baseUrl = rtrim(AiManager::settingValue('gemini_base_url', (string) config('ai.providers.gemini.base_url', '')), '/');
+                if ($baseUrl === '') {
+                    return ['success' => false, 'message' => 'Gemini base URL is not configured.'];
+                }
+                $model = trim((string) ($validated['gemini_model'] ?? '')) ?: AiManager::settingValue('gemini_model', (string) config('ai.providers.gemini.model', 'default-model'));
+                $response = Http::timeout(8)->post("{$baseUrl}/models/{$model}:generateContent?key={$apiKey}", [
+                    'contents' => [['parts' => [['text' => 'FastCargo health ping. Reply with only: OK']]]],
+                ]);
+
+                return $this->formatPingResponse($response, 'Gemini API rejected request', 'Google Gemini', $model, $startTime);
+            }
+
+            $baseUrl = rtrim(trim((string) ($validated['custom_ai_base_url'] ?? '')) ?: AiManager::settingValue('custom_ai_base_url', (string) config('ai.providers.custom.base_url', '')), '/');
+            $apiKey = $this->resolveInputOrSetting($validated['custom_ai_api_key'] ?? '', 'custom_ai_api_key', 'ai.providers.custom.api_key');
+            $model = trim((string) ($validated['custom_ai_model'] ?? '')) ?: AiManager::settingValue('custom_ai_model', (string) config('ai.providers.custom.model', 'default-model'));
+            $providerName = trim((string) ($validated['custom_ai_provider_name'] ?? '')) ?: AiManager::settingValue('custom_ai_provider_name', (string) config('ai.providers.custom.name', 'Custom AI'));
+            if ($baseUrl === '') {
+                return ['success' => false, 'message' => 'Base URL is required to test Custom AI.'];
+            }
+            $client = $apiKey !== '' ? Http::timeout(8)->withToken($apiKey) : Http::timeout(8);
+            $response = $client->post(AiManager::resolveNetworkUrl($baseUrl).'/chat/completions', [
+                'model' => $model,
+                'messages' => [['role' => 'user', 'content' => 'FastCargo health ping. Reply with only: OK']],
+                'stream' => false,
+            ]);
+
+            return $this->formatPingResponse($response, 'Custom AI request rejected', $providerName, $model, $startTime);
+        } catch (Throwable $e) {
+            Log::warning('AI connection test failed', [
+                'provider' => $provider,
+                'error' => $apiKey !== '' ? str_replace($apiKey, '[REDACTED]', $e->getMessage()) : $e->getMessage(),
+            ]);
+
+            return ['success' => false, 'message' => 'Connection test failed. Check the endpoint, API key, and network access, then try again.'];
+        }
+    }
+
+    /** @return array{status: int, body: array<string, mixed>} */
+    public function addModel(array $validated, Request $request): array
+    {
+        $engine = $validated['engine'];
+        $modelName = trim((string) $validated['model']);
+        $registry = AiManager::getAiModelsRegistry();
+
+        foreach ($registry[$engine] ?? [] as $existing) {
+            if (strcasecmp($existing['model'] ?? '', $modelName) === 0) {
+                return ['status' => 422, 'body' => ['success' => false, 'message' => "Model '{$modelName}' is already registered for this engine."]];
+            }
+        }
+
+        $newEntry = ['model' => $modelName, 'completion_tokens' => (int) ($validated['completion_tokens'] ?? 4096), 'output_tokens' => (int) ($validated['output_tokens'] ?? 2048), 'max_tokens' => (int) ($validated['max_tokens'] ?? 8192)];
+        $registry[$engine][] = $newEntry;
+        AiManager::saveAiModelsRegistry($registry);
+        AuditLogService::record('AI_MODEL_ADDED', 'adm_system_settings', 'ai_models_registry', null, ['engine' => $engine, 'model' => $modelName], $request);
+
+        return ['status' => 200, 'body' => ['success' => true, 'message' => "Model '{$modelName}' added to registry.", 'registry' => $registry, 'model' => $newEntry]];
+    }
+
+    /** @return array{status: int, body: array<string, mixed>} */
+    public function deleteModel(array $validated, Request $request): array
+    {
+        $engine = $validated['engine'];
+        $modelName = trim((string) $validated['model']);
+        $registry = AiManager::getAiModelsRegistry();
+        $models = $registry[$engine] ?? [];
+
+        if (count($models) <= 1) {
+            return ['status' => 422, 'body' => ['success' => false, 'message' => 'Cannot delete the last remaining model for this engine.']];
+        }
+
+        $filtered = array_values(array_filter($models, fn (array $m): bool => ($m['model'] ?? '') !== $modelName));
+        if (count($filtered) === count($models)) {
+            return ['status' => 404, 'body' => ['success' => false, 'message' => "Model '{$modelName}' not found in registry."]];
+        }
+
+        $registry[$engine] = $filtered;
+        AiManager::saveAiModelsRegistry($registry);
+        $fallback = $filtered[0];
+        if ($engine === 'google_gemini_api' && AiManager::settingValue('gemini_model') === $modelName) {
+            AdmSystemSetting::set('gemini_model', $fallback['model']);
+        } elseif ($engine === 'openai_compatible' && AiManager::settingValue('custom_ai_model') === $modelName) {
+            AdmSystemSetting::set('custom_ai_model', $fallback['model']);
+            AdmSystemSetting::set('custom_ai_max_completion_tokens', (string) ($fallback['completion_tokens'] ?? 4096));
+            AdmSystemSetting::set('custom_ai_max_output_tokens', (string) ($fallback['output_tokens'] ?? 2048));
+            AdmSystemSetting::set('custom_ai_max_tokens', (string) ($fallback['max_tokens'] ?? 8192));
+        }
+
+        foreach (['wa_ai_provider', 'mail_ai_provider'] as $channelKey) {
+            if (AiManager::settingValue($channelKey) === "{$engine}::{$modelName}") {
+                AdmSystemSetting::set($channelKey, 'default');
+            }
+        }
+
+        AiManager::reset();
+        AuditLogService::record('AI_MODEL_DELETED', 'adm_system_settings', 'ai_models_registry', ['engine' => $engine, 'model' => $modelName], ['fallback_model' => $fallback['model']], $request);
+
+        return ['status' => 200, 'body' => ['success' => true, 'message' => "Model '{$modelName}' removed from registry.", 'registry' => $registry, 'fallback_model' => $fallback['model']]];
+    }
+
+    private function resolveInputOrSetting(mixed $rawInput, string $settingKey, string $configPath): string
+    {
+        $val = trim((string) $rawInput);
+
+        return ($val === '' || str_starts_with($val, '••••')) ? AiManager::settingValue($settingKey, (string) config($configPath, '')) : $val;
+    }
+
+    /** @return array<string, mixed> */
+    private function formatPingResponse(Response $response, string $errPrefix, string $label, string $model, float $startTime): array
+    {
+        if ($response->failed()) {
+            return ['success' => false, 'message' => "{$errPrefix}: ".($response->json('error.message') ?? "HTTP {$response->status()} {$response->reason()}")];
+        }
+        $latency = round((microtime(true) - $startTime) * 1000);
+
+        return ['success' => true, 'message' => "Verified successfully with {$label} ({$model}). Latency: {$latency}ms.", 'latency_ms' => $latency];
+    }
+}

@@ -10,11 +10,12 @@ return [
     'providers' => [
         'custom' => [
             'name' => env('CUSTOM_AI_NAME', 'Custom AI'),
-            'base_url' => env('CUSTOM_AI_BASE_URL', env('NINE_ROUTER_BASE_URL', 'http://localhost:20128/v1')),
-            'api_key' => env('CUSTOM_AI_API_KEY', env('NINE_ROUTER_API_KEY')),
-            'model' => env('CUSTOM_AI_MODEL', env('NINE_ROUTER_MODEL', 'ag/gemini-3.8-flash-low')),
+            'base_url' => env('CUSTOM_AI_BASE_URL', ''),
+            'api_key' => env('CUSTOM_AI_API_KEY'),
+            'model' => env('CUSTOM_AI_MODEL', ''),
         ],
         'gemini' => [
+            'base_url' => env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'),
             'api_key' => env('GEMINI_API_KEY'),
             'model' => env('GEMINI_MODEL', 'gemini-flash-lite-latest'),
         ],

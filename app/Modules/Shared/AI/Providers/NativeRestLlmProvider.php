@@ -7,23 +7,22 @@ use App\Modules\Shared\AI\Contracts\AiProviderInterface;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
-/**
- * Provider AI langsung via Google Gemini REST API.
- */
-class GeminiProvider implements AiProviderInterface
+// Native REST generative LLM provider (e.g. Google Gemini REST API) configured via runtime settings.
+class NativeRestLlmProvider implements AiProviderInterface
 {
+    private string $baseUrl;
+
     private string $apiKey;
 
     private string $model;
 
     private int $timeout;
 
-    private string $baseUrl = 'https://generativelanguage.googleapis.com/v1beta';
-
-    public function __construct(?string $apiKey = null, ?string $model = null)
+    public function __construct(?string $apiKey = null, ?string $model = null, ?string $baseUrl = null)
     {
+        $this->baseUrl = rtrim($baseUrl ?? AiManager::settingValue('gemini_base_url', (string) config('ai.providers.gemini.base_url', '')), '/');
         $this->apiKey = $apiKey ?? AiManager::settingValue('gemini_api_key', (string) config('ai.providers.gemini.api_key', ''));
-        $this->model = $model ?? AiManager::settingValue('gemini_model', (string) config('ai.providers.gemini.model', 'gemini-2.0-flash'));
+        $this->model = $model ?? AiManager::settingValue('gemini_model', (string) config('ai.providers.gemini.model', ''));
         $this->timeout = (int) config('ai.timeout', 30);
     }
 
@@ -32,8 +31,8 @@ class GeminiProvider implements AiProviderInterface
      */
     public function chat(string $prompt, array $context = [], string $systemPrompt = ''): string
     {
-        if ($this->apiKey === '') {
-            throw new RuntimeException('Gemini provider API key is not configured.');
+        if ($this->baseUrl === '' || $this->apiKey === '' || $this->model === '') {
+            throw new RuntimeException('Native REST LLM provider is missing base URL, model, or API key.');
         }
 
         $contents = [];
@@ -60,17 +59,19 @@ class GeminiProvider implements AiProviderInterface
             ];
         }
 
+        $resolvedUrl = AiManager::resolveNetworkUrl($this->baseUrl);
+
         $response = Http::withHeaders(['x-goog-api-key' => $this->apiKey])
             ->timeout($this->timeout)
-            ->post("{$this->baseUrl}/models/{$this->model}:generateContent", $payload);
+            ->post("{$resolvedUrl}/models/{$this->model}:generateContent", $payload);
 
         if ($response->failed()) {
-            throw new RuntimeException("Gemini API request failed with HTTP {$response->status()}.");
+            throw new RuntimeException("Native REST LLM request failed with HTTP {$response->status()}.");
         }
 
         $text = $response->json('candidates.0.content.parts.0.text');
         if (! is_string($text) || trim($text) === '') {
-            throw new RuntimeException('Gemini returned an empty response payload.');
+            throw new RuntimeException('Native REST LLM returned an empty response payload.');
         }
 
         return trim($text);
@@ -89,6 +90,6 @@ class GeminiProvider implements AiProviderInterface
 
     public function name(): string
     {
-        return 'Gemini';
+        return AiManager::settingValue('gemini_provider_name', 'Gemini');
     }
 }

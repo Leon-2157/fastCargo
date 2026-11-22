@@ -7,10 +7,8 @@ use App\Modules\Shared\AI\Contracts\AiProviderInterface;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
-/**
- * Provider AI kustom (kompatibel dengan OpenAI Chat Completions API).
- */
-class CustomAiProvider implements AiProviderInterface
+// OpenAI Chat Completions compatible AI provider.
+class OpenAiCompatibleProvider implements AiProviderInterface
 {
     private string $baseUrl;
 
@@ -30,7 +28,7 @@ class CustomAiProvider implements AiProviderInterface
     ) {
         $this->baseUrl = rtrim($baseUrl ?? AiManager::settingValue('custom_ai_base_url', (string) config('ai.providers.custom.base_url', '')), '/');
         $this->apiKey = $apiKey ?? AiManager::settingValue('custom_ai_api_key', (string) config('ai.providers.custom.api_key', ''));
-        $this->model = $model ?? AiManager::settingValue('custom_ai_model', (string) config('ai.providers.custom.model', 'ag/gemini-3.8-flash-low'));
+        $this->model = $model ?? AiManager::settingValue('custom_ai_model', (string) config('ai.providers.custom.model', ''));
         $this->timeout = (int) config('ai.timeout', 30);
     }
 
@@ -40,7 +38,7 @@ class CustomAiProvider implements AiProviderInterface
     public function chat(string $prompt, array $context = [], string $systemPrompt = ''): string
     {
         if ($this->baseUrl === '' || $this->apiKey === '') {
-            throw new RuntimeException('Custom AI provider is missing base URL or API key.');
+            throw new RuntimeException('OpenAI-compatible provider is missing base URL or API key.');
         }
 
         $messages = [];
@@ -84,7 +82,7 @@ class CustomAiProvider implements AiProviderInterface
             ->post("{$resolvedUrl}/chat/completions", $payload);
 
         if ($response->failed()) {
-            throw new RuntimeException("Custom AI request failed with HTTP {$response->status()}.");
+            throw new RuntimeException("OpenAI-compatible request failed with HTTP {$response->status()}.");
         }
 
         $content = $response->json('choices.0.message.content');
@@ -97,7 +95,7 @@ class CustomAiProvider implements AiProviderInterface
             return $streamed;
         }
 
-        throw new RuntimeException('Custom AI returned an empty response payload.');
+        throw new RuntimeException('OpenAI-compatible provider returned an empty response payload.');
     }
 
     /**
@@ -113,7 +111,7 @@ class CustomAiProvider implements AiProviderInterface
 
     public function name(): string
     {
-        return AiManager::settingValue('custom_ai_provider_name', 'Custom AI');
+        return AiManager::settingValue('custom_ai_provider_name', (string) config('ai.providers.custom.name', 'Custom AI'));
     }
 
     private function parseSseFallback(string $body): ?string

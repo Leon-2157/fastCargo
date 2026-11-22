@@ -1,13 +1,14 @@
 <?php
 
-namespace App\Http\Controllers\Api;
+namespace App\Modules\Shared\Controllers;
 
 use App\Jobs\SendWhatsAppNotification;
 use App\Modules\Shared\AI\AiManager;
-use App\Modules\Shared\AI\Providers\CustomAiProvider;
-use App\Modules\Shared\AI\Providers\GeminiProvider;
+use App\Modules\Shared\AI\Providers\NativeRestLlmProvider;
+use App\Modules\Shared\AI\Providers\OpenAiCompatibleProvider;
 use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Models\OpsCargoBooking;
+use App\Modules\Shared\Services\PublicPortalContextService;
 use App\Modules\Shared\WhatsApp\WaGatewayClient;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
 use Illuminate\Http\JsonResponse;
@@ -19,9 +20,7 @@ use Throwable;
 
 class WaGatewayWebhookController extends Controller
 {
-    /**
-     * Handle status update callback dari waG (atau delegasikan jika payload pesan masuk).
-     */
+    // Process connection state updates from waG or delegate incoming chat messages.
     public function handle(Request $request): JsonResponse
     {
         if ($request->filled('message') && ($request->filled('sender') || $request->filled('from'))) {
@@ -49,9 +48,7 @@ class WaGatewayWebhookController extends Controller
         return response()->json(['status' => 'ok']);
     }
 
-    /**
-     * Handle incoming WhatsApp customer message / bot tracking query dari wa-gateway webhook forwarder.
-     */
+    // Answer incoming customer WhatsApp messages and tracking queries with idempotency protection.
     public function handleIncoming(Request $request): JsonResponse
     {
         $rawSender = (string) ($request->input('sender') ?? $request->input('from') ?? '');
@@ -123,8 +120,8 @@ class WaGatewayWebhookController extends Controller
             try {
                 $aiReply = $waAi->chat($message, ['channel' => 'whatsapp_bot'], $systemPrompt);
             } catch (Throwable $chatError) {
-                if ($waAi instanceof CustomAiProvider && AiManager::canFallbackToGemini()) {
-                    $aiReply = (new GeminiProvider)->chat($message, ['channel' => 'whatsapp_bot'], $systemPrompt);
+                if ($waAi instanceof OpenAiCompatibleProvider && AiManager::canFallbackToGemini()) {
+                    $aiReply = (new NativeRestLlmProvider)->chat($message, ['channel' => 'whatsapp_bot'], $systemPrompt);
                 } else {
                     throw $chatError;
                 }
@@ -155,9 +152,11 @@ class WaGatewayWebhookController extends Controller
             ->first();
 
         if (! $booking) {
+            $exampleWaybill = PublicPortalContextService::demoTrackingNumber() ?? 'RPN-YYYYMMDD-001';
+
             return "*[FastCargo Tracking]*\n"
                 ."Waybill *{$trackingNumber}* was not found.\n"
-                .'Please double-check your tracking code (example: RPN-20261106-001).';
+                ."Please double-check your tracking code (example: {$exampleWaybill}).";
         }
 
         $origin = $booking->route?->originPort?->name ?? ($booking->route?->origin_port_id ?? 'Origin');
@@ -176,9 +175,11 @@ class WaGatewayWebhookController extends Controller
 
     private function helpMenuReply(): string
     {
+        $exampleWaybill = PublicPortalContextService::demoTrackingNumber() ?? 'RPN-YYYYMMDD-001';
+
         return "*FastCargo Automated Assistant*\n"
             ."Send a waybill number to check shipment status:\n"
-            ."- Example: *TRACK RPN-20261106-001*\n"
+            ."- Example: *TRACK {$exampleWaybill}*\n"
             ."- Or ask any question about ASEAN sea/air/land freight & customs.\n"
             .'Portal: '.rtrim((string) config('app.portal_urls.landing', 'http://fastcargo.local:8080'), '/');
     }

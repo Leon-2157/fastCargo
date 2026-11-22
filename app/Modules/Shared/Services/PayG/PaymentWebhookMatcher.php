@@ -1,0 +1,150 @@
+<?php
+
+namespace App\Modules\Shared\Services\PayG;
+
+use App\Jobs\SendWhatsAppNotification;
+use App\Modules\Operator\Services\LegExecutionService;
+use App\Modules\Shared\Models\AdmInvoice;
+use App\Modules\Shared\Models\PaymentTransaction;
+use App\Modules\Shared\Models\User;
+use App\Modules\Shared\Services\EscrowSettlementService;
+use App\Modules\Shared\Services\UnpaidBookingExpirationService;
+use App\Modules\Shared\WhatsApp\WaNotificationService;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
+
+class PaymentWebhookMatcher
+{
+    public function __construct(
+        protected EscrowSettlementService $escrowService,
+    ) {}
+
+    /**
+     * Process settlement of a transaction within a DB transaction and fund escrow.
+     *
+     * @param  array<string, mixed>  $gatewayData
+     * @return array{success: bool, message: string, invoice?: AdmInvoice, transaction?: PaymentTransaction}
+     */
+    public function processSettlement(string $transactionRef, array $gatewayData = []): array
+    {
+        return DB::transaction(function () use ($transactionRef, $gatewayData) {
+            $transaction = PaymentTransaction::where('transaction_ref', $transactionRef)->first();
+            if (! $transaction) {
+                return ['success' => false, 'message' => "Transaction {$transactionRef} not found."];
+            }
+
+            if ($transaction->payment_status === 'SETTLEMENT') {
+                return [
+                    'success' => true,
+                    'message' => 'Transaction already settled.',
+                    'invoice' => AdmInvoice::with('booking')->find($transaction->invoice_id),
+                    'transaction' => $transaction,
+                ];
+            }
+
+            $invoice = AdmInvoice::with('booking')->find($transaction->invoice_id);
+            if ($invoice && ($invoice->isRefundedOrPartial() || $invoice->payment_status === AdmInvoice::STATUS_CANCELLED)) {
+                return [
+                    'success' => false,
+                    'message' => "Invoice {$invoice->invoice_number} is {$invoice->payment_status} and cannot be settled.",
+                ];
+            }
+
+            if ($invoice && app(UnpaidBookingExpirationService::class)->cancelIfExpired($invoice)) {
+                return [
+                    'success' => false,
+                    'message' => 'Invoice expired and cancelled after the 24-hour payment window.',
+                ];
+            }
+
+            $now = now();
+            $transaction->update([
+                'payment_status' => 'SETTLEMENT',
+                'paid_at' => $now,
+                'raw_gateway_payload' => array_merge($transaction->raw_gateway_payload ?? [], $gatewayData, [
+                    'settled_at' => $now->toIso8601String(),
+                ]),
+            ]);
+
+            if ($invoice) {
+                $invoice->update([
+                    'payment_status' => 'PAID_SETTLED',
+                    'paid_at' => $now,
+                ]);
+
+                $this->escrowService->fundEscrowFromPaidInvoice($invoice);
+
+                if ($invoice->booking) {
+                    WaNotificationService::notifyCountryPreAlert($invoice->booking);
+                    $bookingForChain = $invoice->booking;
+                    DB::afterCommit(fn () => app(LegExecutionService::class)->autoStartBooking($bookingForChain));
+                }
+
+                $payer = User::find($transaction->payer_user_id);
+                if ($payer && ! empty($payer->phone)) {
+                    $channelLabel = $transaction->payment_channel ?? 'QRIS';
+                    $waMsg = "*[FastCargo Payment Settlement]*\n\n"
+                        ."Hello {$payer->name},\n"
+                        .'Your payment of *IDR '.number_format((float) $transaction->amount, 0, ',', '.').'* '
+                        ."via *PayG ({$channelLabel})* for invoice *#{$invoice->invoice_number}* has been confirmed!\n\n"
+                        ."Funds are securely held in the FastCargo ASEAN Escrow Ledger and will be released to the operating hub across shipment milestones.\n\n"
+                        .'Track shipment: '.url('/track/'.($invoice->booking?->tracking_number ?? ''));
+
+                    SendWhatsAppNotification::dispatch($payer->phone, $waMsg, 'payment_settlement');
+                }
+            }
+
+            return [
+                'success' => true,
+                'message' => 'Payment settled and escrow funded successfully.',
+                'invoice' => $invoice,
+                'transaction' => $transaction,
+            ];
+        });
+    }
+
+    /**
+     * Query pending 24h transactions for unpaid invoices matching an exact integer IDR amount.
+     *
+     * @return Collection<int, PaymentTransaction>
+     */
+    public function findPendingTransactionsByAmount(int $amount, bool $lockForUpdate = false): Collection
+    {
+        $query = $this->pendingAmountBaseQuery($amount)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+
+        if ($lockForUpdate) {
+            $query->lockForUpdate();
+        }
+
+        return $query->get();
+    }
+
+    public function countDistinctPendingInvoicesByAmount(int $amount): int
+    {
+        return $this->pendingAmountBaseQuery($amount)
+            ->distinct('invoice_id')
+            ->count('invoice_id');
+    }
+
+    /**
+     * @return Builder<PaymentTransaction>
+     */
+    private function pendingAmountBaseQuery(int $amount): Builder
+    {
+        return PaymentTransaction::query()
+            ->where('payment_status', PaymentTransaction::STATUS_PENDING)
+            ->where('amount', (float) $amount)
+            ->where('created_at', '>=', now()->subHours(24))
+            ->whereHas('invoice', static function (Builder $query): void {
+                $query->whereNotIn('payment_status', [
+                    AdmInvoice::STATUS_PAID_SETTLED,
+                    AdmInvoice::STATUS_CANCELLED,
+                    AdmInvoice::STATUS_REFUNDED,
+                    AdmInvoice::STATUS_PARTIALLY_REFUNDED,
+                ]);
+            });
+    }
+}
