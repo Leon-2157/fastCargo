@@ -206,10 +206,20 @@
       }
     }
 
+    function bootCustomerFleetGlobe() {
+      if (window.FastCargoMapsCore) {
+        initCustomerFleetGlobe();
+      } else if (window.FastCargo && typeof window.FastCargo.onMapsReady === 'function') {
+        window.FastCargo.onMapsReady(initCustomerFleetGlobe);
+      } else {
+        document.addEventListener('fastcargo:maps-ready', initCustomerFleetGlobe, { once: true });
+      }
+    }
+
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', initCustomerFleetGlobe);
+      document.addEventListener('DOMContentLoaded', bootCustomerFleetGlobe);
     } else {
-      initCustomerFleetGlobe();
+      bootCustomerFleetGlobe();
     }
   })();
 </script>

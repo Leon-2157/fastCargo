@@ -16,7 +16,7 @@
   $customerPortalUrl = rtrim((string) config('app.portal_urls.customer', 'http://customer.fastcargo.local:8080'), '/');
 @endphp
 
-<body id="top" class="bg-canvas text-ink-primary min-h-dvh flex flex-col antialiased selection:bg-cyan-glow/30 selection:text-ink-primary @yield('body-class')">
+<body id="top" @yield('body-attrs') class="bg-canvas text-ink-primary min-h-dvh flex flex-col antialiased selection:bg-cyan-glow/30 selection:text-ink-primary @yield('body-class')">
   <a class="skip-link sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-surface-0 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-cyan-glow focus:ring-2 focus:ring-cyan-glow" href="#main">
     Skip to content
   </a>

@@ -11,7 +11,7 @@
   @stack('styles')
 </head>
 
-<body class="fc-orbital-grid fc-radar-mesh bg-canvas text-ink-primary min-h-dvh flex flex-col justify-center antialiased selection:bg-cyan-glow/30 selection:text-ink-primary">
+<body data-global-starfield class="fc-orbital-grid fc-radar-mesh bg-canvas text-ink-primary min-h-dvh flex flex-col justify-center antialiased selection:bg-cyan-glow/30 selection:text-ink-primary">
   <a
     href="#main"
     class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-surface-0 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-cyan-glow focus:ring-2 focus:ring-cyan-glow"

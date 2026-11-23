@@ -1,6 +1,7 @@
 @extends('layouts.landing')
 
 @section('title', 'Shipment Tracking #' . $booking->tracking_number . ' — FastCargo')
+@section('body-attrs', 'data-global-starfield')
 @section('body-class', 'page-dark')
 @section('header-class', 'site-header--solid')
 

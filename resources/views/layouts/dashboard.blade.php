@@ -20,7 +20,7 @@
       : false;
 @endphp
 
-<body id="page-top" class="bg-canvas text-ink-primary min-h-dvh antialiased selection:bg-cyan-glow/30 selection:text-ink-primary">
+<body id="page-top" data-global-starfield class="bg-canvas text-ink-primary min-h-dvh antialiased selection:bg-cyan-glow/30 selection:text-ink-primary">
   <a
     href="#main"
     class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-surface-0 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-cyan-glow focus:ring-2 focus:ring-cyan-glow"
@@ -28,7 +28,7 @@
     Skip to main content
   </a>
 
-  <div id="wrapper" class="flex min-h-dvh w-full overflow-x-clip">
+  <div id="wrapper" class="relative z-10 flex min-h-dvh w-full overflow-x-clip">
     <x-layout.sidebar-nav :role="$currentRole" :is-country-operator="$isCountryOperator" />
 
     <div id="content-wrapper" class="flex-1 flex flex-col min-w-0 min-h-dvh">

@@ -240,10 +240,20 @@
       window.addEventListener('resize', function () { map.resize(); });
     }
 
+    function bootOperatorFleetGlobe() {
+      if (window.FastCargoMapsCore) {
+        initOperatorFleetGlobe();
+      } else if (window.FastCargo && typeof window.FastCargo.onMapsReady === 'function') {
+        window.FastCargo.onMapsReady(initOperatorFleetGlobe);
+      } else {
+        document.addEventListener('fastcargo:maps-ready', initOperatorFleetGlobe, { once: true });
+      }
+    }
+
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', initOperatorFleetGlobe);
+      document.addEventListener('DOMContentLoaded', bootOperatorFleetGlobe);
     } else {
-      initOperatorFleetGlobe();
+      bootOperatorFleetGlobe();
     }
   })();
 </script>
