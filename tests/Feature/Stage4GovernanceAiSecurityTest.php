@@ -2,20 +2,28 @@
 
 namespace Tests\Feature;
 
+use App\Modules\Shared\AI\AiLiveContextResolver;
+use App\Modules\Shared\AI\AiManager;
+use App\Modules\Shared\AI\AiQuotaGuard;
+use App\Modules\Shared\Livewire\AiChatWidget;
 use App\Modules\Shared\Models\AdmEscrowLedger;
 use App\Modules\Shared\Models\AdmLegPayout;
+use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Models\CargoInspectionPhoto;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsIncidentEscalation;
 use App\Modules\Shared\Models\Route;
 use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Services\Routing\RouteTariffCalculator;
+use App\Modules\Shared\Services\Routing\SmartRerouteService;
 use App\Notifications\ShipmentStatusNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
 use Tests\TestCase;
 
 class Stage4GovernanceAiSecurityTest extends TestCase
@@ -105,6 +113,79 @@ class Stage4GovernanceAiSecurityTest extends TestCase
         $this->assertStringContainsString('BANK-4832', $csv);
         $pdf = $this->get("$host/reports/export-pdf")->assertOk()->assertHeader('content-type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
+    }
+
+    public function test_ai_context_and_chat_are_isolated_by_customer(): void
+    {
+        $this->seed();
+        $owner = User::factory()->create(['user_type' => 'RETAIL_CUSTOMER', 'status' => 'ACTIVE']);
+        $other = User::factory()->create(['user_type' => 'RETAIL_CUSTOMER', 'status' => 'ACTIVE']);
+        $ownBooking = $this->booking($owner);
+        $otherBooking = $this->booking($other);
+        $context = app(AiLiveContextResolver::class);
+        $facts = $context->resolve("$ownBooking->tracking_number $otherBooking->tracking_number", $owner, 'customer');
+        $this->assertSame([$ownBooking->tracking_number], array_column($facts['shipments'], 'waybill'));
+
+        AdmSystemSetting::set('ai_provider', 'custom');
+        AdmSystemSetting::set('custom_ai_base_url', 'https://ai.fastcargo.test/v1');
+        AdmSystemSetting::set('custom_ai_api_key', 'fixture-key');
+        AdmSystemSetting::set('custom_ai_model', 'fixture-model');
+        AiManager::reset();
+        Http::fake(['*' => Http::response([
+            'choices' => [['message' => ['content' => 'Your shipment is moving.']]],
+        ])]);
+
+        $livewire = Livewire::actingAs($owner, 'customer');
+        $livewire->test(AiChatWidget::class)
+            ->set('userMessage', $ownBooking->tracking_number)->call('sendMessage')->assertSee('Your shipment is moving.');
+        $this->assertDatabaseCount('ai_chat_messages', 2);
+        $livewire->test(AiChatWidget::class)->call('toggleChat')->assertSee('Your shipment is moving.')->call('clearChat');
+        $this->assertDatabaseCount('ai_chat_messages', 0);
+    }
+
+    public function test_ai_quota_separates_users_and_records_latency(): void
+    {
+        AdmSystemSetting::set('ai_rate_limit_per_min', 2);
+        AdmSystemSetting::set('ai_quota_customer_daily', 2);
+        $quota = app(AiQuotaGuard::class);
+        $this->assertTrue($quota->allow('customer', 'first'));
+        $this->assertTrue($quota->allow('customer', 'first'));
+        $this->assertFalse($quota->allow('customer', 'first'));
+        $this->assertTrue($quota->allow('customer', 'second'));
+        $this->travel(2)->minutes();
+        $this->assertFalse($quota->allow('customer', 'first'));
+        $this->assertTrue($quota->allow('admin', 'first'));
+        $quota->record(100, true);
+        $quota->record(200, false);
+        $this->assertSame(150, $quota->metrics()['average_latency_ms']);
+    }
+
+    public function test_smart_reroute_replaces_only_unstarted_legs(): void
+    {
+        $this->seed();
+        $user = $this->asAdmin();
+        $booking = $this->booking(User::factory()->create());
+        $direct = Route::where('origin_port_id', 'IDJKT')->where('destination_port_id', 'SGSIN')->where('transport_mode', 'SEA')->firstOrFail();
+        $first = Route::create(['origin_port_id' => 'IDJKT', 'destination_port_id' => 'IDMED', 'transport_mode' => 'SEA', 'estimated_transit_hours' => 12]);
+        $second = Route::where('origin_port_id', 'IDMED')->where('destination_port_id', 'SGSIN')->where('transport_mode', 'SEA')->firstOrFail();
+        $leg = $booking->shipmentLegs()->create([
+            'sequence_order' => 1, 'leg_type' => 'INTERNATIONAL_LINEHAUL', 'transport_mode' => 'SEA',
+            'from_hub_id' => 'IDJKT', 'to_hub_id' => 'SGSIN', 'leg_fee_idr' => 500000,
+        ]);
+        Http::fake();
+        $service = app(SmartRerouteService::class);
+        $options = $service->recommend($booking, null, $direct->id, 'admin', $user->id)['options'];
+        $option = collect($options)->first(fn ($entry) => $entry['route_ids'] === [$first->id, $second->id]);
+        $this->assertNotNull($option);
+        $incident = $booking->customerClaims()->create([
+            'incident_ticket_no' => 'CLM-REROUTE-001', 'reported_by_role' => 'CUSTOMER', 'incident_type' => 'CUSTOMER_CLAIM',
+        ]);
+        $this->post("http://admin.fastcargo.local/incidents/$incident->id/reroute", [
+            'excluded_route' => $direct->id, 'choice' => $option['choice'], 'confirm' => '1',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertModelMissing($leg);
+        $this->assertSame(['IDMED', 'SGSIN'], $booking->shipmentLegs()->orderBy('sequence_order')->pluck('to_hub_id')->all());
+        $this->assertDatabaseHas('adm_immutable_audit_trails', ['action' => 'SHIPMENT_REROUTED', 'target_id' => $booking->id]);
     }
 
     private function asAdmin(): User

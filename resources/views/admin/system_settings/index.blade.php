@@ -27,6 +27,7 @@
 
         <div class="grid grid-cols-1 xl:grid-cols-2 gap-5 items-start min-w-0">
             @include('admin.system_settings.partials.llm-card')
+            @include('admin.system_settings.partials.ai-quota')
             @include('admin.system_settings.partials.whatsapp-card')
             @include('admin.system_settings.partials.payment-card')
             @include('admin.system_settings.partials.mail-card')

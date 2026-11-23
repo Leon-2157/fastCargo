@@ -23,6 +23,7 @@ use App\Modules\Operator\Controllers\ScannerLookupController;
 use App\Modules\Operator\Controllers\TrackingOpsController;
 use App\Modules\Shared\Controllers\CargoPhotoController;
 use App\Modules\Shared\Controllers\NotificationController;
+use App\Modules\Shared\Controllers\SmartRerouteController;
 use App\Modules\Shared\Controllers\TwoFactorResetController;
 use Illuminate\Support\Facades\Route;
 
@@ -143,6 +144,7 @@ Route::middleware(['auth:operator', 'operator.2fa.verified'])->group(function ()
 
         Route::prefix('fallback')->name('fallback.')->group(function () {
             Route::get('/', [CountryFallbackController::class, 'index'])->name('index');
+            Route::post('/{booking}/reroute', [SmartRerouteController::class, 'forFallback'])->name('reroute');
             Route::post('/{booking}/approve', [CountryFallbackController::class, 'approveBooking'])->name('approve');
             Route::post('/{booking}/event', [CountryFallbackController::class, 'addTrackingEvent'])->name('event');
             Route::post('/legs/{leg}/dispatch', [LegDispatchController::class, 'dispatch'])->name('legs.dispatch');

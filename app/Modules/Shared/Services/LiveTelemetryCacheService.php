@@ -67,6 +67,11 @@ class LiveTelemetryCacheService
         return $results;
     }
 
+    public function forgetBooking(string $bookingId): void
+    {
+        Cache::forget($this->bookingCacheKey($bookingId));
+    }
+
     private function bookingCacheKey(string $bookingId): string
     {
         return "live_telemetry:booking:{$bookingId}";

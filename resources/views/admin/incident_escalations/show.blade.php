@@ -46,6 +46,11 @@
     </div>
   </div>
 
+  @if ($incident->cargoBooking)
+    <x-operations.smart-reroute :booking="$incident->cargoBooking" :preview="route('admin.incidents.show', $incident)"
+      :apply="route('admin.incidents.reroute', $incident)" :recommendations="$recommendations" />
+  @endif
+
   @if ($incident->reported_by_role === 'CUSTOMER')
     <x-ui.card title="Customer Claim" icon="alert">
       <p class="text-sm font-semibold">{{ ucfirst(strtolower($incident->claim_category)) }}</p>

@@ -32,6 +32,14 @@
     </x-ui.alert>
   @endif
 
+  @if ($errors->any())
+    <x-ui.alert type="danger">{{ $errors->first() }}</x-ui.alert>
+  @endif
+  @if ($rerouteBooking)
+    <x-operations.smart-reroute :booking="$rerouteBooking" :preview="route('operator.country.fallback.index')"
+      :apply="route('operator.country.fallback.reroute', $rerouteBooking)" :recommendations="$recommendations" fallback />
+  @endif
+
   <x-ui.card title="Assigned Fallback Shipments" icon="clipboard" padding="p-4 sm:p-5">
     @if($fallbackBookings->isEmpty())
       <x-ui.empty-state
@@ -80,6 +88,7 @@
               </div>
             </td>
             <td class="text-right">
+              <x-ui.button :href="route('operator.country.fallback.index', ['reroute_booking' => $booking->id])" variant="secondary" size="sm">Alternate Routes</x-ui.button>
               @if($booking->cargo_status === 'DRAFT')
                 <form method="POST" action="{{ route('operator.country.fallback.approve', $booking->id) }}" class="inline-flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
                   @csrf

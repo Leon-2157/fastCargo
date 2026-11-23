@@ -7,6 +7,7 @@ use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsIncidentEscalation;
 use App\Modules\Shared\Services\AuditLogService;
 use App\Modules\Shared\Services\EscrowSettlementService;
+use App\Modules\Shared\Services\Routing\SmartRerouteService;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -75,7 +76,7 @@ class IncidentReviewController extends Controller
     /**
      * Inspect a specific incident escalation ticket.
      */
-    public function show(string $id): View
+    public function show(Request $request, string $id, SmartRerouteService $reroute): View
     {
         $incident = OpsIncidentEscalation::with([
             'cargoBooking.originHub',
@@ -89,9 +90,15 @@ class IncidentReviewController extends Controller
             'reporter.user',
         ])->findOrFail($id);
 
+        $rerouteData = $request->validate(['excluded_hub' => 'nullable|string|exists:ports,id', 'excluded_route' => 'nullable|uuid|exists:routes,id']);
+        $recommendations = $request->boolean('reroute') && $incident->cargoBooking
+            ? $reroute->recommend($incident->cargoBooking, $rerouteData['excluded_hub'] ?? null, $rerouteData['excluded_route'] ?? null, 'admin', $request->user('admin')->id)
+            : null;
+
         return view('admin.incident_escalations.show', [
             'role' => 'admin',
             'incident' => $incident,
+            'recommendations' => $recommendations,
         ]);
     }
 

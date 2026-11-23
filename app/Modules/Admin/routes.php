@@ -17,6 +17,7 @@ use App\Modules\Admin\Controllers\UserManagementController;
 use App\Modules\Admin\Controllers\WaGatewayController;
 use App\Modules\Shared\Controllers\CargoPhotoController;
 use App\Modules\Shared\Controllers\NotificationController;
+use App\Modules\Shared\Controllers\SmartRerouteController;
 use App\Modules\Shared\Controllers\TwoFactorResetController;
 use Illuminate\Support\Facades\Route;
 
@@ -101,6 +102,7 @@ Route::middleware(['auth:admin', 'admin.2fa.verified'])->group(function () {
     Route::prefix('incidents')->name('admin.incidents.')->group(function () {
         Route::get('/', [IncidentReviewController::class, 'index'])->name('index');
         Route::get('/{incident}', [IncidentReviewController::class, 'show'])->name('show');
+        Route::post('/{incident}/reroute', [SmartRerouteController::class, 'forIncident'])->name('reroute');
         Route::post('/{incident}/approve', [IncidentReviewController::class, 'approve'])->name('approve');
         Route::post('/{incident}/refund', [IncidentReviewController::class, 'approveRefund'])->name('refund');
         Route::post('/{incident}/demurrage', [IncidentReviewController::class, 'authorizeDemurrage'])->name('demurrage');

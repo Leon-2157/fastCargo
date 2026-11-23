@@ -37,6 +37,20 @@ class AiManager
         return static::resolveChannelProvider($setting);
     }
 
+    public static function chatForWhatsApp(string $prompt, array $context, string $systemPrompt): ?string
+    {
+        $provider = static::forWhatsApp();
+        try {
+            return $provider?->chat($prompt, $context, $systemPrompt);
+        } catch (Throwable $error) {
+            if ($provider instanceof OpenAiCompatibleProvider && static::canFallbackToGemini()) {
+                return (new NativeRestLlmProvider)->chat($prompt, $context, $systemPrompt);
+            }
+
+            throw $error;
+        }
+    }
+
     public static function forEmail(): ?AiProviderInterface
     {
         $setting = trim(static::settingValue('mail_ai_provider', 'default'));

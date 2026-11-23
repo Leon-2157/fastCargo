@@ -9,6 +9,7 @@ use App\Modules\Shared\Models\OpsTrackingEvent;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Services\EscrowSettlementService;
 use App\Modules\Shared\Services\Maps\BaseMapBuilder;
+use App\Modules\Shared\Services\Routing\SmartRerouteService;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -20,7 +21,7 @@ class CountryFallbackController extends Controller
 {
     public function __construct(private readonly EscrowSettlementService $escrowService) {}
 
-    public function index(): View
+    public function index(Request $request, SmartRerouteService $reroute): View
     {
         $user = Auth::guard('operator')->user();
         $profile = $user->operatorProfile;
@@ -60,12 +61,21 @@ class CountryFallbackController extends Controller
             ->orderBy('sequence_order')
             ->get();
 
+        $filters = $request->validate(['reroute_booking' => 'nullable|uuid', 'excluded_hub' => 'nullable|string|exists:ports,id', 'excluded_route' => 'nullable|uuid|exists:routes,id']);
+        $rerouteBooking = isset($filters['reroute_booking']) ? OpsCargoBooking::paidSettled()
+            ->where('assigned_operator_id', $profile->id)->findOrFail($filters['reroute_booking']) : null;
+        $recommendations = $rerouteBooking && $request->boolean('reroute')
+            ? $reroute->recommend($rerouteBooking, $filters['excluded_hub'] ?? null, $filters['excluded_route'] ?? null, 'operator', $user->id)
+            : null;
+
         return view('operator.country.shipment_legs.fallback', [
             'role' => 'operator',
             'profile' => $profile,
             'countryCode' => $countryCode,
             'fallbackBookings' => $fallbackBookings,
             'fallbackLegs' => $fallbackLegs,
+            'rerouteBooking' => $rerouteBooking,
+            'recommendations' => $recommendations,
             'uncoveredHubs' => $uncoveredHubs,
         ]);
     }

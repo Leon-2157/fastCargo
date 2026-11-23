@@ -5,9 +5,11 @@ namespace App\Modules\Shared\Services\Routing;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\Port;
+use App\Modules\Shared\Models\Route;
 use App\Modules\Shared\Services\Maps\BaseMapBuilder;
 use App\Modules\Shared\Services\RoutingEngineService;
 use Illuminate\Validation\ValidationException;
+use SplPriorityQueue;
 
 class CorridorGraphResolver
 {
@@ -181,6 +183,56 @@ class CorridorGraphResolver
             (float) $gw->latitude,
             (float) $gw->longitude
         ))->first();
+    }
+
+    public function alternatePaths(string $origin, string $destination, array $excludedHubs, array $excludedRoutes, array $modes): array
+    {
+        if ($origin === $destination || array_intersect([$origin, $destination], $excludedHubs)) {
+            return [];
+        }
+
+        $allowedPorts = Port::activeApproved()->whereNotIn('id', $excludedHubs)->pluck('id');
+        $edges = Route::where('is_active', true)
+            ->whereIn('origin_port_id', $allowedPorts)->whereIn('destination_port_id', $allowedPorts)
+            ->whereIn('transport_mode', $modes)->whereNotIn('id', $excludedRoutes)->orderBy('id')->get()
+            ->groupBy('origin_port_id');
+
+        $queue = new SplPriorityQueue;
+        $queue->insert(['hub' => $origin, 'hours' => 0, 'hubs' => [$origin], 'edges' => []], [0, 0]);
+        $paths = [];
+        $popped = 0;
+        $sequence = 0;
+        while (! $queue->isEmpty() && count($paths) < 3 && ++$popped <= 3000) {
+            $path = $queue->extract();
+            if ($path['hub'] === $destination) {
+                $paths[] = $path;
+
+                continue;
+            }
+            if (count($path['edges']) >= 6) {
+                continue;
+            }
+
+            foreach ($edges->get($path['hub'], []) as $edge) {
+                if (in_array($edge->destination_port_id, $path['hubs'], true)) {
+                    continue;
+                }
+                $hours = $path['hours'] + self::corridorHours($edge);
+                $queue->insert([
+                    'hub' => $edge->destination_port_id,
+                    'hours' => $hours,
+                    'hubs' => [...$path['hubs'], $edge->destination_port_id],
+                    'edges' => [...$path['edges'], $edge],
+                ], [-$hours, --$sequence]);
+            }
+        }
+
+        return $paths;
+    }
+
+    public static function corridorHours(Route $route): int
+    {
+        return max(1, (int) ($route->estimated_transit_hours ?? 24 * $route->transit_days));
     }
 
     public function resolveServiceableParent(Port $hub): ?Port

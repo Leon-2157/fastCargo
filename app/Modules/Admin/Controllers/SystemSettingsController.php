@@ -5,6 +5,7 @@ namespace App\Modules\Admin\Controllers;
 use App\Modules\Admin\Services\Settings\AiSettingsManager;
 use App\Modules\Admin\Services\Settings\MailSettingsManager;
 use App\Modules\Admin\Services\Settings\PaymentSettingsManager;
+use App\Modules\Shared\AI\AiQuotaGuard;
 use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Services\AuditLogService;
 use App\Modules\Shared\WhatsApp\WaGatewayClient;
@@ -13,6 +14,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Cache;
 
 class SystemSettingsController extends Controller
 {
@@ -25,13 +27,14 @@ class SystemSettingsController extends Controller
         private readonly MailSettingsManager $mailSettings,
     ) {}
 
-    public function index(): View
+    public function index(AiQuotaGuard $quota): View
     {
         $ai = $this->aiSettings->buildConfig();
         $payg = $this->paymentSettings->buildConfig();
 
         return view('admin.system_settings.index', [
             'role' => 'admin',
+            'aiQuotaLimits' => $quota->limits(),
             'settings' => AdmSystemSetting::all()->keyBy('key'),
             'aiConfig' => $ai['aiConfig'],
             'aiModelsRegistry' => $ai['aiModelsRegistry'],
@@ -50,6 +53,9 @@ class SystemSettingsController extends Controller
     public function update(Request $request): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
+            'ai_rate_limit_per_min' => ['sometimes', 'required', 'integer', 'between:1,1000'],
+            'ai_quota_customer_daily' => ['sometimes', 'required', 'integer', 'between:1,100000'],
+            'ai_quota_operator_daily' => ['sometimes', 'required', 'integer', 'between:1,100000'],
             'wa_ai_provider' => ['nullable', 'string', 'regex:/^(default|rest_llm|gemini|custom|disabled|(native_rest_llm|google_gemini_api|openai_compatible)::.+)$/'],
             'mail_ai_provider' => ['nullable', 'string', 'regex:/^(default|rest_llm|gemini|custom|disabled|(native_rest_llm|google_gemini_api|openai_compatible)::.+)$/'],
             'custom_ai_provider_name' => ['nullable', 'string', 'max:120'],
@@ -95,6 +101,9 @@ class SystemSettingsController extends Controller
         $this->aiSettings->syncModelRegistryFromUpdate($validated);
         $this->mailSettings->clearSettingsCaches($validated);
         $this->paymentSettings->syncDaemonSettings($validated);
+        if (array_intersect_key($validated, AiQuotaGuard::SETTINGS)) {
+            Cache::forget('ai_quota:settings');
+        }
         AuditLogService::record('SYSTEM_SETTINGS_UPDATED', 'adm_system_settings', 'platform_config', null, $auditChanges, $request);
 
         return $request->wantsJson()

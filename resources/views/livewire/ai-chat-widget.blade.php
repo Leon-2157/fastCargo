@@ -41,6 +41,9 @@
                         <p class="font-mono text-[10px] text-ink-muted truncate">Engine: {{ $activeEngine }}</p>
                     </div>
                 </div>
+                <div class="flex shrink-0 items-center gap-2">
+                <x-ui.button type="button" variant="secondary" size="sm" wire:click="clearChat"
+                    wire:confirm="Clear this conversation?" wire:loading.attr="disabled">Clear Chat</x-ui.button>
                 <button
                     wire:click="toggleChat"
                     type="button"
@@ -50,6 +53,7 @@
                 >
                     <x-icon name="chevron-down" :size="18" />
                 </button>
+                </div>
             </header>
 
             <div class="flex flex-wrap gap-2 border-b border-border-subtle bg-surface-0/55 px-3.5 py-2.5">
