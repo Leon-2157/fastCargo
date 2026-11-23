@@ -11,16 +11,22 @@
 @endphp
 
 <section
-  {{ $attributes->merge(['class' => 'fc-glass-panel overflow-hidden flex flex-col w-full min-w-0']) }}
+  {{ $attributes->merge(['class' => 'fc-glass-panel fc-spacex-frame overflow-hidden flex flex-col w-full min-w-0']) }}
   aria-label="{{ $title }}"
 >
-  <div class="px-4 py-3 border-b border-border-hairline bg-surface-0/80 flex flex-wrap items-center justify-between gap-2.5">
+  <span class="fc-corner-tl" aria-hidden="true"></span>
+  <span class="fc-corner-tr" aria-hidden="true"></span>
+  <span class="fc-corner-bl" aria-hidden="true"></span>
+  <span class="fc-corner-br" aria-hidden="true"></span>
+
+  <div class="px-4 py-3 border-b border-border-hairline bg-surface-0/70 flex flex-wrap items-center justify-between gap-2.5">
     <div class="flex items-center gap-2 min-w-0">
       <x-icon name="radar" :size="17" class="text-cyan-glow shrink-0" />
       <h2 class="font-display text-sm sm:text-base font-semibold text-ink-primary truncate">{{ $title }}</h2>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
+      <x-ui.badge tone="emerald" size="xs" dot pulse>SAT-LINK // ONLINE</x-ui.badge>
       <x-ui.badge id="liveBookingStatusBadge" :status="$initialStatus" size="sm" dot>
         {{ $statusLabel }}
       </x-ui.badge>
@@ -39,12 +45,19 @@
         tabindex="0"
         aria-label="{{ $title }} interactive 3D corridor map"
       ></div>
+
+      <div class="pointer-events-none absolute inset-3 z-10" aria-hidden="true">
+        <span class="fc-corner-tl"></span>
+        <span class="fc-corner-tr"></span>
+        <span class="fc-corner-bl"></span>
+        <span class="fc-corner-br"></span>
+      </div>
     </div>
 
     <aside
       id="liveTelemetryHud"
       aria-label="Live telemetry readout"
-      class="ais-live-telemetry-hud max-sm:!static max-sm:!w-full max-sm:!rounded-none max-sm:!border-x-0 max-sm:!border-b-0 {{ $showHud ? '' : 'd-none' }}"
+      class="ais-live-telemetry-hud fc-spacex-frame max-sm:!static max-sm:!w-full max-sm:!rounded-none max-sm:!border-x-0 max-sm:!border-b-0 {{ $showHud ? '' : 'd-none' }}"
     >
       <div class="ais-hud-header">
         <h3 class="ais-hud-title flex items-center gap-1.5" id="aisHudTitle">

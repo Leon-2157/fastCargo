@@ -1,25 +1,37 @@
-<x-ui.card icon="radar" title="Live Milestone Progression">
+<x-ui.card icon="radar" title="Flight Trajectory Timeline" telemetryCode="TELEMETRY // MILESTONES">
   <x-slot:actions>
-    <span class="font-mono text-xs text-ink-muted">Timezone: Asia/Jakarta (WIB)</span>
+    <span class="fc-micro-label text-ink-muted">TZ // ASIA/JAKARTA (WIB)</span>
   </x-slot:actions>
 
   @if($booking->trackingEvents->isNotEmpty())
-    <ol class="relative border-l border-cyan-glow/30 ml-3 pl-6 space-y-5" role="list">
+    <ol class="relative ml-3 pl-7 space-y-5 before:content-[''] before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[2px] before:bg-gradient-to-b before:from-cyan-glow before:via-emerald-glow/65 before:to-border-subtle" role="list">
       @foreach($booking->trackingEvents as $index => $ev)
         @php
           $isLatest = ($index === 0);
+          $statusNorm = strtoupper((string) $ev->current_status);
+          $isCompleted = !$isLatest && in_array($statusNorm, ['DELIVERED', 'COMPLETED', 'CLEARED', 'ARRIVED_HUB', 'PAID'], true);
         @endphp
         <li class="relative">
           <span
             aria-hidden="true"
-            class="absolute -left-[33px] top-1 inline-flex h-4 w-4 items-center justify-center rounded-full border {{ $isLatest ? 'border-cyan-glow bg-cyan-deep shadow-glow-cyan' : 'border-cyan-glow/50 bg-surface-0' }}"
+            class="absolute -left-[37px] top-2 inline-flex h-5 w-5 items-center justify-center rounded-full border {{ $isLatest ? 'border-cyan-glow bg-surface-0 shadow-glow-cyan' : ($isCompleted ? 'border-emerald-glow bg-emerald-glow/20' : 'border-border-subtle bg-surface-0/80') }}"
           >
             @if($isLatest)
-              <span class="h-1.5 w-1.5 rounded-full bg-white"></span>
+              <span class="fc-beacon absolute inset-0 rounded-full bg-cyan-glow/75"></span>
+              <span class="relative h-2 w-2 rounded-full bg-cyan-glow"></span>
+            @elseif($isCompleted)
+              <span class="h-2 w-2 rounded-full bg-emerald-glow"></span>
+            @else
+              <span class="h-1.5 w-1.5 rounded-full bg-ink-muted/50"></span>
             @endif
           </span>
 
-          <div class="rounded-xl border p-4 transition {{ $isLatest ? 'border-cyan-glow/45 bg-cyan-glow/10' : 'border-border-subtle bg-surface-2/60' }}">
+          <div class="fc-surface-elevated fc-spacex-frame p-4 transition {{ $isLatest ? 'border-cyan-glow/55 shadow-glow-cyan' : ($isCompleted ? 'border-emerald-glow/30' : 'opacity-85') }}">
+            <span class="fc-corner-tl" aria-hidden="true"></span>
+            <span class="fc-corner-tr" aria-hidden="true"></span>
+            <span class="fc-corner-bl" aria-hidden="true"></span>
+            <span class="fc-corner-br" aria-hidden="true"></span>
+
             <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
               <div class="space-y-1.5 min-w-0">
                 <h3 class="font-display text-sm sm:text-base font-semibold text-ink-primary">

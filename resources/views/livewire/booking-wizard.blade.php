@@ -1,8 +1,8 @@
 @php
-    $stepLabels = [
-        1 => '1. Address',
-        2 => '2. Item Details',
-        3 => '3. Payment',
+    $stepStages = [
+        1 => ['code' => '01 // ROUTE', 'title' => 'Corridor & Hubs'],
+        2 => ['code' => '02 // PAYLOAD', 'title' => 'Manifest & Cargo'],
+        3 => ['code' => '03 // LAUNCH', 'title' => 'Escrow Checkout'],
     ];
     $progressWidthClass = match ($currentStep) {
         1 => 'w-1/3',
@@ -11,17 +11,22 @@
     };
 @endphp
 
-<div id="bookingWizardRoot" class="fc-glass-panel rounded-2xl border border-border-hairline bg-surface-1 backdrop-blur-md shadow-hud min-w-0">
+<div id="bookingWizardRoot" class="fc-glass-panel fc-spacex-frame rounded-xl min-w-0">
+    <span class="fc-corner-tl" aria-hidden="true"></span>
+    <span class="fc-corner-tr" aria-hidden="true"></span>
+    <span class="fc-corner-bl" aria-hidden="true"></span>
+    <span class="fc-corner-br" aria-hidden="true"></span>
+
     <header class="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-5 py-4">
         <div class="flex items-center gap-3 min-w-0">
-            <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cyan-glow/35 bg-cyan-glow/12 text-cyan-glow">
+            <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cyan-glow/40 bg-cyan-glow/12 text-cyan-glow">
                 <x-icon name="globe" :size="20" />
             </span>
             <div class="min-w-0">
+                <p class="fc-micro-label text-cyan-glow">FLIGHT PLANNER // BOOKING</p>
                 <h2 class="font-display text-base sm:text-lg font-semibold tracking-tight text-ink-primary">
                     FastCargo Multi-Leg Booking Wizard
                 </h2>
-                <p class="text-xs text-ink-muted">ASEAN 3D Corridor Flight Planner &amp; Escrow Checkout</p>
             </div>
         </div>
 
@@ -31,25 +36,34 @@
     </header>
 
     <div class="p-4 sm:p-6 space-y-6 min-w-0">
-        {{-- 3-Step Mission Progress Telemetry --}}
-        <div class="space-y-2.5">
-            <div class="h-2 w-full overflow-hidden rounded-full bg-surface-2 border border-border-subtle"
+        {{-- SpaceX Flight Stage Stepper --}}
+        <div class="space-y-3">
+            <div class="h-1.5 w-full overflow-hidden rounded-full bg-surface-2 border border-border-subtle"
                 role="progressbar" aria-valuenow="{{ $currentStep }}" aria-valuemin="1" aria-valuemax="3"
                 aria-label="Booking wizard progress">
-                <div class="h-full rounded-full bg-gradient-to-r from-cyan-deep via-cyan-glow to-emerald-glow transition-all duration-300 {{ $progressWidthClass }}"></div>
+                <div class="h-full rounded-full bg-gradient-to-r from-cyan-deep via-cyan-glow to-emerald-glow shadow-glow-cyan transition-all duration-300 {{ $progressWidthClass }}"></div>
             </div>
 
-            <div class="grid grid-cols-3 gap-2 text-xs font-medium">
-                @foreach ($stepLabels as $stepNum => $label)
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                @foreach ($stepStages as $stepNum => $stage)
                     @php
                         $isDone = $currentStep > $stepNum;
                         $isCurrent = $currentStep === $stepNum;
                     @endphp
-                    <div class="flex items-center gap-1.5 min-w-0 {{ $stepNum === 2 ? 'justify-center' : ($stepNum === 3 ? 'justify-end' : 'justify-start') }} {{ $isCurrent ? 'text-cyan-glow font-semibold' : ($isDone ? 'text-emerald-glow' : 'text-ink-muted') }}">
-                        @if ($isDone)
-                            <x-icon name="check" :size="14" />
-                        @endif
-                        <span class="truncate">{{ $label }}</span>
+                    <div class="relative flex items-center gap-2.5 rounded-lg border px-3 py-2 min-w-0 transition {{ $isCurrent ? 'border-cyan-glow/65 bg-cyan-glow/12 shadow-glow-cyan' : ($isDone ? 'border-emerald-glow/45 bg-emerald-glow/10' : 'border-border-subtle bg-surface-0/40 opacity-75') }}">
+                        <span class="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border font-mono text-[11px] font-bold {{ $isCurrent ? 'border-cyan-glow text-cyan-glow bg-cyan-glow/15' : ($isDone ? 'border-emerald-glow text-emerald-glow bg-emerald-glow/15' : 'border-border-subtle text-ink-muted') }}">
+                            @if ($isDone)
+                                <x-icon name="check" :size="13" />
+                            @else
+                                0{{ $stepNum }}
+                            @endif
+                        </span>
+                        <div class="min-w-0">
+                            <div class="fc-micro-label truncate {{ $isCurrent ? 'text-cyan-glow' : ($isDone ? 'text-emerald-glow' : 'text-ink-muted') }}">
+                                {{ $stage['code'] }}
+                            </div>
+                            <div class="text-xs font-semibold text-ink-primary truncate">{{ $stage['title'] }}</div>
+                        </div>
                     </div>
                 @endforeach
             </div>

@@ -27,8 +27,12 @@
 {{-- Floating Right-Edge Slide Navigation HUD (Up/Down Arrows + Slide Indicators) --}}
 <aside
   aria-label="Slide deck navigation"
-  class="fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center gap-2.5 rounded-2xl border border-border-strong bg-surface-0/85 p-2 backdrop-blur-xl shadow-hud"
+  class="fc-glass-panel fc-spacex-frame fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center gap-2.5 rounded-xl p-2"
 >
+  <span class="fc-corner-tl" aria-hidden="true"></span>
+  <span class="fc-corner-tr" aria-hidden="true"></span>
+  <span class="fc-corner-bl" aria-hidden="true"></span>
+  <span class="fc-corner-br" aria-hidden="true"></span>
   <button
     type="button"
     data-slide-prev
@@ -80,11 +84,15 @@
             </p>
           </div>
 
-          <div id="track" class="fc-floating-hud rounded-2xl border border-border-strong p-4 sm:p-5">
+          <div id="track" class="fc-glass-panel fc-spacex-frame rounded-xl p-4 sm:p-5">
+            <span class="fc-corner-tl" aria-hidden="true"></span>
+            <span class="fc-corner-tr" aria-hidden="true"></span>
+            <span class="fc-corner-bl" aria-hidden="true"></span>
+            <span class="fc-corner-br" aria-hidden="true"></span>
             <form id="trackForm" action="" method="GET" class="space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <label for="trackingInput" class="font-display text-xs font-semibold uppercase tracking-wider text-ink-secondary">
-                  Instant Public Cargo Tracker
+                <label for="trackingInput" class="fc-micro-label text-cyan-glow">
+                  TELEMETRY // INSTANT CARGO TRACKER
                 </label>
                 @if(!empty($demoTrackingNumber))
                   <button type="button" data-demo-track="{{ $demoTrackingNumber }}" class="min-h-[34px] inline-flex items-center gap-1.5 rounded-full border border-cyan-glow/40 bg-cyan-glow/10 px-3 py-1 text-xs font-mono font-medium text-cyan-glow hover:bg-cyan-glow/20 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow" title="Track active demo shipment">
@@ -118,7 +126,11 @@
         </div>
 
         <aside class="lg:col-span-5" aria-label="ASEAN 3D Globe Telemetry Legend">
-          <div class="fc-floating-hud rounded-2xl border border-border-hairline p-4 sm:p-5 space-y-4">
+          <div class="fc-glass-panel fc-spacex-frame rounded-xl p-4 sm:p-5 space-y-4">
+            <span class="fc-corner-tl" aria-hidden="true"></span>
+            <span class="fc-corner-tr" aria-hidden="true"></span>
+            <span class="fc-corner-bl" aria-hidden="true"></span>
+            <span class="fc-corner-br" aria-hidden="true"></span>
             <div class="flex items-center justify-between gap-2 border-b border-border-subtle pb-3">
               <div class="flex items-center gap-2">
                 <x-icon name="globe" :size="18" class="text-cyan-glow" />
@@ -189,7 +201,11 @@
         </x-ui.card>
       </div>
 
-      <div class="fc-floating-hud rounded-2xl border border-border-hairline p-4 sm:p-5">
+      <div class="fc-glass-panel fc-spacex-frame rounded-xl p-4 sm:p-5">
+        <span class="fc-corner-tl" aria-hidden="true"></span>
+        <span class="fc-corner-tr" aria-hidden="true"></span>
+        <span class="fc-corner-bl" aria-hidden="true"></span>
+        <span class="fc-corner-br" aria-hidden="true"></span>
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 class="font-display text-xs sm:text-sm font-semibold uppercase tracking-wider text-ink-primary">{{ count($aseanGateways) }} ASEAN Primary Hub Gateways</h3>
           <span class="font-mono text-xs text-ink-muted">{{ $gatewayCountryCodes->implode(' · ') ?: 'ASEAN' }}</span>
@@ -214,7 +230,11 @@
   {{-- SLIDE 3: Apply to Become a FastCargo Hub Operator --}}
   <section class="fc-landing-slide flex flex-col justify-between py-6" id="operator-apply" data-landing-slide="2" aria-labelledby="operator-apply-title">
     <div class="my-auto mx-auto w-full max-w-3xl px-4 sm:px-6 lg:px-8">
-      <div class="fc-floating-hud rounded-2xl border border-border-strong p-5 sm:p-7">
+      <div class="fc-glass-panel fc-spacex-frame rounded-xl p-5 sm:p-7">
+        <span class="fc-corner-tl" aria-hidden="true"></span>
+        <span class="fc-corner-tr" aria-hidden="true"></span>
+        <span class="fc-corner-bl" aria-hidden="true"></span>
+        <span class="fc-corner-br" aria-hidden="true"></span>
         <div class="mb-4 space-y-1.5 text-center">
           <x-ui.badge tone="amber" size="sm" dot>Operator Network</x-ui.badge>
           <h2 id="operator-apply-title" class="font-display text-xl font-bold text-ink-primary sm:text-2xl">Apply to Become a FastCargo Hub Operator</h2>

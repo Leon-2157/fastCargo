@@ -74,11 +74,22 @@
   };
 @endphp
 
+<div
+  id="sidebarBackdrop"
+  class="hidden fixed inset-0 z-40 bg-canvas/70 backdrop-blur-sm lg:hidden"
+  aria-hidden="true"
+></div>
+
 <aside
   id="accordionSidebar"
   aria-label="Primary navigation"
-  class="group sidebar fc-sidebar-dock hidden [&.toggled]:flex fixed md:sticky md:top-0 inset-y-0 left-0 z-40 md:z-20 w-64 md:flex md:w-64 md:h-dvh shrink-0 flex-col overflow-y-auto transition-[width] duration-200 [&.toggled]:md:w-20"
+  class="group sidebar fc-sidebar-dock fc-spacex-frame hidden [&.toggled]:flex fixed inset-y-3 left-3 z-50 w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl lg:static lg:flex lg:m-3 lg:mr-0 lg:w-64 lg:rounded-2xl lg:h-[calc(100dvh-1.5rem)] lg:sticky lg:top-3 lg:z-20 shrink-0 flex-col overflow-y-auto transition-[width] duration-200 [&.toggled]:lg:w-20"
 >
+  <span class="fc-corner-tl" aria-hidden="true"></span>
+  <span class="fc-corner-tr" aria-hidden="true"></span>
+  <span class="fc-corner-bl" aria-hidden="true"></span>
+  <span class="fc-corner-br" aria-hidden="true"></span>
+
   <div class="flex items-center justify-between gap-2 px-4 py-4 border-b border-border-hairline">
     <a
       href="{{ route($homeRoute) }}"
@@ -87,9 +98,9 @@
       <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-strong bg-cyan-glow/10 text-cyan-glow shadow-glow-cyan">
         <x-icon name="globe" :size="20" />
       </span>
-      <span class="min-w-0 group-[.toggled]:md:hidden">
+      <span class="min-w-0 group-[.toggled]:lg:hidden">
         <span class="block font-display text-base font-bold tracking-tight text-ink-primary truncate">FastCargo</span>
-        <span class="block font-mono text-[10px] tracking-widest text-cyan-glow uppercase truncate">{{ $portalLabel }}</span>
+        <span class="block fc-micro-label text-cyan-glow truncate">{{ $portalLabel }}</span>
       </span>
     </a>
 
@@ -99,8 +110,8 @@
       aria-label="Toggle sidebar"
       class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg border border-border-subtle bg-surface-2/60 text-ink-secondary hover:text-ink-primary hover:border-border-strong transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
     >
-      <x-icon name="menu" :size="18" class="md:hidden" />
-      <x-icon name="chevron-down" :size="16" class="hidden md:block rotate-90 group-[.toggled]:-rotate-90 transition-transform" />
+      <x-icon name="close" :size="18" class="lg:hidden" />
+      <x-icon name="chevron-down" :size="16" class="hidden lg:block rotate-90 group-[.toggled]:-rotate-90 transition-transform" />
     </button>
   </div>
 
@@ -123,14 +134,14 @@
             >
               <span class="flex items-center gap-2.5 min-w-0">
                 <x-icon :name="$item['icon']" :size="18" class="shrink-0" />
-                <span class="truncate group-[.toggled]:md:hidden">{{ $item['label'] }}</span>
+                <span class="truncate group-[.toggled]:lg:hidden">{{ $item['label'] }}</span>
               </span>
-              <x-icon name="chevron-down" :size="15" class="shrink-0 opacity-75 group-[.toggled]:md:hidden" />
+              <x-icon name="chevron-down" :size="15" class="shrink-0 opacity-75 group-[.toggled]:lg:hidden" />
             </a>
 
             <div
               id="{{ $item['id'] }}"
-              class="collapse {{ $submenuActive ? 'show' : '' }} pl-3 group-[.toggled]:md:hidden"
+              class="collapse {{ $submenuActive ? 'show' : '' }} pl-3 group-[.toggled]:lg:hidden"
               data-bs-parent="#accordionSidebar"
               data-fc-parent="#accordionSidebar"
             >
@@ -156,11 +167,11 @@
           <li>
             <a
               href="{{ route($item['route']) }}"
-              class="fc-nav-item min-h-[44px] text-sm font-medium group-[.toggled]:md:justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow {{ $isActive ? 'is-active' : '' }}"
+              class="fc-nav-item min-h-[44px] text-sm font-medium group-[.toggled]:lg:justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow {{ $isActive ? 'is-active' : '' }}"
               @if($isActive) aria-current="page" @endif
             >
               <x-icon :name="$item['icon']" :size="18" class="shrink-0" />
-              <span class="truncate group-[.toggled]:md:hidden">{{ $item['label'] }}</span>
+              <span class="truncate group-[.toggled]:lg:hidden">{{ $item['label'] }}</span>
             </a>
           </li>
         @endif

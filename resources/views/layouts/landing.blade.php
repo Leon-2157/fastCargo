@@ -21,7 +21,7 @@
     Skip to content
   </a>
 
-  <header id="siteHeader" data-header class="site-header sticky top-0 z-40 border-b border-border-hairline before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:bg-surface-0/85 before:backdrop-blur-xl @yield('header-class')">
+  <header id="siteHeader" data-header class="site-header fc-spacex-frame sticky top-0 z-40 border-b border-border-hairline before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:bg-surface-0/75 before:backdrop-blur-xl @yield('header-class')">
     <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8 min-h-[68px]">
       <a href="/" aria-label="FastCargo home" class="inline-flex min-h-[44px] items-center gap-2.5 rounded-lg pr-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow">
         <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-border-strong bg-cyan-glow/10 text-cyan-glow shadow-glow-cyan" aria-hidden="true">
@@ -70,7 +70,7 @@
           </a>
           <a
             href="{{ $customerPortalUrl }}/register"
-            class="min-h-[44px] inline-flex items-center justify-center rounded-xl border border-cyan-glow/50 bg-[#0369A1] px-4 py-2 text-sm font-semibold text-white shadow-glow-cyan hover:bg-[#075985] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
+            class="fc-btn fc-btn-primary min-h-[44px] inline-flex items-center justify-center px-4 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
           >
             Register Customer
           </a>

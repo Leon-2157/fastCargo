@@ -16,14 +16,19 @@
   };
 @endphp
 
-<header class="fc-topbar-hud sticky top-0 z-30 w-full px-4 sm:px-6">
-  <div class="flex items-center justify-between gap-3 min-h-[64px]">
+<header class="fc-topbar-hud fc-spacex-frame sticky top-3 z-30 mx-3 mt-3 rounded-xl px-4 sm:px-5">
+  <span class="fc-corner-tl" aria-hidden="true"></span>
+  <span class="fc-corner-tr" aria-hidden="true"></span>
+  <span class="fc-corner-bl" aria-hidden="true"></span>
+  <span class="fc-corner-br" aria-hidden="true"></span>
+
+  <div class="flex items-center justify-between gap-3 min-h-[60px]">
     <div class="flex items-center gap-2.5 min-w-0">
       <button
         id="sidebarToggleTop"
         type="button"
         aria-label="Toggle navigation menu"
-        class="md:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg border border-border-hairline bg-surface-2 text-ink-primary hover:border-border-strong transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
+        class="lg:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg border border-border-hairline bg-surface-2 text-ink-primary hover:border-border-strong transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
       >
         <x-icon name="menu" :size="20" />
       </button>
@@ -32,9 +37,9 @@
         {{ strtoupper($safeRole) }}
       </x-ui.badge>
 
-      <div class="hidden sm:inline-flex items-center gap-2 rounded-full border border-emerald-glow/30 bg-emerald-glow/10 px-3 py-1 text-xs font-medium text-ink-secondary min-w-0">
+      <div class="hidden sm:inline-flex items-center gap-2 fc-badge fc-badge-emerald min-w-0">
         <span class="ais-live-dot shrink-0" aria-hidden="true"></span>
-        <span class="truncate">ASEAN Multi-Modal Network Connected</span>
+        <span class="truncate">SYS // NOMINAL</span>
       </div>
     </div>
 
@@ -58,10 +63,10 @@
 
       <div
         role="menu"
-        class="dropdown-menu absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-2xl border border-border-strong bg-surface-0/95 backdrop-blur-xl p-2 shadow-hud z-50"
+        class="dropdown-menu fc-spacex-frame absolute right-0 top-full mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-xl p-2 z-50"
       >
         <div class="px-3 py-2 border-b border-border-subtle">
-          <p class="text-[11px] uppercase tracking-wider text-ink-muted">Signed in as</p>
+          <p class="fc-micro-label">Signed in as</p>
           <p class="mt-0.5 text-xs font-semibold text-ink-primary truncate">{{ $displayName }}</p>
           @if ($displayEmail !== '')
             <p class="text-xs font-mono text-ink-muted truncate">{{ $displayEmail }}</p>

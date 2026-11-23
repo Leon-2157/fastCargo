@@ -47,11 +47,12 @@
 }
 
 .maplibregl-ctrl-group {
-    background: rgba(10, 15, 29, 0.88) !important;
-    backdrop-filter: blur(12px);
-    border: 1px solid var(--color-border-hairline) !important;
+    background: rgba(8, 15, 32, 0.56) !important;
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgba(56, 189, 248, 0.32) !important;
     border-radius: 0.625rem !important;
-    box-shadow: var(--shadow-hud) !important;
+    box-shadow: var(--shadow-glass-rim), var(--shadow-hud) !important;
     overflow: hidden;
 }
 
@@ -65,7 +66,7 @@
 .maplibregl-ctrl-icon { filter: invert(0.92); }
 
 .maplibregl-ctrl-attrib {
-    background: rgba(5, 8, 17, 0.72) !important;
+    background: rgba(5, 8, 17, 0.68) !important;
     color: var(--color-ink-muted) !important;
     font-size: 10px !important;
 }
@@ -77,32 +78,37 @@
     flex-direction: column;
     gap: 0.25rem;
     padding: 0.375rem;
-    background: rgba(10, 15, 29, 0.88);
-    backdrop-filter: blur(14px);
-    border: 1px solid var(--color-border-hairline);
+    background: rgba(8, 15, 32, 0.56);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    border: 1px solid rgba(56, 189, 248, 0.32);
     border-radius: 0.625rem;
-    box-shadow: var(--shadow-hud);
+    box-shadow: var(--shadow-glass-rim), var(--shadow-hud);
 }
 
 .fc-style-switcher-btn {
-    background: transparent;
+    background: rgba(248, 250, 252, 0.04);
     border: 1px solid transparent;
     color: var(--color-ink-secondary);
-    font-size: 0.6875rem;
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
     font-weight: 600;
-    padding: 0.25rem 0.5625rem;
-    border-radius: 0.4375rem;
+    padding: 0.3rem 0.625rem;
+    clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
     text-align: left;
     cursor: pointer;
     white-space: nowrap;
 }
 
-.fc-style-switcher-btn:hover { background: var(--color-surface-2); color: var(--color-ink-primary); }
+.fc-style-switcher-btn:hover { background: rgba(56, 189, 248, 0.12); color: var(--color-ink-primary); }
 
 .fc-style-switcher-btn.is-active {
-    background: rgba(56, 189, 248, 0.18);
-    border-color: var(--color-border-strong);
-    color: var(--color-cyan-glow);
+    background: rgba(14, 165, 233, 0.24);
+    border-color: rgba(56, 189, 248, 0.65);
+    color: var(--color-ink-primary);
+    box-shadow: 0 0 14px -4px rgba(56, 189, 248, 0.45);
 }
 
 @media (max-width: 639.98px) {
@@ -120,17 +126,18 @@
 }
 
 .maplibregl-popup-content {
-    background: rgba(10, 15, 29, 0.94) !important;
-    backdrop-filter: blur(16px);
-    border: 1px solid var(--color-border-strong) !important;
+    background: linear-gradient(145deg, rgba(12, 22, 44, 0.78), rgba(6, 11, 24, 0.68)) !important;
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid rgba(56, 189, 248, 0.42) !important;
     border-radius: 0.75rem !important;
     padding: 0.75rem 0.875rem !important;
     color: var(--color-ink-primary) !important;
-    box-shadow: var(--shadow-hud) !important;
+    box-shadow: var(--shadow-glass-rim), var(--shadow-hud) !important;
 }
 
-.maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: rgba(10, 15, 29, 0.94) !important; }
-.maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: rgba(10, 15, 29, 0.94) !important; }
+.maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: rgba(10, 15, 29, 0.84) !important; }
+.maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: rgba(10, 15, 29, 0.84) !important; }
 .maplibregl-popup-close-button { color: var(--color-ink-muted) !important; font-size: 16px; padding: 2px 6px; }
 
 .fc-vehicle-marker { background: transparent; border: 0; pointer-events: auto; }
@@ -163,12 +170,12 @@
     width: 270px;
     padding: 14px 16px;
     border-radius: 0.75rem;
-    background: rgba(10, 15, 29, 0.9);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border: 1px solid var(--color-border-strong);
+    background: linear-gradient(135deg, rgba(12, 22, 44, 0.62), rgba(6, 11, 24, 0.46));
+    backdrop-filter: blur(22px) saturate(180%);
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    border: 1px solid rgba(56, 189, 248, 0.35);
     color: var(--color-ink-primary);
-    box-shadow: var(--shadow-hud);
+    box-shadow: var(--shadow-glass-rim), var(--shadow-hud);
 }
 
 .ais-hud-header {
@@ -231,31 +238,9 @@
     transition: width 0.3s ease;
 }
 
-.cockpit-legend {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem;
-    font-variant-numeric: tabular-nums;
-}
-
-.cockpit-legend-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--color-ink-secondary);
-}
-
-.cockpit-legend-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 9999px;
-    border: 2px solid rgba(248, 250, 252, 0.9);
-    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35);
-    display: inline-block;
-}
+.cockpit-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; font-variant-numeric: tabular-nums; }
+.cockpit-legend-item { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.75rem; font-weight: 600; color: var(--color-ink-secondary); }
+.cockpit-legend-dot { width: 10px; height: 10px; border-radius: 9999px; border: 2px solid rgba(248, 250, 252, 0.9); box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35); display: inline-block; }
 
 .cockpit-tile-notice,
 [data-tile-fallback] {
@@ -263,7 +248,7 @@
     bottom: 0.625rem;
     left: 0.625rem;
     z-index: 25;
-    background: rgba(10, 15, 29, 0.92);
+    background: rgba(10, 15, 29, 0.88);
     border: 1px solid rgba(245, 158, 11, 0.45);
     color: #FCD34D;
     border-radius: 0.4375rem;
