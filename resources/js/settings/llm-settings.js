@@ -111,7 +111,7 @@ export function initLlmSettings(ctx = {}) {
     });
 
     bindOnce(btnTestAi, 'click', async () => {
-        await withBusyButton(btnTestAi, 'Testing...', async () => {
+        await withBusyButton(btnTestAi, 'Verifying...', async () => {
             showFeedback('info', 'fas fa-circle-notch fa-spin text-cyan-glow', '', 'Contacting AI endpoint for real-time verification...');
             const val = (id) => byId(id)?.value || '';
             try {

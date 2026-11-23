@@ -73,4 +73,19 @@ class Stage1GlassZeroDemoTest extends TestCase
         $response->assertSee('fc-spacex-frame', false);
         $response->assertDontSee('Demo:');
     }
+
+    public function test_admin_system_settings_uses_production_mail_log_labels(): void
+    {
+        $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
+
+        $response = $this->actingAs($admin, 'admin')
+            ->withSession(['admin_two_factor_verified' => true])
+            ->get('http://admin.fastcargo.local/settings');
+
+        $response->assertStatus(200);
+        $response->assertSee('value="log"', false);
+        $response->assertSee('System Log');
+        $response->assertDontSee('Local Log');
+        $response->assertDontSee('local log driver');
+    }
 }

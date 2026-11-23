@@ -180,7 +180,7 @@ export function initPaymentSettings(ctx = {}) {
             setDecodeBanner('warning', '<i class="fas fa-exclamation-triangle mr-1" aria-hidden="true"></i> Please select a valid image file (PNG, JPG, or WEBP).');
             return;
         }
-        setDecodeBanner('info', '<i class="fas fa-circle-notch fa-spin mr-1" aria-hidden="true"></i> Decoding QR image locally in your browser...');
+        setDecodeBanner('info', '<i class="fas fa-circle-notch fa-spin mr-1" aria-hidden="true"></i> Decoding QR image directly in your browser...');
         try {
             const decoded = await getQris().decodeQrFromFile(file);
             if (staticQrTextarea) staticQrTextarea.value = decoded.rawText;
@@ -248,7 +248,7 @@ export function initPaymentSettings(ctx = {}) {
             if (!text) return;
             btnDryrun.disabled = true;
             dryrunResult.className = `alert rounded-xl border px-3.5 py-2.5 text-xs mt-2 ${ALERT_TONES.info}`;
-            dryrunResult.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-1.5" aria-hidden="true"></i> Testing amount extraction...';
+            dryrunResult.innerHTML = '<i class="fas fa-circle-notch fa-spin mr-1.5" aria-hidden="true"></i> Verifying amount extraction...';
             try {
                 const resp = await fetch(webhookTestUrl, {
                     method: 'POST',

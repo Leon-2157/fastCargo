@@ -22,7 +22,7 @@ export function initMailSettings(ctx = {}) {
         if (badgeMailStatus) {
             if (isLog) {
                 badgeMailStatus.className = 'fc-badge fc-badge-cyan';
-                badgeMailStatus.innerHTML = '<i class="fas fa-file-alt" aria-hidden="true"></i> Local Log Active';
+                badgeMailStatus.innerHTML = '<i class="fas fa-file-alt" aria-hidden="true"></i> System Log Active';
             } else {
                 badgeMailStatus.className = initialSmtpClass;
                 badgeMailStatus.innerHTML = initialSmtpHtml;

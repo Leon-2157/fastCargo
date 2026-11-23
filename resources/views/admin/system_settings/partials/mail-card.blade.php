@@ -13,13 +13,13 @@
         : '<i class="fas fa-exclamation-triangle" aria-hidden="true"></i> Credentials Not Set';
 @endphp
 
-<x-ui.card title="Mail Delivery" subtitle="Outbound SMTP relay, local log driver, and AI email integration" icon="send" padding="p-5">
+<x-ui.card title="Mail Delivery" subtitle="Outbound SMTP relay, system log driver, and AI email integration" icon="send" padding="p-5">
     <x-slot:actions>
         <div class="flex flex-wrap items-center gap-1.5">
             <span id="badge-mail-driver" class="fc-badge fc-badge-slate">Driver: {{ strtoupper($mailConfig['mail_mailer']) }}</span>
             @if ($mailConfig['mail_mailer'] === 'log')
                 <span id="badge-mail-status" class="fc-badge fc-badge-cyan" data-smtp-class="{{ $smtpBadgeClass }}" data-smtp-html="{{ $smtpBadgeHtml }}">
-                    <i class="fas fa-file-alt" aria-hidden="true"></i> Local Log Active
+                    <i class="fas fa-file-alt" aria-hidden="true"></i> System Log Active
                 </span>
             @else
                 <span id="badge-mail-status" class="{{ $smtpBadgeClass }}" data-smtp-class="{{ $smtpBadgeClass }}" data-smtp-html="{{ $smtpBadgeHtml }}">
@@ -40,7 +40,7 @@
                 </label>
                 <select id="mail_mailer" name="mail_mailer" class="fc-select min-h-[44px]">
                     <option value="smtp" {{ old('mail_mailer', $mailConfig['mail_mailer']) === 'smtp' ? 'selected' : '' }}>SMTP</option>
-                    <option value="log" {{ old('mail_mailer', $mailConfig['mail_mailer']) === 'log' ? 'selected' : '' }}>Local Log</option>
+                    <option value="log" {{ old('mail_mailer', $mailConfig['mail_mailer']) === 'log' ? 'selected' : '' }}>System Log</option>
                 </select>
             </div>
             <div class="min-w-0">
