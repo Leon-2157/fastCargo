@@ -2,13 +2,18 @@
 
 namespace App\Modules\Operator\Services\Legs;
 
+use App\Events\FleetLocationUpdated;
 use App\Jobs\DispatchLegTelemetryJob;
 use App\Modules\Shared\Models\OpsCargoBooking;
+use App\Modules\Shared\Models\OpsFleetTelemetry;
 use App\Modules\Shared\Models\OpsOperatorProfile;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\OpsTrackingEvent;
 use App\Modules\Shared\Services\EscrowSettlementService;
+use App\Modules\Shared\Services\LiveTelemetryCacheService;
+use App\Modules\Shared\Services\Maps\RouteGeometryService;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Testing\Fakes\QueueFake;
 
@@ -89,6 +94,83 @@ class LegTransitionCoordinator
         $pending = DispatchLegTelemetryJob::dispatch($legId, $step, $totalSteps);
         if ($delayed) {
             $pending->delay(now()->addMilliseconds(max(250, $delayMs)));
+        }
+    }
+
+    public function broadcastInitialTelemetry(OpsShipmentLeg $leg, OpsCargoBooking $booking, int $totalSteps): void
+    {
+        $mode = strtoupper((string) ($leg->transport_mode ?: OpsShipmentLeg::MODE_SEA));
+        $durationMs = (int) ($leg->telemetry_duration_ms ?: config("telemetry.mode_duration_ms.{$mode}", 10000));
+        [$sLat, $sLng, $eLat, $eLng] = DispatchLegTelemetryJob::resolveLegEndpoints($leg);
+        $segment = app(RouteGeometryService::class)->resolveSegment($mode, $sLat, $sLng, $eLat, $eLng);
+        $geometry = $segment['coordinates'] ?? [[$sLng, $sLat], [$eLng, $eLat]];
+        $speed = match ($mode) {
+            OpsShipmentLeg::MODE_AIR => 420.0,
+            OpsShipmentLeg::MODE_SEA => 18.5,
+            default => 42.0,
+        };
+        $startedAtIso = ($leg->telemetry_started_at ?? now())->toIso8601String();
+        $carrierName = $leg->manifest?->vessel_or_vehicle_name ?? "FastCargo {$mode}";
+        $corridor = ($leg->from_hub_id ?? 'PIN').' -> '.($leg->to_hub_id ?? 'PIN');
+        $isLocal = $leg->isLocalDeliveryStep();
+        $maskedLat = (float) ($leg->fromHub?->latitude ?? $leg->toHub?->latitude ?? $sLat);
+        $maskedLng = (float) ($leg->fromHub?->longitude ?? $leg->toHub?->longitude ?? $sLng);
+
+        app(LiveTelemetryCacheService::class)->recordLegStep($leg, [
+            'cargo_booking_id' => $leg->cargo_booking_id,
+            'tracking_number' => $booking->tracking_number,
+            'leg_id' => $leg->id,
+            'sequence_order' => $leg->sequence_order,
+            'leg_type' => $leg->leg_type,
+            'transport_mode' => $mode,
+            'carrier_name' => $carrierName,
+            'corridor' => $corridor,
+            'latitude' => $sLat,
+            'longitude' => $sLng,
+            'masked_latitude' => $isLocal ? $maskedLat : $sLat,
+            'masked_longitude' => $isLocal ? $maskedLng : $sLng,
+            'is_local_delivery' => $isLocal,
+            'speed_knots' => $speed,
+            'heading_degrees' => 0.0,
+            'geometry' => $geometry,
+            'started_at' => $startedAtIso,
+            'duration_ms' => $durationMs,
+            'fraction' => 0.0,
+            'step' => 0,
+            'total_steps' => $totalSteps,
+            'status' => OpsShipmentLeg::STATUS_IN_TRANSIT,
+            'recorded_at' => now()->toIso8601String(),
+        ]);
+
+        try {
+            $telemetry = new OpsFleetTelemetry([
+                'manifest_id' => $leg->manifest_id,
+                'device_id' => 'GPS-'.strtoupper(substr($leg->id, 0, 8)),
+                'latitude' => $sLat,
+                'longitude' => $sLng,
+                'speed_knots' => $speed,
+                'heading_degrees' => 0.0,
+                'recorded_at' => now(),
+            ]);
+            broadcast(new FleetLocationUpdated($telemetry, [
+                'cargo_booking_id' => $leg->cargo_booking_id,
+                'leg_id' => $leg->id,
+                'leg_type' => $leg->leg_type,
+                'transport_mode' => $mode,
+                'carrier_name' => $carrierName,
+                'corridor' => $corridor,
+                'status' => OpsShipmentLeg::STATUS_IN_TRANSIT,
+                'geometry' => $geometry,
+                'started_at' => $startedAtIso,
+                'duration_ms' => $durationMs,
+                'fraction' => 0.0,
+                'heading_degrees' => 0.0,
+                'speed_knots' => $speed,
+                'step' => 0,
+                'total_steps' => $totalSteps,
+            ]));
+        } catch (\Throwable $e) {
+            Log::debug('Initial telemetry socket broadcast skipped', ['error' => $e->getMessage()]);
         }
     }
 

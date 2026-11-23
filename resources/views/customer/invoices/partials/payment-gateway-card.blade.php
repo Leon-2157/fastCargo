@@ -7,9 +7,9 @@
     @elseif($invoice->payment_status === 'CANCELLED')
       <x-ui.badge tone="crimson" size="xs" dot>Cancelled</x-ui.badge>
     @elseif(isset($qrisData) && $qrisData['is_mock'])
-      <x-ui.badge tone="amber" size="xs" dot>QRIS Checkout</x-ui.badge>
+      <x-ui.badge data-qris-status-badge tone="amber" size="xs" dot>QRIS Checkout</x-ui.badge>
     @else
-      <x-ui.badge tone="emerald" size="xs" dot>Direct QRIS Live</x-ui.badge>
+      <x-ui.badge data-qris-status-badge tone="emerald" size="xs" dot>Direct QRIS Live</x-ui.badge>
     @endif
   </x-slot:actions>
 
@@ -149,7 +149,7 @@
           <span class="font-mono font-semibold text-ink-primary tabular-nums">IDR {{ number_format($baseAmount, 0, ',', '.') }}</span>
         </div>
         @if($uniqueCode > 0)
-          <div class="flex justify-between gap-2">
+          <div id="qrisUniqueCodeRow" class="flex justify-between gap-2">
             <span class="text-ink-muted">Unique Verification Code:</span>
             <span class="font-mono font-semibold text-[#FCD34D] tabular-nums">+ {{ number_format($uniqueCode, 0, ',', '.') }}</span>
           </div>

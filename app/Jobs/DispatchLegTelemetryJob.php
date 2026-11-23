@@ -198,7 +198,7 @@ class DispatchLegTelemetryJob implements ShouldQueue
     /**
      * @return array{0: float, 1: float, 2: float, 3: float}
      */
-    private function resolveEndpoints(OpsShipmentLeg $leg): array
+    public static function resolveLegEndpoints(OpsShipmentLeg $leg): array
     {
         $booking = $leg->cargoBooking;
         $fromHub = $leg->fromHub;
@@ -215,6 +215,14 @@ class DispatchLegTelemetryJob implements ShouldQueue
         $startLng = (float) ($fromHub?->longitude ?? $booking?->origin_lng ?? 106.8847);
 
         return [$startLat, $startLng, (float) ($toHub?->latitude ?? $booking?->destination_lat ?? $startLat), (float) ($toHub?->longitude ?? $booking?->destination_lng ?? $startLng)];
+    }
+
+    /**
+     * @return array{0: float, 1: float, 2: float, 3: float}
+     */
+    private function resolveEndpoints(OpsShipmentLeg $leg): array
+    {
+        return self::resolveLegEndpoints($leg);
     }
 
     private function computeBearing(float $lat1, float $lng1, float $lat2, float $lng2): float

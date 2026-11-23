@@ -139,7 +139,15 @@ export function applyFocusTrail(map, sourceId, focusedGeometry, markerStore = []
     const focused = focusedGeometry?.geometry || focusedGeometry;
     if (focused?.segments?.length) {
         const actIdx = focused.segments.findIndex((s) => ['IN_TRANSIT', 'ARRIVED_HUB'].includes(String(s.status || '').toUpperCase()));
-        updateTrailLayers(map, sourceId, createTrailGeoJson(focused.segments, actIdx, 0.5));
+        let frac = 0;
+        if (actIdx >= 0) {
+            const activeSeg = focused.segments[actIdx];
+            if (String(activeSeg.status || '').toUpperCase() === 'ARRIVED_HUB') frac = 1;
+            else if (activeSeg.started_at && Number(activeSeg.duration_ms) > 0) {
+                frac = Math.max(0.05, Math.min(1, (Date.now() - Date.parse(activeSeg.started_at)) / Number(activeSeg.duration_ms)));
+            }
+        }
+        updateTrailLayers(map, sourceId, createTrailGeoJson(focused.segments, actIdx, frac));
         renderFocusHubDots(map, focused.hubs || [], markerStore);
     } else {
         updateTrailLayers(map, sourceId, { type: 'FeatureCollection', features: [] });

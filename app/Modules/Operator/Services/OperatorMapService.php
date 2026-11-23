@@ -78,6 +78,11 @@ class OperatorMapService
         $cargoItems = $this->builder->attachGeometryToItems($cargoItems, $activeBookings, 'hub_straight');
 
         $focused = $focusBookingId ? $activeBookings->firstWhere('id', $focusBookingId) : null;
+        if (! $focused && $focusBookingId) {
+            $focused = OpsCargoBooking::with(['originHub', 'destinationHub', 'route.originPort', 'route.destinationPort', 'shipmentLegs.fromHub', 'shipmentLegs.toHub'])
+                ->forOperatorHub($profile)
+                ->find($focusBookingId);
+        }
         $focusedPayload = $focused ? [
             'id' => $focused->id,
             'tracking_number' => $focused->tracking_number,
@@ -159,6 +164,11 @@ class OperatorMapService
         $fallbackItems = $this->builder->attachGeometryToItems($fallbackItems, $fallbackBookings, 'hub_straight');
 
         $focused = $focusBookingId ? $countryBookings->firstWhere('id', $focusBookingId) : null;
+        if (! $focused && $focusBookingId) {
+            $focused = OpsCargoBooking::with(['originHub', 'destinationHub', 'route.originPort', 'route.destinationPort', 'shipmentLegs.fromHub', 'shipmentLegs.toHub'])
+                ->forOperatorCountry($profile)
+                ->find($focusBookingId);
+        }
         $focusedPayload = $focused ? [
             'id' => $focused->id,
             'tracking_number' => $focused->tracking_number,

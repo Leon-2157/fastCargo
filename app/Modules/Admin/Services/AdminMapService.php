@@ -53,6 +53,10 @@ class AdminMapService
         $cargoItems = $this->builder->attachGeometryToItems($cargoItems, $activeBookings, 'origin_dest_straight');
 
         $focused = $focusBookingId ? $activeBookings->firstWhere('id', $focusBookingId) : null;
+        if (! $focused && $focusBookingId) {
+            $focused = OpsCargoBooking::with(['originHub', 'destinationHub', 'route.originPort', 'route.destinationPort', 'shipmentLegs.fromHub', 'shipmentLegs.toHub'])
+                ->find($focusBookingId);
+        }
         $focusedPayload = $focused ? [
             'id' => $focused->id,
             'tracking_number' => $focused->tracking_number,

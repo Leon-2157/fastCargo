@@ -195,10 +195,10 @@ export function initWizardRoutePlanner(rootEl = null) {
             pointCount += 1;
         }
 
-        const routeFeatures = (payload.segments || []).filter((s) => Array.isArray(s?.from) && Array.isArray(s?.to)).map((seg) => {
-            bounds.extend([Number(seg.from[1]), Number(seg.from[0])]).extend([Number(seg.to[1]), Number(seg.to[0])]);
-            pointCount += 2;
-            return { type: 'Feature', properties: { mode: String(seg.mode || 'SEA').toUpperCase() }, geometry: { type: 'LineString', coordinates: buildArcCoords(seg.from, seg.to) } };
+        const routeFeatures = (payload.segments || []).filter((s) => (Array.isArray(s?.coordinates) && s.coordinates.length >= 2) || (Array.isArray(s?.from) && Array.isArray(s?.to))).map((seg) => {
+            const coords = Array.isArray(seg.coordinates) && seg.coordinates.length >= 2 ? seg.coordinates : buildArcCoords(seg.from, seg.to);
+            coords.forEach((c) => { bounds.extend(c); pointCount += 1; });
+            return { type: 'Feature', properties: { mode: String(seg.mode || 'SEA').toUpperCase() }, geometry: { type: 'LineString', coordinates: coords } };
         });
 
         const hubFeatures = (payload.points || []).filter((pt) => pt.kind === 'hub' && Number.isFinite(Number(pt.lat)) && Number.isFinite(Number(pt.lng))).map((pt) => {

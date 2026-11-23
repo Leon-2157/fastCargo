@@ -31,7 +31,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">
         <div class="lg:col-span-8 min-w-0">
             <x-ui.card title="Final Mile Delivery Handover" icon="check">
-                <form method="POST" action="{{ route('operator.epod.store', $booking->id) }}" id="epodForm" class="space-y-5">
+                <form method="POST" action="{{ route('operator.epod.store', $booking->id) }}" enctype="multipart/form-data" id="epodForm" class="space-y-5">
                     @csrf
 
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">

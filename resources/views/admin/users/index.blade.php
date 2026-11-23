@@ -45,22 +45,22 @@
 
         <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter users by role">
           <x-ui.button
-            :href="route('admin.users.index', ['search' => request('search')])"
+            :href="route('admin.users.index', array_filter(['search' => request('search'), 'status' => request('status'), 'two_factor' => request('two_factor')]))"
             :variant="!$activeRole || $activeRole === 'ALL' ? 'primary' : 'secondary'"
             size="sm"
           >All</x-ui.button>
           <x-ui.button
-            :href="route('admin.users.index', ['role' => 'RETAIL_CUSTOMER', 'search' => request('search')])"
+            :href="route('admin.users.index', array_filter(['role' => 'RETAIL_CUSTOMER', 'search' => request('search'), 'status' => request('status'), 'two_factor' => request('two_factor')]))"
             :variant="$activeRole === 'RETAIL_CUSTOMER' ? 'primary' : 'secondary'"
             size="sm"
           >Customer</x-ui.button>
           <x-ui.button
-            :href="route('admin.users.index', ['role' => 'OPERATOR_USER', 'search' => request('search')])"
+            :href="route('admin.users.index', array_filter(['role' => 'OPERATOR_USER', 'search' => request('search'), 'status' => request('status'), 'two_factor' => request('two_factor')]))"
             :variant="$activeRole === 'OPERATOR_USER' ? 'amber' : 'secondary'"
             size="sm"
           >Operator</x-ui.button>
           <x-ui.button
-            :href="route('admin.users.index', ['role' => 'ADMIN_USER', 'search' => request('search')])"
+            :href="route('admin.users.index', array_filter(['role' => 'ADMIN_USER', 'search' => request('search'), 'status' => request('status'), 'two_factor' => request('two_factor')]))"
             :variant="$activeRole === 'ADMIN_USER' ? 'danger' : 'secondary'"
             size="sm"
           >Admin</x-ui.button>

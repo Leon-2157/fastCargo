@@ -186,8 +186,27 @@ export function initCockpitMap(root) {
         } finally { loadingEl?.classList.add('d-none'); }
     };
 
-    const focusBooking = async (bookingId) => { state.focusedBookingId = bookingId ? String(bookingId) : null; await refreshData(true); };
-    state.onFocusClick = (id) => focusBooking(id);
+    const syncFocusedRow = (bookingId, scrollIntoView = false) => {
+        document.querySelectorAll('[data-fc-focused-row="1"]').forEach((row) => {
+            row.removeAttribute('data-fc-focused-row');
+            row.classList.remove('bg-cyan-glow/10', 'ring-1', 'ring-cyan-glow/50');
+        });
+        if (!bookingId) return;
+        const targets = document.querySelectorAll(`[data-cockpit-focus-map="${mapId}"][data-cockpit-item-id="${CSS.escape(String(bookingId))}"]`);
+        targets.forEach((btn, idx) => {
+            const row = btn.closest('tr') || btn.closest('[data-fleet-item]') || btn;
+            row.setAttribute('data-fc-focused-row', '1');
+            row.classList.add('bg-cyan-glow/10', 'ring-1', 'ring-cyan-glow/50');
+            if (scrollIntoView && idx === 0) row.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'nearest' });
+        });
+    };
+
+    const focusBooking = async (bookingId, fromMapClick = false) => {
+        state.focusedBookingId = bookingId ? String(bookingId) : null;
+        syncFocusedRow(state.focusedBookingId, fromMapClick);
+        await refreshData(true);
+    };
+    state.onFocusClick = (id) => focusBooking(id, true);
 
     map.on('load', () => {
         ['fc-cockpit-circles', 'fc-cockpit-routes', 'fc-cockpit-nodes'].forEach((id) => map.addSource(id, { type: 'geojson', data: fc() }));
@@ -204,7 +223,7 @@ export function initCockpitMap(root) {
             activePopup?.remove();
             activePopup = new maplibregl.Popup({ offset: 12 }).setLngLat(feat.geometry.coordinates).setHTML(feat.properties.popupHtml).addTo(map);
             const entry = state.markersById[String(feat.properties.id)];
-            if (entry?.item?.kind === 'cargo') focusBooking(entry.item.id);
+            if (entry?.item?.kind === 'cargo') focusBooking(entry.item.id, true);
         });
         map.on('mouseenter', 'fc-cockpit-nodes-circle', () => { map.getCanvas().style.cursor = 'pointer'; });
         map.on('mouseleave', 'fc-cockpit-nodes-circle', () => { map.getCanvas().style.cursor = ''; });

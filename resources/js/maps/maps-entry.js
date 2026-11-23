@@ -14,6 +14,7 @@ import { initCoordinatePicker, initCoordinatePickers } from './coordinate-picker
 import { FastCargoFleetSimulator } from './fleet-simulator.js';
 import { initLandingGlobe, ASEAN_CORRIDORS } from './landing-globe.js';
 import * as FastCargoRouteAnimator from './route-animator.js';
+import { initOperatorFleetMap } from './fleet-telemetry-map.js';
 
 const geocoderApi = {
     searchPlaces,
@@ -51,6 +52,7 @@ export function exposeMapGlobals() {
     window.FastCargoMaritimeCruise = FastCargoFleetSimulator;
     window.FastCargoLandingGlobe = { init: initLandingGlobe, ASEAN_CORRIDORS };
     window.FastCargoRouteAnimator = FastCargoRouteAnimator;
+    window.FastCargoFleetTelemetryMap = { init: initOperatorFleetMap };
 
     if (window.FastCargo) {
         window.FastCargo.maps = {

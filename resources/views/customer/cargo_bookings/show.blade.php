@@ -53,7 +53,6 @@
 
     <div data-fc-tab-panel="overview" class="space-y-5">
         @include('customer.cargo_bookings.partials.route-and-legs')
-        @include('customer.cargo_bookings.partials.milestones-and-packing')
     </div>
 
     <div data-fc-tab-panel="cargo" class="space-y-5 hidden">
@@ -68,7 +67,25 @@
     </div>
 
     <div data-fc-tab-panel="payment" class="grid grid-cols-1 lg:grid-cols-12 gap-5 hidden">
-        <div class="lg:col-span-6">@include('customer.cargo_bookings.partials.sidebar-passport')</div>
+        <div class="lg:col-span-6 space-y-5">@include('customer.cargo_bookings.partials.sidebar-passport')</div>
+        <div class="lg:col-span-6">
+            <x-ui.card title="3-Stage Escrow Milestones" icon="shield">
+                <div class="space-y-3 text-xs">
+                    <div class="flex items-center justify-between rounded-xl border border-border-subtle bg-surface-0/70 p-3">
+                        <span>Milestone 1 (30% Gate-In / Origin Dispatch)</span>
+                        <x-ui.badge :tone="$booking->escrowLedger?->milestone_1_released_at ? 'emerald' : 'slate'" size="xs">{{ $booking->escrowLedger?->milestone_1_released_at ? 'RELEASED' : 'HELD' }}</x-ui.badge>
+                    </div>
+                    <div class="flex items-center justify-between rounded-xl border border-border-subtle bg-surface-0/70 p-3">
+                        <span>Milestone 2 (40% International Linehaul)</span>
+                        <x-ui.badge :tone="$booking->escrowLedger?->milestone_2_released_at ? 'emerald' : 'slate'" size="xs">{{ $booking->escrowLedger?->milestone_2_released_at ? 'RELEASED' : 'HELD' }}</x-ui.badge>
+                    </div>
+                    <div class="flex items-center justify-between rounded-xl border border-border-subtle bg-surface-0/70 p-3">
+                        <span>Milestone 3 (30% Final ePOD Handover)</span>
+                        <x-ui.badge :tone="$booking->escrowLedger?->milestone_3_released_at ? 'emerald' : 'slate'" size="xs">{{ $booking->escrowLedger?->milestone_3_released_at ? 'RELEASED' : 'HELD' }}</x-ui.badge>
+                    </div>
+                </div>
+            </x-ui.card>
+        </div>
     </div>
 
     <div data-fc-tab-panel="epod" class="space-y-5 hidden">

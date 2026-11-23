@@ -23,21 +23,6 @@
       }
     }
 
-    const copyBtn = document.getElementById('btn-copy-payment-code');
-    if (copyBtn) {
-      copyBtn.addEventListener('click', function () {
-        const val = copyBtn.getAttribute('data-copy-value') || '';
-        if (!val || !navigator.clipboard) return;
-        navigator.clipboard.writeText(val).then(function () {
-          const span = copyBtn.querySelector('span');
-          if (!span) return;
-          const prev = span.textContent;
-          span.textContent = 'Copied';
-          setTimeout(function () { span.textContent = prev; }, 1600);
-        }).catch(function () {});
-      });
-    }
-
     @if(in_array($invoice->payment_status, ['UNPAID', 'PENDING', 'PARTIALLY_PAID', 'OVERDUE'], true))
       const livePanel = document.getElementById('qrisLiveCheckoutPanel');
       const qrBox = document.getElementById('qrisQrContainer');
@@ -93,10 +78,14 @@
             if (amountEl && data.payable_amount !== undefined) amountEl.textContent = formatIdr(data.payable_amount);
             if (copyAmountBtn && data.payable_amount !== undefined) copyAmountBtn.setAttribute('data-copy-value', String(Math.round(Number(data.payable_amount))));
             if (copyQrBtn && data.qris_payload) copyQrBtn.setAttribute('data-copy-value', String(data.qris_payload));
+            const uniqueRow = document.getElementById('qrisUniqueCodeRow');
+            if (uniqueRow && Number(data.unique_code || 0) <= 0) uniqueRow.classList.add('d-none');
           }
 
           if (data.is_paid || data.payment_status === 'PAID_SETTLED') {
             clearInterval(pollInterval);
+            const hdrBadge = document.querySelector('[data-qris-status-badge]');
+            if (hdrBadge) { hdrBadge.className = 'fc-badge fc-badge-emerald fc-badge-xs'; hdrBadge.textContent = 'Settled'; }
             renderSettledPanel(data);
           } else if (['REFUNDED', 'PARTIALLY_REFUNDED', 'CANCELLED'].includes(String(data.payment_status || ''))) {
             clearInterval(pollInterval);

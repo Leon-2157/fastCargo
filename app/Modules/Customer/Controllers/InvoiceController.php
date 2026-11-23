@@ -117,6 +117,7 @@ class InvoiceController extends Controller
             'transaction_ref' => $latestTx?->transaction_ref,
             'amount' => $payableAmount,
             'payable_amount' => $payableAmount,
+            'unique_code' => $latestTx?->payable_override_amount !== null ? 0 : (int) ($latestTx?->raw_gateway_payload['unique_code'] ?? 0),
             'qris_payload' => $qrString,
             'qris_hash' => $qrString !== '' ? md5($qrString) : null,
             'qr_svg' => $qrSvg,

@@ -39,7 +39,10 @@
                     <aside id="fleetTelemetryCard" class="d-none absolute bottom-4 left-4 z-20 w-80 max-w-[calc(100%-2rem)] fc-floating-hud fc-spacex-frame p-4 space-y-2 text-xs">
                         <div class="flex items-center justify-between gap-2">
                             <span id="ftCardTitle" class="font-mono font-bold text-cyan-glow">—</span>
-                            <x-ui.badge id="ftCardMode" tone="cyan" size="xs">SEA</x-ui.badge>
+                            <div class="flex items-center gap-1.5">
+                                <x-ui.badge id="ftCardMode" tone="cyan" size="xs">SEA</x-ui.badge>
+                                <button type="button" id="ftExitFocusBtn" class="min-h-[28px] rounded border border-border-hairline bg-surface-2 px-1.5 text-[10px] font-semibold text-ink-secondary hover:text-ink-primary cursor-pointer" aria-label="Exit focus">&times;</button>
+                            </div>
                         </div>
                         <div id="ftCardRoute" class="font-mono text-ink-primary">—</div>
                         <div class="grid grid-cols-2 gap-1.5 text-[11px] font-mono tabular-nums text-ink-secondary">
@@ -75,7 +78,10 @@
                         @php
                             $bOrig = $b->originHub ?? $b->route?->originPort;
                             $bDest = $b->destinationHub ?? $b->route?->destinationPort;
-                            $bMode = strtoupper((string) ($b->route?->transport_mode ?: ($b->service_tier === 'EXPRESS' ? 'AIR' : 'SEA')));
+                            $bActiveLeg = $b->shipmentLegs->firstWhere('status', 'IN_TRANSIT')
+                                ?? $b->shipmentLegs->firstWhere('status', 'ARRIVED_HUB')
+                                ?? $b->shipmentLegs->firstWhere('status', 'ASSIGNED');
+                            $bMode = strtoupper((string) ($bActiveLeg?->transport_mode ?: $b->route?->transport_mode ?: ($b->service_tier === 'EXPRESS' ? 'AIR' : 'SEA')));
                             if ($bMode === 'LAND') $bMode = 'TRUCK';
                         @endphp
                         <div class="p-3 text-xs space-y-1 hover:bg-surface-2/60 cursor-pointer" data-fleet-item data-mode="{{ $bMode }}" data-key="booking_{{ $b->id }}" data-title="{{ $b->tracking_number }}" data-route="{{ $bOrig?->id ?? '-' }} -> {{ $bDest?->id ?? '-' }}" data-lat="{{ $bOrig?->latitude ?? -6.105 }}" data-lng="{{ $bOrig?->longitude ?? 106.8847 }}" data-url="{{ route('operator.bookings.show', $b->id) }}">
@@ -118,128 +124,23 @@
 @push('scripts')
 <script>
   (function () {
-    const manifests = @json($activeManifests);
-    const activeBookings = @json($activeBookings);
-
-    function initOperatorFleetGlobe() {
-      const core = window.FastCargoMapsCore;
-      const icons = window.FastCargoVehicleIcons;
+    const fleetEntities = @json($fleetEntities ?? []);
+    function boot() {
       const socketMod = window.FastCargoTelemetrySocket;
-      const Simulator = window.FastCargoFleetSimulator;
-      if (!core || !document.getElementById('fleetMap')) return;
-
-      const maplibregl = core.maplibregl;
-      const map = core.createGlobeMap('fleetMap', { center: [106.0, -1.0], zoom: 4.5, pitch: 22 });
-      const bounds = new maplibregl.LngLatBounds();
-      const liveFleetMarkers = {};
-      let activeFilter = 'ALL';
-      let focusedKey = null;
-      let lockFollow = false;
-
-      function upsertFleetMarker(key, lat, lng, mode, heading, title, subtitle) {
-        if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) return;
-        const lngLat = [Number(lng), Number(lat)];
-        if (liveFleetMarkers[key]) {
-          if (icons) icons.smoothMoveMarker(liveFleetMarkers[key].marker, lngLat, Number(heading || 0), 850);
-          else liveFleetMarkers[key].marker.setLngLat(lngLat);
-          liveFleetMarkers[key].lngLat = lngLat;
-          if (lockFollow && focusedKey === key) map.easeTo({ center: lngLat, duration: 250 });
-          return;
-        }
-        const marker = icons ? icons.createVehicleMarker(map, lngLat, mode || 'SEA', Number(heading || 0)) : new maplibregl.Marker().setLngLat(lngLat).addTo(map);
-        marker.setPopup(new maplibregl.Popup({ offset: 14 }).setHTML(core.buildStandardPopup({ title: String(title || 'Live Fleet'), subtitle: String(subtitle || ''), meta: 'Mode: ' + String(mode || 'SEA') })));
-        liveFleetMarkers[key] = { marker, mode: String(mode || 'SEA').toUpperCase(), lngLat };
-      }
-
-      manifests.forEach(function (m) {
-        if (!m.origin_port || !m.destination_port) return;
-        const [oLat, oLng, dLat, dLng] = [Number(m.origin_port.latitude), Number(m.origin_port.longitude), Number(m.destination_port.latitude), Number(m.destination_port.longitude)];
-        if (!Number.isFinite(oLat) || !Number.isFinite(dLat)) return;
-        bounds.extend([oLng, oLat]).extend([dLng, dLat]);
-        if (m.status === 'SAILING' && Simulator) {
-          new Simulator(map, { origin: [oLat, oLng], destination: [dLat, dLng], originHub: m.origin_port_id, destinationHub: m.destination_port_id, vesselName: m.vessel_or_vehicle_name, voyageNumber: m.voyage_number, trackingNumber: m.manifest_number, modality: 'SEA', isSailing: true });
-        } else {
-          upsertFleetMarker('manifest_' + m.id, (oLat + dLat) / 2, (oLng + dLng) / 2, 'SEA', 0, m.manifest_number, m.origin_port_id + ' -> ' + m.destination_port_id);
-        }
-      });
-
-      activeBookings.forEach(function (b) {
-        const ev = Array.isArray(b.tracking_events) ? b.tracking_events[0] : null;
-        const hub = b.origin_hub || (b.route && b.route.origin_port);
-        const lat = ev ? ev.latitude : (hub && hub.latitude);
-        const lng = ev ? ev.longitude : (hub && hub.longitude);
-        const mode = ((b.route && b.route.transport_mode) || (b.service_tier === 'EXPRESS' ? 'AIR' : 'SEA')).replace('LAND', 'TRUCK');
-        if (lat && lng) upsertFleetMarker('booking_' + b.id, lat, lng, mode, 0, b.tracking_number, b.cargo_status);
-      });
-
-      map.on('load', function () {
-        if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 48, maxZoom: 7, duration: 500 });
-      });
-
-      function showTelemetryCard(el) {
-        const card = document.getElementById('fleetTelemetryCard');
-        if (!card || !el) return;
-        focusedKey = el.dataset.key;
-        card.classList.remove('d-none');
-        document.getElementById('ftCardTitle').textContent = el.dataset.title || '—';
-        document.getElementById('ftCardMode').textContent = el.dataset.mode || 'SEA';
-        document.getElementById('ftCardRoute').textContent = el.dataset.route || '—';
-        document.getElementById('ftCardSpeed').textContent = el.dataset.mode === 'AIR' ? '420.0 kts' : el.dataset.mode === 'TRUCK' ? '42.0 km/h' : '18.5 kts';
-        document.getElementById('ftCardHeading').textContent = '090\u00B0 E';
-        document.getElementById('ftCardCoords').textContent = Number(el.dataset.lat).toFixed(4) + ', ' + Number(el.dataset.lng).toFixed(4);
-        document.getElementById('ftCardProgress').textContent = 'LIVE';
-        document.getElementById('ftOpenDetailBtn').href = el.dataset.url || '#';
-        map.flyTo({ center: [Number(el.dataset.lng), Number(el.dataset.lat)], zoom: 6.8, pitch: 35, duration: 550 });
-      }
-
-      document.querySelectorAll('[data-fleet-item]').forEach(function (el) {
-        el.addEventListener('click', function () { showTelemetryCard(el); });
-      });
-
-      document.querySelectorAll('[data-fleet-mode-filter]').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          activeFilter = btn.dataset.fleetModeFilter;
-          document.querySelectorAll('[data-fleet-mode-filter]').forEach(function (b) {
-            const on = b.dataset.fleetModeFilter === activeFilter;
-            b.className = 'min-h-[40px] rounded-lg border px-3 text-xs font-semibold cursor-pointer transition ' +
-              (on ? 'border-cyan-glow bg-cyan-glow/15 text-cyan-glow' : 'border-border-hairline bg-surface-2 text-ink-secondary');
-          });
-          document.querySelectorAll('[data-fleet-item]').forEach(function (el) {
-            el.classList.toggle('hidden', activeFilter !== 'ALL' && el.dataset.mode !== activeFilter);
-          });
-          Object.values(liveFleetMarkers).forEach(function (entry) {
-            const el = entry.marker.getElement && entry.marker.getElement();
-            if (el) el.style.display = (activeFilter === 'ALL' || entry.mode === activeFilter) ? '' : 'none';
-          });
-        });
-      });
-
-      document.getElementById('ftLockFollowBtn')?.addEventListener('click', function () {
-        lockFollow = !lockFollow;
-        this.textContent = lockFollow ? 'Following' : 'Lock Follow';
-      });
-
-      const connectSocket = (socketMod && socketMod.connectFleetSocket) || (icons && icons.connectFleetSocket);
-      if (typeof connectSocket === 'function') {
-        connectSocket({
+      if (window.FastCargoFleetTelemetryMap) {
+        window.FastCargoFleetTelemetryMap.init({
+          mapElementId: 'fleetMap',
+          entities: fleetEntities,
+          connectFleetSocket: socketMod && socketMod.connectFleetSocket,
           pusherKey: @json((string) config('broadcasting.connections.pusher.key', '')),
           pusherHost: @json((string) config('broadcasting.connections.pusher.options.host', '')),
-          pusherPort: @json((string) config('broadcasting.connections.pusher.options.port', '6001')),
-          statusBadgeEl: document.getElementById('fleetStreamStatusBadge'),
-          pollIntervalMs: 2500,
-          onEvent: function (data) {
-            const key = 'booking_' + (data.cargo_booking_id || data.leg_id || 'live');
-            upsertFleetMarker(key, data.latitude, data.longitude, data.transport_mode || 'SEA', data.heading_degrees || 0, data.carrier_name || 'FastCargo', (data.corridor || '') + ' · ' + (data.status || 'IN_TRANSIT'));
-          }
+          pusherPort: @json((string) config('broadcasting.connections.pusher.options.port', '6001'))
         });
+      } else if (window.FastCargo?.onMapsReady) {
+        window.FastCargo.onMapsReady(boot);
+      } else {
+        document.addEventListener('fastcargo:maps-ready', boot, { once: true });
       }
-      window.addEventListener('resize', function () { map.resize(); });
-    }
-
-    function boot() {
-      if (window.FastCargoMapsCore) initOperatorFleetGlobe();
-      else if (window.FastCargo?.onMapsReady) window.FastCargo.onMapsReady(initOperatorFleetGlobe);
-      else document.addEventListener('fastcargo:maps-ready', initOperatorFleetGlobe, { once: true });
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
     else boot();

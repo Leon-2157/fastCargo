@@ -4,9 +4,11 @@ namespace App\Modules\Customer\Livewire\Concerns;
 
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\Port;
+use App\Modules\Shared\Services\Maps\RouteGeometryService;
 use App\Modules\Shared\Services\RoutingEngineService;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 trait HandlesRouteGeocoding
 {
@@ -135,6 +137,7 @@ trait HandlesRouteGeocoding
         $segments = [];
         $hubCache = [];
 
+        $geomService = app(RouteGeometryService::class);
         foreach ($this->plannedLegs as $leg) {
             $fromId = $leg['from_hub_id'] ?? null;
             $toId = $leg['to_hub_id'] ?? null;
@@ -150,24 +153,18 @@ trait HandlesRouteGeocoding
             }
 
             if ($leg['leg_type'] === 'FIRST_MILE') {
-                $segments[] = [
-                    'from' => [$this->originLat, $this->originLng],
-                    'to' => [(float) $fromHub->latitude, (float) $fromHub->longitude],
-                    'mode' => 'TRUCK',
-                ];
+                [$fLat, $fLng, $tLat, $tLng, $mode] = [(float) $this->originLat, (float) $this->originLng, (float) $fromHub->latitude, (float) $fromHub->longitude, 'TRUCK'];
             } elseif ($leg['leg_type'] === 'LAST_MILE') {
-                $segments[] = [
-                    'from' => [(float) $toHub->latitude, (float) $toHub->longitude],
-                    'to' => [$this->destinationLat, $this->destinationLng],
-                    'mode' => 'TRUCK',
-                ];
+                [$fLat, $fLng, $tLat, $tLng, $mode] = [(float) $toHub->latitude, (float) $toHub->longitude, (float) $this->destinationLat, (float) $this->destinationLng, 'TRUCK'];
             } else {
-                $segments[] = [
-                    'from' => [(float) $fromHub->latitude, (float) $fromHub->longitude],
-                    'to' => [(float) $toHub->latitude, (float) $toHub->longitude],
-                    'mode' => $leg['transport_mode'],
-                ];
+                [$fLat, $fLng, $tLat, $tLng, $mode] = [(float) $fromHub->latitude, (float) $fromHub->longitude, (float) $toHub->latitude, (float) $toHub->longitude, (string) $leg['transport_mode']];
             }
+            $coords = [[$fLng, $fLat], [$tLng, $tLat]];
+            try {
+                $coords = $geomService->resolveSegment($mode, $fLat, $fLng, $tLat, $tLng)['coordinates'];
+            } catch (Throwable) {
+            }
+            $segments[] = ['from' => [$fLat, $fLng], 'to' => [$tLat, $tLng], 'mode' => $mode, 'coordinates' => $coords];
 
             $points[] = ['lat' => (float) $fromHub->latitude, 'lng' => (float) $fromHub->longitude, 'label' => $fromHub->id, 'color' => '#1d4ed8', 'kind' => 'hub'];
             $points[] = ['lat' => (float) $toHub->latitude, 'lng' => (float) $toHub->longitude, 'label' => $toHub->id, 'color' => '#1d4ed8', 'kind' => 'hub'];

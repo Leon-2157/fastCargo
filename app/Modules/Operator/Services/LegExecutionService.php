@@ -2,7 +2,6 @@
 
 namespace App\Modules\Operator\Services;
 
-use App\Jobs\DispatchLegTelemetryJob;
 use App\Modules\Operator\Services\Legs\LegAuthorizationGuard;
 use App\Modules\Operator\Services\Legs\LegTransitionCoordinator;
 use App\Modules\Shared\Models\AdmInvoice;
@@ -39,7 +38,10 @@ class LegExecutionService
 
         $mode = strtoupper((string) ($leg->transport_mode ?: OpsShipmentLeg::MODE_SEA));
         $steps = (int) config("telemetry.mode_steps.{$mode}", 10);
-        DispatchLegTelemetryJob::dispatch($leg->id, 1, $steps);
+        $delayMs = (int) config("telemetry.mode_step_delay_ms.{$mode}", 1000);
+        $freshLeg = $leg->fresh(['cargoBooking', 'fromHub', 'toHub', 'manifest']);
+        $this->coordinator->broadcastInitialTelemetry($freshLeg ?? $leg, $booking, $steps);
+        $this->coordinator->queueStep($leg->id, 1, $steps, true, $delayMs);
         WaNotificationService::notifyBookingStatusUpdated($booking, "Leg #{$leg->sequence_order} ({$leg->leg_type}) Dispatched");
 
         return $leg->fresh();
@@ -84,7 +86,9 @@ class LegExecutionService
 
             $mode = strtoupper((string) ($activeLeg->transport_mode ?: OpsShipmentLeg::MODE_SEA));
             $steps = (int) config("telemetry.mode_steps.{$mode}", 10);
-            $this->coordinator->queueStep($activeLeg->id, 1, $steps, false);
+            $delayMs = (int) config("telemetry.mode_step_delay_ms.{$mode}", 1000);
+            $this->coordinator->broadcastInitialTelemetry($activeLeg, $booking, $steps);
+            $this->coordinator->queueStep($activeLeg->id, 1, $steps, true, $delayMs);
             WaNotificationService::notifyBookingStatusUpdated($booking, "Hold Released — Leg #{$activeLeg->sequence_order} Transit Resumed");
 
             return $activeLeg->fresh();
@@ -214,7 +218,10 @@ class LegExecutionService
 
         $mode = strtoupper((string) ($firstUnfinished->transport_mode ?: OpsShipmentLeg::MODE_SEA));
         $steps = (int) config("telemetry.mode_steps.{$mode}", 10);
-        $this->coordinator->queueStep($firstUnfinished->id, 1, $steps, false);
+        $delayMs = (int) config("telemetry.mode_step_delay_ms.{$mode}", 1000);
+        $freshLeg = $firstUnfinished->fresh(['cargoBooking', 'fromHub', 'toHub', 'manifest']);
+        $this->coordinator->broadcastInitialTelemetry($freshLeg ?? $firstUnfinished, $booking, $steps);
+        $this->coordinator->queueStep($firstUnfinished->id, 1, $steps, true, $delayMs);
 
         return $firstUnfinished->fresh();
     }

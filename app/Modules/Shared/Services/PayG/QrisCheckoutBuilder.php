@@ -148,7 +148,7 @@ class QrisCheckoutBuilder
                     'transaction_ref' => $existingTx->transaction_ref,
                     'amount' => $baseAmount,
                     'payable_amount' => $payableAmount,
-                    'unique_code' => (int) ($payload['unique_code'] ?? max(0, (int) round($payableAmount - $baseAmount))),
+                    'unique_code' => $existingTx->payable_override_amount !== null ? 0 : (int) ($payload['unique_code'] ?? max(0, (int) round($payableAmount - $baseAmount))),
                     'currency' => $invoice->currency ?? 'IDR',
                     'qr_string' => $storedQrString,
                     'qris_payload' => $storedQrString,
