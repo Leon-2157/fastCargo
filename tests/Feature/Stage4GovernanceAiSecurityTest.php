@@ -11,6 +11,7 @@ use App\Modules\Shared\Models\AdmLegPayout;
 use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Models\CargoInspectionPhoto;
 use App\Modules\Shared\Models\OpsCargoBooking;
+use App\Modules\Shared\Models\OpsFleetTelemetry;
 use App\Modules\Shared\Models\OpsIncidentEscalation;
 use App\Modules\Shared\Models\Route;
 use App\Modules\Shared\Models\User;
@@ -77,7 +78,7 @@ class Stage4GovernanceAiSecurityTest extends TestCase
         $input = ['category' => 'DAMAGED', 'description' => 'Carton arrived with a broken seal.'];
         $this->actingAs(User::factory()->create(), 'customer')
             ->withSession(['customer_two_factor_verified' => true])->post("$url/claims", $input)->assertNotFound();
-        $this->actingAs($customer, 'customer')->post("$url/claims", $input + [
+        $this->flushSession()->actingAs($customer, 'customer')->withSession(['customer_two_factor_verified' => true])->post("$url/claims", $input + [
             'photo' => UploadedFile::fake()->image('evidence.png', 50, 50),
         ])->assertRedirect($url);
         $claim = OpsIncidentEscalation::where('cargo_booking_id', $booking->id)->sole();
@@ -197,6 +198,8 @@ class Stage4GovernanceAiSecurityTest extends TestCase
         $this->asAdmin();
         Http::fake();
         $host = 'http://admin.fastcargo.local';
+        config(['app.domains.operator' => 'operator.fastcargo.local']);
+        $this->get("$host/settings")->assertOk()->assertDontSee('operator.fastcargo.local')->assertSee('Check Connection');
         $this->get("$host/system-health")->assertOk()->assertSee('Failed Jobs');
         $this->getJson("$host/system-health/json")->assertJsonPath('checks.mysql.status', 'UP')
             ->assertJsonStructure(['checks' => ['redis', 'queue_worker', 'scheduler', 'soketi', 'payg', 'wag', 'ai']]);
@@ -234,6 +237,18 @@ class Stage4GovernanceAiSecurityTest extends TestCase
         $this->get("$host/profile")->assertOk()->assertSee('Current Device');
         $this->post("$host/profile/sessions/revoke", ['password' => 'password'])->assertSessionHasNoErrors();
         $this->assertDatabaseMissing('user_active_sessions', ['id' => 'alternate-session']);
+    }
+
+    public function test_telemetry_pruning_retains_the_thirty_day_boundary(): void
+    {
+        $this->freezeSecond();
+        $point = ['latitude' => 1.26, 'longitude' => 103.82, 'device_id' => 'vessel-reading'];
+        $old = OpsFleetTelemetry::create($point + ['recorded_at' => now()->subDays(30)->subSecond()]);
+        $retained = OpsFleetTelemetry::create($point + ['recorded_at' => now()->subDays(30)]);
+
+        $this->artisan('telemetry:prune')->expectsOutput('Deleted 1 expired telemetry records.')->assertSuccessful();
+        $this->assertModelMissing($old);
+        $this->assertModelExists($retained);
     }
 
     private function asAdmin(): User

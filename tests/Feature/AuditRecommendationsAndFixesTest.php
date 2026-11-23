@@ -476,7 +476,7 @@ class AuditRecommendationsAndFixesTest extends TestCase
             ->firstOrFail();
 
         // Country booking index, show, and live endpoint reflect PARTIALLY_REFUNDED consistently without 404s
-        $this->actingAs($idOn->user, 'operator')
+        $this->flushSession()->actingAs($idOn->user, 'operator')
             ->withSession(['operator_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/country/bookings')
             ->assertStatus(200)
@@ -503,7 +503,7 @@ class AuditRecommendationsAndFixesTest extends TestCase
         $this->assertStringContainsString('Hub Demurrage Settlement', $pdfHtml);
 
         // Hub operator /fleet renders live WebSocket status badge & reconnect wiring cleanly
-        $this->actingAs($jktOperator, 'operator')
+        $this->flushSession()->actingAs($jktOperator, 'operator')
             ->withSession(['operator_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/fleet')
             ->assertStatus(200)

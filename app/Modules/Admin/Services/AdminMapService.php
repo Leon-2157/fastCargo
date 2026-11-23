@@ -5,6 +5,7 @@ namespace App\Modules\Admin\Services;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsOperatorProfile;
 use App\Modules\Shared\Models\Port;
+use App\Modules\Shared\Services\CockpitMapService;
 use App\Modules\Shared\Services\Maps\BaseMapBuilder;
 use App\Modules\Shared\Services\Maps\RouteGeometryService;
 
@@ -112,10 +113,10 @@ class AdminMapService
             ->orderBy('country_code')
             ->get();
 
-        $allHubs = Port::with(['operatorProfiles.user:id,name,status'])
-            ->orderBy('country_code')
-            ->orderBy('hub_tier')
-            ->get();
+        $otherHubs = Port::where('is_active', false)->orWhere('approval_status', '!=', Port::APPROVAL_APPROVED)->get();
+        $allHubs = CockpitMapService::activeHubs()->merge($otherHubs)
+            ->load('operatorProfiles.user:id,name,status')
+            ->sortBy([['country_code', 'asc'], ['hub_tier', 'asc']])->values();
 
         $hubStatsByCountry = $allHubs->groupBy(fn (Port $p): string => strtoupper($p->country_code));
 

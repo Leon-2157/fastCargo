@@ -267,7 +267,7 @@ export function initPaymentSettings(ctx = {}) {
                 }
             } catch (err) {
                 dryrunResult.className = `alert rounded-xl border px-3.5 py-2.5 text-xs mt-2 ${ALERT_TONES.danger}`;
-                dryrunResult.textContent = `Dry-run request failed: ${err.message}`;
+                dryrunResult.textContent = `Webhook preview failed: ${err.message}`;
             } finally {
                 btnDryrun.disabled = false;
             }

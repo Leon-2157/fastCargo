@@ -2,6 +2,7 @@
 
 namespace App\Modules\Admin\Controllers;
 
+use App\Modules\Admin\Services\CorridorCacheService;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Services\AuditLogService;
 use Illuminate\Http\RedirectResponse;
@@ -11,6 +12,8 @@ use Illuminate\Support\Facades\Auth;
 
 class AdminHubController extends Controller
 {
+    public function __construct(private readonly CorridorCacheService $cache) {}
+
     public function approve(Request $request, string $hubId): RedirectResponse
     {
         $hub = Port::findOrFail($hubId);
@@ -33,6 +36,8 @@ class AdminHubController extends Controller
             ['approval_status' => Port::APPROVAL_APPROVED, 'is_active' => true],
             $request
         );
+
+        $this->cache->forgetAll();
 
         return back()->with('success', "Hub [{$hub->id}] {$hub->name} approved and activated.");
     }
@@ -60,6 +65,8 @@ class AdminHubController extends Controller
             $request
         );
 
+        $this->cache->forgetAll();
+
         return back()->with('warning', "Hub proposal [{$hub->id}] {$hub->name} rejected.");
     }
 
@@ -86,6 +93,8 @@ class AdminHubController extends Controller
         );
 
         $stateLabel = $nextActive ? 'ACTIVE' : 'INACTIVE';
+
+        $this->cache->forgetAll();
 
         return back()->with('success', "Hub [{$hub->id}] {$hub->name} marked as {$stateLabel}.");
     }

@@ -38,7 +38,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-border-subtle">
                 <button id="btnTestAiConnection" type="button" class="fc-btn fc-btn-ghost min-h-[44px]">
                     <i class="fas fa-satellite-dish text-cyan-glow" aria-hidden="true"></i>
-                    <span>Test Connection</span>
+                    <span>Check Connection</span>
                 </button>
                 <button id="btnSaveAiSettings" type="submit" class="fc-btn fc-btn-primary min-h-[44px]">
                     <i class="fas fa-save" aria-hidden="true"></i>

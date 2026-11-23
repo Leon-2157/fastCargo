@@ -175,7 +175,7 @@ class Stage3CoreOpsAndFieldToolsTest extends TestCase
         $photo = CargoInspectionPhoto::where('cargo_booking_id', $booking->id)->firstOrFail();
         Storage::disk('local')->assertExists($photo->storage_path);
         $this->actingAs($customer, 'customer')->withSession(['customer_two_factor_verified' => true])->get("http://customer.fastcargo.local/photos/{$photo->id}")->assertOk();
-        $this->actingAs($stranger, 'customer')->withSession(['customer_two_factor_verified' => true])->get("http://customer.fastcargo.local/photos/{$photo->id}")->assertStatus(403);
+        $this->flushSession()->actingAs($stranger, 'customer')->withSession(['customer_two_factor_verified' => true])->get("http://customer.fastcargo.local/photos/{$photo->id}")->assertStatus(403);
 
         $leg1 = $booking->shipmentLegs()->orderBy('sequence_order')->firstOrFail();
         $leg1->update(['status' => OpsShipmentLeg::STATUS_IN_TRANSIT, 'departed_at' => now()->subHours(10), 'sla_due_at' => now()->subMinute()]);

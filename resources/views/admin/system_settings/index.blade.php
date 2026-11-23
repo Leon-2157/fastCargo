@@ -10,13 +10,16 @@
             badge="System Config"
             badgeTone="cyan"
         >
+            @php($operatorDomain = (string) config('app.domains.operator'))
+            @if($operatorDomain !== '' && !preg_match('/(^|\.)(local|localhost|test)$/i', rtrim($operatorDomain, '.')))
             <x-slot:actions>
                 <span class="fc-badge fc-badge-slate px-3 py-1.5 text-xs">
                     <x-icon name="globe" :size="14" class="text-cyan-glow" />
                     <span>Operator:</span>
-                    <strong class="font-mono text-ink-primary">{{ config('app.domains.operator') }}</strong>
+                    <strong class="font-mono text-ink-primary">{{ $operatorDomain }}</strong>
                 </span>
             </x-slot:actions>
+            @endif
         </x-layout.page-header>
 
         @if ($errors->any())

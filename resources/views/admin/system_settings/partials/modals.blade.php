@@ -6,14 +6,14 @@
 <x-ui.modal id="unsavedAiChangesModal" title="Unsaved Configuration Changes" subtitle="Verify and persist your edits before switching engines" size="md">
     <div class="space-y-3">
         <x-ui.alert type="warning" :dismissible="false">
-            <strong>Unsaved AI changes detected:</strong> If you switch engines now, your edited values will be discarded. Run <strong>Test Connection</strong> and click <strong>Save Settings</strong> first.
+            <strong>Unsaved AI changes detected:</strong> If you switch engines now, your edited values will be discarded. Run <strong>Check Connection</strong> and click <strong>Save Settings</strong> first.
         </x-ui.alert>
     </div>
 
     <x-slot:footer>
         <button type="button" class="fc-btn fc-btn-primary min-h-[44px]" data-bs-dismiss="modal" data-fc-dismiss="modal" onclick="focusTestButton()">
             <i class="fas fa-satellite-dish" aria-hidden="true"></i>
-            <span>Back to Test &amp; Save</span>
+            <span>Back to Settings</span>
         </button>
         <button type="button" class="fc-btn fc-btn-danger min-h-[44px]" id="btnConfirmSwitchAnyway">
             Switch Engine Anyway
@@ -122,16 +122,16 @@ title=[not_title]</pre>
 
         <div class="fc-surface-elevated p-3.5 space-y-2">
             <div class="text-xs font-semibold text-ink-primary">
-                <i class="fas fa-vial text-cyan-glow mr-1" aria-hidden="true"></i> Live Webhook Dry-Run / Test Matcher
+                <i class="fas fa-vial text-cyan-glow mr-1" aria-hidden="true"></i> Webhook Match Preview
             </div>
             <p class="text-[11px] text-ink-muted">
-                Test IDR amount extraction and check whether a matching UNPAID invoice exists (read-only; does not mutate payment status).
+                Preview the extracted IDR amount and the matching unpaid invoice.
             </p>
             <div class="flex flex-col sm:flex-row gap-2">
-                <input type="text" id="webhook-guide-dryrun-text" class="fc-input min-h-[44px] flex-1 min-w-0 text-xs" value="Kamu menerima pembayaran QRIS sebesar Rp150.342" aria-label="Notification payload text for extraction check">
+                <input type="text" id="webhook-guide-dryrun-text" class="fc-input min-h-[44px] flex-1 min-w-0 text-xs" aria-label="Notification payload text for extraction check">
                 <button type="button" class="fc-btn fc-btn-primary min-h-[44px] shrink-0" id="btn-run-webhook-guide-dryrun">
                     <i class="fas fa-play" aria-hidden="true"></i>
-                    <span>Test Matcher</span>
+                    <span>Preview Match</span>
                 </button>
             </div>
             <div id="webhook-guide-dryrun-result" class="d-none alert rounded-xl border px-3.5 py-2.5 text-xs" role="status"></div>

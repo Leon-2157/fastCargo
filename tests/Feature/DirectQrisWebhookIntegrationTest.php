@@ -578,7 +578,7 @@ class DirectQrisWebhookIntegrationTest extends TestCase
             'status' => 'ACTIVE',
         ]);
 
-        $this->actingAs($otherCustomer, 'customer')
+        $this->flushSession()->actingAs($otherCustomer, 'customer')
             ->withSession(['customer_two_factor_verified' => true])
             ->getJson("http://customer.fastcargo.local/invoices/{$invoice->id}/status")
             ->assertStatus(404);
@@ -610,7 +610,7 @@ class DirectQrisWebhookIntegrationTest extends TestCase
         ], ['X-PayG-Secret' => 'e2e-poll-secret'])->assertStatus(200);
 
         // Status polling immediately reflects paid state
-        $this->actingAs($this->customer, 'customer')
+        $this->flushSession()->actingAs($this->customer, 'customer')
             ->withSession(['customer_two_factor_verified' => true])
             ->getJson("http://customer.fastcargo.local/invoices/{$invoice->id}/status")
             ->assertStatus(200)

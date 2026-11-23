@@ -41,7 +41,7 @@ export function initLlmSettings(ctx = {}) {
         btnSaveAi.classList.toggle('cursor-not-allowed', blocked);
         btnSaveAi.classList.toggle('fc-btn-primary', !blocked);
         btnSaveAi.toggleAttribute('disabled', blocked);
-        if (blocked) btnSaveAi.setAttribute('title', 'Run Test Connection first to verify configuration changes');
+        if (blocked) btnSaveAi.setAttribute('title', 'Check the connection before saving configuration changes');
         else btnSaveAi.removeAttribute('title');
     };
 

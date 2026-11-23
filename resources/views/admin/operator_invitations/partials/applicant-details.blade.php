@@ -101,13 +101,9 @@
           {{ $invitation->isExpired() ? 'Expired at:' : 'Expires at:' }}
           {{ $invitation->expires_at?->format('d M Y H:i') ?? 'No expiry recorded' }}
         </div>
-        <x-ui.input
-          id="onboarding-link-preview"
-          label="Registration URL"
-          :value="$registrationLink"
-          readonly
-          class="font-mono text-xs"
-        />
+        <x-ui.button id="onboarding-link-preview" :href="$registrationLink" variant="secondary" size="sm">
+          Open Registration Link
+        </x-ui.button>
       </div>
     </div>
   @endif

@@ -91,13 +91,13 @@ class PublicPortalContextService
      */
     public static function aseanGateways(): array
     {
+        return Cache::remember('portal:active_hubs', 60, self::buildAseanGateways(...));
+    }
+
+    private static function buildAseanGateways(): array
+    {
         try {
-            $ports = Port::query()
-                ->activeApproved()
-                ->whereNotNull('latitude')
-                ->whereNotNull('longitude')
-                ->orderBy('id')
-                ->get();
+            $ports = CockpitMapService::activeHubs()->whereNotNull('latitude')->whereNotNull('longitude');
 
             if ($ports->isNotEmpty()) {
                 $grouped = $ports->groupBy(fn (Port $p): string => strtoupper((string) $p->country_code));
@@ -155,9 +155,10 @@ class PublicPortalContextService
                     ];
                 }
 
-                if ($gateways !== []) {
-                    return $gateways;
-                }
+                return $gateways;
+            }
+            if (Port::exists()) {
+                return [];
             }
         } catch (Throwable) {
         }
@@ -173,11 +174,13 @@ class PublicPortalContextService
      */
     public static function globeCorridors(): array
     {
+        return Cache::remember('landing:corridors', 60, self::buildGlobeCorridors(...));
+    }
+
+    private static function buildGlobeCorridors(): array
+    {
         try {
-            $routes = Route::query()
-                ->with(['originPort', 'destinationPort'])
-                ->where('is_active', true)
-                ->get();
+            $routes = CockpitMapService::activeCorridors();
 
             $corridors = [];
             foreach ($routes as $route) {
@@ -210,7 +213,7 @@ class PublicPortalContextService
                 ];
             }
 
-            if ($corridors !== []) {
+            if ($corridors !== [] || Route::exists()) {
                 return $corridors;
             }
         } catch (Throwable) {

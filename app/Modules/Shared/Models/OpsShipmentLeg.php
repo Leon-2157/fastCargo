@@ -128,7 +128,7 @@ class OpsShipmentLeg extends Model
         }
 
         return $query->where(function (Builder $q) use ($hubId, $profile): void {
-            $q->where('from_hub_id', $hubId)
+            $q->where('assigned_hub_id', $hubId)
                 ->orWhere('to_hub_id', $hubId)
                 ->orWhere('assigned_operator_id', $profile->id);
         });

@@ -346,7 +346,7 @@ class OperatorHubGatingAndAssignmentTest extends TestCase
             ->assertDontSee('MMK-SUB-PKG-999');
 
         // 2. Singapore operator (SGSIN, destination hub of IDJKT->SGSIN) also sees IDJKT->SGSIN bookings
-        $sinBookingsPage = $this->actingAs($sinOperator, 'operator')
+        $sinBookingsPage = $this->flushSession()->actingAs($sinOperator, 'operator')
             ->withSession(['operator_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/bookings');
         $sinBookingsPage->assertStatus(200)
@@ -354,7 +354,7 @@ class OperatorHubGatingAndAssignmentTest extends TestCase
             ->assertDontSee('RPN-SUBPKG-999');
 
         // 3. Surabaya operator (IDSUB) sees RPN-SUBPKG-999, NOT RPN-20261106-001, and gets 404 on IDJKT booking detail/approve
-        $subBookingsPage = $this->actingAs($subOperator, 'operator')
+        $subBookingsPage = $this->flushSession()->actingAs($subOperator, 'operator')
             ->withSession(['operator_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/bookings');
         $subBookingsPage->assertStatus(200)
@@ -368,7 +368,7 @@ class OperatorHubGatingAndAssignmentTest extends TestCase
             ->get("http://operator.fastcargo.local/bookings/{$jktBooking->id}")
             ->assertStatus(404);
 
-        $this->actingAs($jktOperator, 'operator')
+        $this->flushSession()->actingAs($jktOperator, 'operator')
             ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/bookings/{$subBooking->id}/approve")

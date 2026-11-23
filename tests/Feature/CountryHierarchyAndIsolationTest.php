@@ -65,7 +65,7 @@ class CountryHierarchyAndIsolationTest extends TestCase
             ->get('http://operator.fastcargo.local/two-factor/setup')
             ->assertStatus(200)
             ->getContent();
-        $sgSetupHtml = $this->actingAs($sgOnUser, 'operator')
+        $sgSetupHtml = $this->flushSession()->actingAs($sgOnUser, 'operator')
             ->get('http://operator.fastcargo.local/two-factor/setup')
             ->assertStatus(200)
             ->getContent();
@@ -184,6 +184,7 @@ class CountryHierarchyAndIsolationTest extends TestCase
         }
 
         // PJH is blocked from ON country endpoints (403)
+        $this->flushSession();
         foreach (['/country/dashboard', '/country/bookings', '/country/maps/routes', '/country/maps/hubs', '/country/fallback', '/country/profile'] as $onPath) {
             $this->actingAs($pjhUser, 'operator')
                 ->withSession(['operator_two_factor_verified' => true])
@@ -418,7 +419,7 @@ class CountryHierarchyAndIsolationTest extends TestCase
             'kpi_rating' => 5.00,
         ]);
 
-        $this->actingAs($pjhUser, 'operator')
+        $this->flushSession()->actingAs($pjhUser, 'operator')
             ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post('http://operator.fastcargo.local/profile/duty')

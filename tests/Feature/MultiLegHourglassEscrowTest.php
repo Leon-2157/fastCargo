@@ -510,7 +510,7 @@ class MultiLegHourglassEscrowTest extends TestCase
         }
 
         // Destination Country Operator (TH) also sees the paid cross-border booking cleanly.
-        $this->actingAs($thOn->user, 'operator')
+        $this->flushSession()->actingAs($thOn->user, 'operator')
             ->withSession(['operator_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/country/bookings')
             ->assertStatus(200)
