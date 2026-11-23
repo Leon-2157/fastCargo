@@ -7,7 +7,7 @@
     @elseif($invoice->payment_status === 'CANCELLED')
       <x-ui.badge tone="crimson" size="xs" dot>Cancelled</x-ui.badge>
     @elseif(isset($qrisData) && $qrisData['is_mock'])
-      <x-ui.badge tone="amber" size="xs" dot>Smart Sandbox</x-ui.badge>
+      <x-ui.badge tone="amber" size="xs" dot>QRIS Checkout</x-ui.badge>
     @else
       <x-ui.badge tone="emerald" size="xs" dot>Direct QRIS Live</x-ui.badge>
     @endif

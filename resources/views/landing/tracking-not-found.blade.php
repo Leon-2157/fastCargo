@@ -42,17 +42,6 @@
               </x-ui.button>
             </div>
           </form>
-
-          @if(!empty($demoTrackingNumber))
-            <div class="pt-1 text-center">
-              <a
-                href="{{ route('tracking.public', $demoTrackingNumber, false) }}"
-                class="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 text-xs font-mono text-cyan-glow hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
-              >
-                <span>&rarr; View Live Demo Shipment ({{ $demoTrackingNumber }})</span>
-              </a>
-            </div>
-          @endif
         </div>
 
         <div class="flex flex-col gap-2.5 sm:flex-row sm:justify-center">

@@ -10,14 +10,6 @@
           if (code) window.location.href = '/track/' + encodeURIComponent(code);
         });
       }
-      document.querySelectorAll('[data-demo-track]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const demoCode = btn.getAttribute('data-demo-track');
-          if (!demoCode || !input || !form) return;
-          input.value = demoCode;
-          form.requestSubmit();
-        });
-      });
 
       const deck = document.getElementById('landingDeck');
       const slides = Array.from(document.querySelectorAll('[data-landing-slide]'));

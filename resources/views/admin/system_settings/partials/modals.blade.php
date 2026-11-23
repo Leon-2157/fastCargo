@@ -128,7 +128,7 @@ title=[not_title]</pre>
                 Test IDR amount extraction and check whether a matching UNPAID invoice exists (read-only; does not mutate payment status).
             </p>
             <div class="flex flex-col sm:flex-row gap-2">
-                <input type="text" id="webhook-guide-dryrun-text" class="fc-input min-h-[44px] flex-1 min-w-0 text-xs" value="Kamu menerima pembayaran QRIS sebesar Rp150.342" aria-label="Sample notification text for dry run">
+                <input type="text" id="webhook-guide-dryrun-text" class="fc-input min-h-[44px] flex-1 min-w-0 text-xs" value="Kamu menerima pembayaran QRIS sebesar Rp150.342" aria-label="Notification payload text for extraction check">
                 <button type="button" class="fc-btn fc-btn-primary min-h-[44px] shrink-0" id="btn-run-webhook-guide-dryrun">
                     <i class="fas fa-play" aria-hidden="true"></i>
                     <span>Test Matcher</span>

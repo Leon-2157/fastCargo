@@ -94,12 +94,6 @@
                 <label for="trackingInput" class="fc-micro-label text-cyan-glow">
                   TELEMETRY // INSTANT CARGO TRACKER
                 </label>
-                @if(!empty($demoTrackingNumber))
-                  <button type="button" data-demo-track="{{ $demoTrackingNumber }}" class="min-h-[34px] inline-flex items-center gap-1.5 rounded-full border border-cyan-glow/40 bg-cyan-glow/10 px-3 py-1 text-xs font-mono font-medium text-cyan-glow hover:bg-cyan-glow/20 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow" title="Track active demo shipment">
-                    <span>Demo: {{ $demoTrackingNumber }}</span>
-                    <span aria-hidden="true">&rarr;</span>
-                  </button>
-                @endif
               </div>
 
               <div class="flex flex-col gap-2.5 sm:flex-row">

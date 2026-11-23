@@ -44,7 +44,7 @@
             name="custom_ai_base_url"
             value="{{ old('custom_ai_base_url', $aiConfig['custom_ai_base_url']) }}"
             class="fc-input min-h-[44px] font-mono ai-dirty-tracker"
-            placeholder="http://localhost:11434/v1 or https://api.openai.com/v1"
+            placeholder="https://api.openai.com/v1"
         >
     </div>
 

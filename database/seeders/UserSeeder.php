@@ -10,7 +10,7 @@ class UserSeeder extends Seeder
 {
     public function run(): void
     {
-        // Default development password for all seeded demo accounts.
+        // Default development password for seeded accounts.
         $password = Hash::make('password');
 
         $users = [
@@ -40,7 +40,7 @@ class UserSeeder extends Seeder
             ],
             [
                 'id' => '019445a1-0003-7000-8000-000000000003',
-                'name' => 'Demo Customer',
+                'name' => 'Andi Pratama',
                 'username' => 'customer',
                 'email' => 'customer@example.com',
                 'phone' => '+62811000003',
