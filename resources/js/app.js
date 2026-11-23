@@ -82,10 +82,7 @@ export function onMapsReady(callback) {
 
 export function loadMapsModule() {
     if (!mapsPromise) {
-        mapsPromise = import('./maps/maps-entry.js').then((mod) => {
-            mod.initMapsEntry();
-            return mod;
-        });
+        mapsPromise = import('./maps/maps-entry.js');
     } else {
         mapsPromise.then((mod) => mod.initMapsEntry());
     }

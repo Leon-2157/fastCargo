@@ -34,7 +34,7 @@
             <form method="POST" action="{{ route('operator.country.bookings.legs.dispatch', $leg->id) }}" class="inline-block">
               @csrf
               <x-ui.button type="submit" variant="primary" size="sm" icon="send">
-                Dispatch ({{ $leg->isLocalDeliveryStep() ? '5s' : '10s' }})
+                Dispatch Leg
               </x-ui.button>
             </form>
           @elseif($canHandoverMap[$leg->id] ?? false)

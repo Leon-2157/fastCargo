@@ -49,8 +49,8 @@
         :initial-status="$booking->cargo_status"
       >
         <x-slot:headerActions>
-          <span class="hidden sm:inline font-mono text-[11px] text-ink-muted">
-            Local mile: 5s &middot; Linehaul: 10s
+          <span class="hidden sm:inline fc-micro-label text-ink-muted">
+            SAT-LINK // CORRIDOR FEED
           </span>
         </x-slot:headerActions>
       </x-maps.corridor-map>

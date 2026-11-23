@@ -30,12 +30,17 @@ export function exposeMapGlobals() {
 
     const prevQueues = window.__fcLazyMapCalls || {};
 
+    const prevCockpit = window.FastCargoCockpitMaps && !window.FastCargoCockpitMaps.__fcLazyQueue
+        ? window.FastCargoCockpitMaps
+        : {};
+
     window.FastCargoMapsCore = FastCargoMapsCore;
     window.FastCargoVehicleIcons = Object.assign({}, FastCargoVehicleIcons, FastCargoTelemetrySocket);
     delete window.FastCargoVehicleIcons.__fcShim;
     window.FastCargoTelemetrySocket = FastCargoTelemetrySocket;
     window.FastCargoGeocoder = geocoderApi;
-    window.FastCargoCockpitMaps = { init: initCockpitMap, initAll: initCockpitMaps };
+    window.FastCargoCockpitMaps = Object.assign(prevCockpit, { init: initCockpitMap, initAll: initCockpitMaps });
+    delete window.FastCargoCockpitMaps.__fcLazyQueue;
     window.FastCargoLiveCorridorMap = { init: initLiveCorridorMap };
     window.FastCargoWizardMap = { init: initWizardRoutePlanner, updateQrisCountdown };
     window.FastCargoWizardPlanner = window.FastCargoWizardMap;

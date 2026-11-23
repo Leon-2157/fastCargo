@@ -30,13 +30,19 @@ class Stage1GlassZeroDemoTest extends TestCase
 
     public function test_auth_terminal_renders_starfield_and_orbital_chrome(): void
     {
-        $response = $this->get('http://customer.fastcargo.local/login');
+        foreach ([
+            'http://customer.fastcargo.local/login',
+            'http://operator.fastcargo.local/login',
+            'http://admin.fastcargo.local/login',
+        ] as $loginUrl) {
+            $response = $this->get($loginUrl);
 
-        $response->assertStatus(200);
-        $response->assertSee('data-global-starfield', false);
-        $response->assertSee('fc-spacex-frame', false);
-        $response->assertSee('CREW ACCESS // AUTHENTICATION NODE');
-        $response->assertDontSee('Demo Customer');
+            $response->assertStatus(200);
+            $response->assertSee('data-global-starfield', false);
+            $response->assertSee('fc-spacex-frame', false);
+            $response->assertSee('CREW ACCESS // AUTHENTICATION NODE');
+            $response->assertDontSee('Demo Customer');
+        }
     }
 
     public function test_customer_dashboard_renders_starfield_floating_hud_and_real_name(): void

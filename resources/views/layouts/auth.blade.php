@@ -31,20 +31,22 @@
   </div>
 
   <main id="main" class="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12 min-w-0">
-    <div class="mx-auto max-w-md mb-3 flex items-center justify-between gap-2 px-1">
-      <span class="fc-micro-label text-cyan-glow">CREW ACCESS // AUTHENTICATION NODE</span>
-      <span class="inline-flex items-center gap-1.5 fc-micro-label text-emerald-glow">
-        <span class="ais-live-dot" aria-hidden="true"></span>
-        <span>LINK READY</span>
-      </span>
-    </div>
+    <div class="mx-auto w-full max-w-md has-[.max-w-lg]:max-w-lg has-[.max-w-2xl]:max-w-2xl">
+      <div class="mb-3 flex items-center justify-between gap-2 px-1">
+        <span class="fc-micro-label text-cyan-glow">CREW ACCESS // AUTHENTICATION NODE</span>
+        <span class="inline-flex items-center gap-1.5 fc-micro-label text-emerald-glow shrink-0">
+          <span class="ais-live-dot" aria-hidden="true"></span>
+          <span>LINK READY</span>
+        </span>
+      </div>
 
-    <div class="relative fc-spacex-frame rounded-xl">
-      <span class="fc-corner-tl" aria-hidden="true"></span>
-      <span class="fc-corner-tr" aria-hidden="true"></span>
-      <span class="fc-corner-bl" aria-hidden="true"></span>
-      <span class="fc-corner-br" aria-hidden="true"></span>
-      @yield('content')
+      <div class="relative fc-spacex-frame rounded-2xl border border-cyan-glow/20 bg-surface-0/30 p-2.5 sm:p-3.5 backdrop-blur-sm">
+        <span class="fc-corner-tl" aria-hidden="true"></span>
+        <span class="fc-corner-tr" aria-hidden="true"></span>
+        <span class="fc-corner-bl" aria-hidden="true"></span>
+        <span class="fc-corner-br" aria-hidden="true"></span>
+        @yield('content')
+      </div>
     </div>
   </main>
 

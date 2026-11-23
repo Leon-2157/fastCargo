@@ -19,7 +19,7 @@
                 name="custom_ai_provider_name"
                 value="{{ old('custom_ai_provider_name', $aiConfig['custom_ai_provider_name']) }}"
                 class="fc-input min-h-[44px] ai-dirty-tracker"
-                placeholder="e.g. OpenAI Official, Local Ollama, Custom Gateway"
+                placeholder="e.g. OpenAI Official, Self-Hosted Ollama, Custom Gateway"
             >
         </div>
         <div class="min-w-0">

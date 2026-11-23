@@ -83,14 +83,14 @@
 <aside
   id="accordionSidebar"
   aria-label="Primary navigation"
-  class="group sidebar fc-sidebar-dock fc-spacex-frame hidden [&.toggled]:flex fixed inset-y-3 left-3 z-50 w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl lg:static lg:flex lg:m-3 lg:mr-0 lg:w-64 lg:rounded-2xl lg:h-[calc(100dvh-1.5rem)] lg:sticky lg:top-3 lg:z-20 shrink-0 flex-col overflow-y-auto transition-[width] duration-200 [&.toggled]:lg:w-20"
+  class="group sidebar fc-sidebar-dock fc-spacex-frame hidden [&.toggled]:flex fixed inset-y-3 left-3 z-50 w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl lg:flex lg:m-3 lg:mr-0 lg:w-64 lg:rounded-2xl lg:h-[calc(100dvh-1.5rem)] lg:sticky lg:top-3 lg:z-20 shrink-0 flex-col overflow-hidden transition-[width] duration-200 [&.toggled]:lg:w-20"
 >
   <span class="fc-corner-tl" aria-hidden="true"></span>
   <span class="fc-corner-tr" aria-hidden="true"></span>
   <span class="fc-corner-bl" aria-hidden="true"></span>
   <span class="fc-corner-br" aria-hidden="true"></span>
 
-  <div class="flex items-center justify-between gap-2 px-4 py-4 border-b border-border-hairline">
+  <div class="flex shrink-0 items-center justify-between gap-2 px-4 py-4 border-b border-border-hairline">
     <a
       href="{{ route($homeRoute) }}"
       class="flex items-center gap-3 min-w-0 min-h-[44px] rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
@@ -115,7 +115,7 @@
     </button>
   </div>
 
-  <nav class="flex-1 px-3 py-4" aria-label="Portal sections">
+  <nav class="flex-1 min-h-0 overflow-y-auto px-3 py-4" aria-label="Portal sections">
     <ul class="space-y-1.5" role="list">
       @foreach ($navItems as $item)
         @if (!empty($item['children']))

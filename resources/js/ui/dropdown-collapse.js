@@ -192,10 +192,20 @@ export function initDropdownCollapse() {
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
             Dropdown.closeAll();
+            const sidebar = document.querySelector('.sidebar');
+            if (sidebar && window.innerWidth < 1024 && sidebar.classList.contains('toggled')) {
+                document.body.classList.remove('sidebar-toggled');
+                sidebar.classList.remove('toggled');
+                syncSidebarBackdrop(sidebar);
+            }
         }
     });
 
     window.addEventListener('resize', () => {
+        const sidebar = document.querySelector('.sidebar');
+        if (sidebar) {
+            syncSidebarBackdrop(sidebar);
+        }
         if (window.innerWidth < 768) {
             document.querySelectorAll('.sidebar .collapse.show').forEach((col) => {
                 Collapse.getOrCreateInstance(col, { toggle: false })?.hide();
