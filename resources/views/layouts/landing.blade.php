@@ -95,6 +95,7 @@
     @yield('content')
   </main>
 
+  @unless(View::hasSection('hide-footer'))
   <footer class="site-footer border-t border-border-hairline bg-surface-0/90">
     <div class="mx-auto flex max-w-7xl flex-col items-start justify-between gap-3 px-4 py-6 text-xs text-ink-muted sm:flex-row sm:items-center sm:px-6 lg:px-8">
       <span>© 2026 FastCargo Enterprise. ASEAN Freight &amp; Multi-Modal Logistics Operating System.</span>
@@ -108,6 +109,7 @@
       </div>
     </div>
   </footer>
+  @endunless
 
   <script>
     (function () {

@@ -1,5 +1,4 @@
-import maplibregl from 'maplibre-gl';
-import { createGlobeMap, escapeHtml } from './globe-core.js';
+import { createGlobeMap } from './globe-core.js';
 
 const FALLBACK_HUBS = [
     { code: 'IDJKT', country: 'ID', city: 'Jakarta', name: 'Tanjung Priok Port', coords: [106.8847, -6.105] },
@@ -110,12 +109,14 @@ export function initLandingGlobe(options = {}) {
 
     const map = createGlobeMap(container, {
         center: options.center || [109.5, 4.2],
-        zoom: options.zoom ?? 3.1,
-        pitch: options.pitch ?? 24,
-        bearing: options.bearing ?? -8,
-        scrollZoom: options.scrollZoom ?? false,
-        disableSwitcher: options.disableSwitcher ?? true,
-        hideControls: options.hideControls ?? true,
+        zoom: options.zoom ?? 2.85,
+        pitch: options.pitch ?? 10,
+        bearing: options.bearing ?? 0,
+        interactive: false,
+        scrollZoom: false,
+        disableTrackpadPan: true,
+        disableSwitcher: true,
+        hideControls: true,
         attributionControl: false,
     });
 
@@ -154,7 +155,7 @@ export function initLandingGlobe(options = {}) {
             paint: {
                 'line-color': ['match', ['get', 'mode'], 'AIR', '#818CF8', 'TRUCK', '#F59E0B', '#38BDF8'],
                 'line-width': 6,
-                'line-opacity': 0.22,
+                'line-opacity': 0.26,
                 'line-blur': 3,
             },
         });
@@ -166,7 +167,7 @@ export function initLandingGlobe(options = {}) {
             paint: {
                 'line-color': ['match', ['get', 'mode'], 'AIR', '#818CF8', 'TRUCK', '#F59E0B', '#38BDF8'],
                 'line-width': 2,
-                'line-opacity': 0.9,
+                'line-opacity': 0.92,
             },
         });
 
@@ -177,7 +178,7 @@ export function initLandingGlobe(options = {}) {
             paint: {
                 'circle-radius': 10,
                 'circle-color': '#38BDF8',
-                'circle-opacity': 0.22,
+                'circle-opacity': 0.25,
             },
         });
 
@@ -192,60 +193,21 @@ export function initLandingGlobe(options = {}) {
                 'circle-stroke-color': '#F8FAFC',
             },
         });
-
-        map.on('click', 'fc-landing-hub-dots', (ev) => {
-            const feat = ev.features?.[0];
-            if (!feat) return;
-            const p = feat.properties || {};
-            new maplibregl.Popup({ offset: 12 })
-                .setLngLat(feat.geometry.coordinates)
-                .setHTML(
-                    `<div class="fc-map-popup">` +
-                    `<div style="font-weight:700;color:#38BDF8;">${escapeHtml(p.code)} &middot; ${escapeHtml(p.country)}</div>` +
-                    `<div style="font-size:12px;color:#F8FAFC;">${escapeHtml(p.name)}</div>` +
-                    `<div style="font-size:11px;color:#94A3B8;">${escapeHtml(p.city)}</div>` +
-                    `</div>`
-                )
-                .addTo(map);
-        });
-
-        map.on('mouseenter', 'fc-landing-hub-dots', () => { map.getCanvas().style.cursor = 'pointer'; });
-        map.on('mouseleave', 'fc-landing-hub-dots', () => { map.getCanvas().style.cursor = ''; });
     });
 
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-    let userInteracting = false;
-    let resumeTimer = null;
     let spinRaf = null;
     let lastTs = performance.now();
 
     const spinStep = (now) => {
         const dt = Math.min(80, now - lastTs);
         lastTs = now;
-        if (!userInteracting && !reducedMotion && document.visibilityState !== 'hidden') {
+        if (!reducedMotion && document.visibilityState !== 'hidden') {
             const c = map.getCenter();
             map.setCenter([c.lng + dt * 0.0045, c.lat]);
         }
         spinRaf = requestAnimationFrame(spinStep);
     };
-
-    const pauseSpin = () => {
-        userInteracting = true;
-        if (resumeTimer) clearTimeout(resumeTimer);
-    };
-
-    const scheduleResume = () => {
-        if (resumeTimer) clearTimeout(resumeTimer);
-        resumeTimer = setTimeout(() => { userInteracting = false; }, 3000);
-    };
-
-    map.on('mousedown', pauseSpin);
-    map.on('touchstart', pauseSpin);
-    map.on('wheel', pauseSpin);
-    map.on('dragstart', pauseSpin);
-    map.on('mouseup', scheduleResume);
-    map.on('touchend', scheduleResume);
-    map.on('moveend', () => { if (userInteracting) scheduleResume(); });
 
     if (!reducedMotion) {
         spinRaf = requestAnimationFrame(spinStep);
@@ -257,7 +219,6 @@ export function initLandingGlobe(options = {}) {
         corridors,
         destroy() {
             if (spinRaf) cancelAnimationFrame(spinRaf);
-            if (resumeTimer) clearTimeout(resumeTimer);
             delete container.dataset.fcGlobeInit;
             map.remove();
         },

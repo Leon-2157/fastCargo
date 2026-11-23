@@ -1,4 +1,5 @@
 import maplibregl from 'maplibre-gl';
+import { attachSpaceStarfield, attachTrackpadControls } from './globe-space-controls.js';
 
 export const ESRI_TILE_URLS = {
     World_Imagery: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
@@ -11,22 +12,10 @@ export const ESRI_TILE_URLS = {
 };
 
 export const MAP_STYLE_PRESETS = {
-    satellite_hybrid: {
-        label: 'Esri Satellite Hybrid',
-        layers: ['fc-layer-sat-base', 'fc-layer-sat-boundaries', 'fc-layer-sat-transport'],
-    },
-    ocean: {
-        label: 'Esri Ocean',
-        layers: ['fc-layer-ocean-base', 'fc-layer-ocean-ref'],
-    },
-    topo: {
-        label: 'Esri Topo',
-        layers: ['fc-layer-topo-base'],
-    },
-    osm: {
-        label: 'OpenStreetMap',
-        layers: ['fc-layer-osm-base'],
-    },
+    satellite_hybrid: { label: 'Esri Satellite Hybrid', layers: ['fc-layer-sat-base', 'fc-layer-sat-boundaries', 'fc-layer-sat-transport'] },
+    ocean: { label: 'Esri Ocean', layers: ['fc-layer-ocean-base', 'fc-layer-ocean-ref'] },
+    topo: { label: 'Esri Topo', layers: ['fc-layer-topo-base'] },
+    osm: { label: 'OpenStreetMap', layers: ['fc-layer-osm-base'] },
 };
 
 export const MARKER_STYLES = {
@@ -257,7 +246,8 @@ export function createGlobeMap(container, options = {}) {
         zoom: options.zoom ?? 3.8,
         pitch: options.pitch ?? 18,
         bearing: options.bearing ?? 0,
-        scrollZoom: options.scrollZoom !== false,
+        interactive: options.interactive !== false,
+        scrollZoom: options.interactive !== false && options.scrollZoom !== false,
         attributionControl: options.attributionControl !== false,
     });
 
@@ -276,6 +266,13 @@ export function createGlobeMap(container, options = {}) {
 
     if (options.disableSwitcher !== true) {
         attachLayerSwitcher(map, options.tileNotice || null, options);
+    }
+
+    if (options.disableStarfield !== true) {
+        attachSpaceStarfield(map, container);
+    }
+    if (options.disableTrackpadPan !== true) {
+        attachTrackpadControls(map, container);
     }
 
     return map;
