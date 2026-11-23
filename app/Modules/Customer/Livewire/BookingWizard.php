@@ -9,6 +9,7 @@ use App\Modules\Customer\Livewire\Concerns\HandlesRouteGeocoding;
 use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\Port;
+use App\Modules\Shared\Services\ManifestCapacityService;
 use App\Modules\Shared\Services\PayGPaymentGatewayService;
 use App\Modules\Shared\Services\RoutingEngineService;
 use Illuminate\Support\Facades\Auth;
@@ -184,6 +185,7 @@ class BookingWizard extends Component
             'expressEtaDays' => $addressesReady ? self::estimateTransitDays($resolvedScope, OpsCargoBooking::SERVICE_TIER_EXPRESS) : null,
             'tierComparisons' => $tierComparisons,
             'hsCodes' => DB::table('hs_codes')->get(),
+            'upcomingDepartures' => $this->currentStep === 1 ? app(ManifestCapacityService::class)->upcoming($this->originPortId, $this->destinationPortId) : [],
             'previewPayload' => $this->buildPreviewPayload(),
             'hasDangerousGoods' => $this->hasDangerousGoods(),
             'expressConflictReason' => $this->detectExpressConflict(),

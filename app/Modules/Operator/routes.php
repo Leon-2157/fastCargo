@@ -18,6 +18,7 @@ use App\Modules\Operator\Controllers\FleetTelemetryController;
 use App\Modules\Operator\Controllers\IncidentController;
 use App\Modules\Operator\Controllers\LegDispatchController;
 use App\Modules\Operator\Controllers\LiveGpsPushController;
+use App\Modules\Operator\Controllers\ManifestArrivalSealController;
 use App\Modules\Operator\Controllers\ManifestController;
 use App\Modules\Operator\Controllers\ProfileController;
 use App\Modules\Operator\Controllers\ScannerLookupController;
@@ -76,6 +77,7 @@ Route::middleware(['auth:operator', 'auth.session', 'operator.2fa.verified', Tra
             Route::get('/create', [ManifestController::class, 'create'])->name('create');
             Route::post('/', [ManifestController::class, 'store'])->name('store');
             Route::get('/{manifest}', [ManifestController::class, 'show'])->name('show');
+            Route::post('/{manifest}/arrival-seal', [ManifestArrivalSealController::class, 'verify'])->name('arrival-seal');
             Route::post('/{manifest}/seal', [ManifestController::class, 'seal'])->name('seal');
             Route::post('/{manifest}/assign-leg', [ManifestController::class, 'assignLeg'])->name('assignLeg');
         });

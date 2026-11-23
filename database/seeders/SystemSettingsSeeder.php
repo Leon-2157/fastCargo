@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Modules\Shared\Models\AdmSystemSetting;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -9,6 +10,11 @@ class SystemSettingsSeeder extends Seeder
 {
     public function run(): void
     {
+        foreach (['free_storage_days' => 3, 'demurrage_daily_rate_idr' => 50000] as $key => $value) {
+            $existing = AdmSystemSetting::where('key', $key)->first();
+            AdmSystemSetting::updateOrCreate(['key' => $key], $existing ? [] : ['value' => $value, 'type' => 'integer']);
+        }
+
         $settings = [
             [
                 'key' => 'ai_provider',

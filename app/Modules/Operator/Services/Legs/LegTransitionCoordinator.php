@@ -69,6 +69,7 @@ class LegTransitionCoordinator
         $leg->update([
             'status' => OpsShipmentLeg::STATUS_COMPLETED,
             'arrived_at' => $leg->arrived_at ?? $now,
+            'arrived_at_hub_at' => $leg->arrived_at_hub_at ?? $leg->arrived_at ?? $now,
             'handed_over_at' => $now,
             'assigned_operator_id' => $fallbackOperatorId !== null
                 ? ($leg->assigned_operator_id ?: $fallbackOperatorId)

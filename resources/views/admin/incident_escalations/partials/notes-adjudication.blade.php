@@ -11,11 +11,18 @@
     $defaultDemurrage = ($incident->requested_amount > 0 && $escrowTotal > 0 && (float) $incident->requested_amount < $escrowTotal)
       ? (float) $incident->requested_amount
       : ($escrowTotal > 0 ? round($escrowTotal * 0.25, 2) : 0);
+    $meteredCharge = $storageMeter['amount_idr'] ?? 0;
+    if ($meteredCharge > 0 && $meteredCharge < $escrowTotal) {
+      $defaultDemurrage = $meteredCharge;
+    }
     $canRefundEscrow = $linkedEscrow && ! $linkedEscrow->isFrozenOrRefunded() && ! $incident->isFinanciallyResolved();
     $escrowBadgeTone = $linkedEscrow?->escrow_status === 'REFUNDED'
       ? 'cyan'
       : ($linkedEscrow?->escrow_status === 'PARTIAL_REFUNDED' ? 'indigo' : 'slate');
   @endphp
+  @if ($meteredCharge > 0)
+    <p class="mb-3 text-sm text-amber-glow">Hub storage estimate: Rp {{ number_format($meteredCharge, 0, ',', '.') }} over {{ $storageMeter['overdue_days'] }} overdue day(s).</p>
+  @endif
 
   @if($linkedEscrow || $linkedInvoice)
     <div class="rounded-xl border border-border-hairline bg-surface-0/75 p-3.5 mb-4 text-xs space-y-2.5">

@@ -50,6 +50,8 @@
       </div>
     </div>
 
+    <x-warehouse.departures :departures="$upcomingDepartures" />
+
     <section class="pointer-events-auto fc-glass-panel bg-surface-1/88 backdrop-blur-xl overflow-hidden min-w-0" aria-label="Actionable queue strip">
       <div class="px-4 py-2.5 border-b border-border-hairline flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap items-center gap-1.5" role="tablist">

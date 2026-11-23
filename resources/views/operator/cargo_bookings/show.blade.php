@@ -71,6 +71,7 @@
         <div class="lg:col-span-8 space-y-5 min-w-0">
             @include('operator.cargo_bookings.partials.specifications-and-packing')
             @include('operator.cargo_bookings.partials.legs-and-milestones')
+        <x-warehouse.dwell-time :booking="$booking" />
             <x-customs.documents :booking="$booking" operator />
             @include('operator.cargo_bookings.partials.customs-clearance')
         </div>

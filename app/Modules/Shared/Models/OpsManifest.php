@@ -23,6 +23,17 @@ class OpsManifest extends Model
         'departure_eta',
         'arrival_eta',
         'status',
+        'max_weight_kg',
+        'max_volume_cbm',
+        'segregation_type',
+        'transport_mode',
+        'cut_off_at',
+        'scheduled_etd',
+        'scheduled_eta',
+        'iso_container_number',
+        'origin_seal_number',
+        'arrival_seal_number',
+        'seal_status',
     ];
 
     protected function casts(): array
@@ -30,11 +41,18 @@ class OpsManifest extends Model
         return [
             'departure_eta' => 'datetime',
             'arrival_eta' => 'datetime',
+            'cut_off_at' => 'datetime',
+            'scheduled_etd' => 'datetime',
+            'scheduled_eta' => 'datetime',
+            'max_weight_kg' => 'decimal:2',
+            'max_volume_cbm' => 'decimal:2',
         ];
     }
 
     // Avoid hardcoded manifest status strings across modules.
     const STATUS_PREPARING = 'PREPARING';
+
+    public const LOADING_STATUSES = [self::STATUS_PREPARING, 'OPEN', 'SCHEDULED'];
 
     const STATUS_LOCKED_SEALED = 'LOCKED_SEALED';
 

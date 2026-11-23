@@ -7,6 +7,7 @@ use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsIncidentEscalation;
 use App\Modules\Shared\Services\AuditLogService;
 use App\Modules\Shared\Services\EscrowSettlementService;
+use App\Modules\Shared\Services\HubDemurrageCalculator;
 use App\Modules\Shared\Services\Routing\SmartRerouteService;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
 use Illuminate\Contracts\View\View;
@@ -87,6 +88,7 @@ class IncidentReviewController extends Controller
             'cargoBooking.escrowLedger',
             'cargoBooking.invoices' => fn ($q) => $q->latest(),
             'cargoBooking.inspectionPhotos',
+            'cargoBooking.shipmentLegs',
             'reporter.user',
         ])->findOrFail($id);
 
@@ -99,6 +101,7 @@ class IncidentReviewController extends Controller
             'role' => 'admin',
             'incident' => $incident,
             'recommendations' => $recommendations,
+            'storageMeter' => $incident->cargoBooking ? app(HubDemurrageCalculator::class)->forBooking($incident->cargoBooking) : null,
         ]);
     }
 

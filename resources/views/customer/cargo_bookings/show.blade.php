@@ -54,6 +54,7 @@
 
     <div data-fc-tab-panel="overview" class="space-y-5">
         @include('customer.cargo_bookings.partials.route-and-legs')
+        <x-warehouse.dwell-time :booking="$booking" />
     </div>
 
     <div data-fc-tab-panel="cargo" class="space-y-5 hidden">

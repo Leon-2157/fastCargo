@@ -9,12 +9,14 @@ use App\Modules\Shared\Models\OpsManifestItem;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\OpsTrackingEvent;
 use App\Modules\Shared\Services\Documents\ShipmentDocumentGenerator;
+use App\Modules\Shared\Services\ManifestCapacityService;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class BookingOpsController extends Controller
 {
@@ -99,7 +101,7 @@ class BookingOpsController extends Controller
             ? OpsManifest::forOperatorHub($profile)
                 ->where('origin_port_id', $origPortId)
                 ->where('destination_port_id', $destPortId)
-                ->where('status', 'PREPARING')
+                ->whereIn('status', OpsManifest::LOADING_STATUSES)
                 ->get()
             : collect();
 
@@ -180,7 +182,7 @@ class BookingOpsController extends Controller
         return back()->with('warning', "Booking {$booking->tracking_number} has been rejected.");
     }
 
-    public function assignToManifest(Request $request, string $id)
+    public function assignToManifest(Request $request, string $id, ManifestCapacityService $capacity)
     {
         $validated = $request->validate([
             'manifest_id' => 'required|uuid|exists:ops_manifests,id',
@@ -192,16 +194,19 @@ class BookingOpsController extends Controller
         if ($this->isBookingHaltedOrRefunded($booking)) {
             return back()->with('warning', "Manifest allocation blocked: consignment {$booking->tracking_number} is halted, failed, or refunded.");
         }
-        $manifest = OpsManifest::forOperatorHub(Auth::guard('operator')->user()?->operatorProfile)
-            ->findOrFail($validated['manifest_id']);
+        $manifest = DB::transaction(function () use ($booking, $validated, $capacity): OpsManifest {
+            $manifest = OpsManifest::forOperatorHub(Auth::guard('operator')->user()?->operatorProfile)
+                ->where('origin_port_id', $booking->origin_hub_id ?? $booking->route?->origin_port_id)
+                ->where('destination_port_id', $booking->destination_hub_id ?? $booking->route?->destination_port_id)
+                ->lockForUpdate()->findOrFail($validated['manifest_id']);
+            $capacity->assertLoadable($manifest, $booking);
+            OpsManifestItem::firstOrCreate(
+                ['manifest_id' => $manifest->id, 'cargo_booking_id' => $booking->id, 'shipment_leg_id' => null],
+                ['container_serial_number' => $validated['container_serial_number'], 'container_type' => $validated['container_type'], 'seal_number' => 'PENDING_SEAL'],
+            );
 
-        OpsManifestItem::create([
-            'manifest_id' => $manifest->id,
-            'cargo_booking_id' => $booking->id,
-            'container_serial_number' => $validated['container_serial_number'],
-            'container_type' => $validated['container_type'],
-            'seal_number' => 'PENDING_SEAL',
-        ]);
+            return $manifest;
+        }, 3);
 
         return back()->with('success', "Consignment allocated to container {$validated['container_serial_number']} on manifest {$manifest->manifest_number}.");
     }

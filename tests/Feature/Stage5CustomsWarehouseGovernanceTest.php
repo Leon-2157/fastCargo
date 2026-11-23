@@ -2,13 +2,17 @@
 
 namespace Tests\Feature;
 
+use App\Modules\Operator\Services\ManifestSealService;
+use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsManifest;
 use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Services\ComplianceScreeningService;
 use App\Modules\Shared\Services\CustomsClearanceService;
 use App\Modules\Shared\Services\CustomsDocumentVault;
+use App\Modules\Shared\Services\HubDemurrageCalculator;
 use App\Modules\Shared\Services\LandedCostEstimatorService;
+use App\Modules\Shared\Services\ManifestCapacityService;
 use Database\Seeders\Stage5CustomsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -109,6 +113,64 @@ class Stage5CustomsWarehouseGovernanceTest extends TestCase
         $this->assertSame('RELEASED', $leg->customs_status);
         $this->assertNull($leg->sla_paused_at);
         $this->assertEquals($due->addHours(2), $leg->sla_due_at);
+    }
+
+    public function test_warehouse_capacity_rolls_back_excess_and_prevents_segregation_conflicts(): void
+    {
+        $this->seed();
+        $customer = User::where('email', 'customer@example.com')->firstOrFail();
+        $manifest = $this->manifest(['max_weight_kg' => 30, 'max_volume_cbm' => 10]);
+        $warehouse = app(ManifestCapacityService::class);
+        $warehouse->assertLoadable($manifest, $this->booking($customer));
+        try {
+            $warehouse->assertLoadable($manifest, $this->booking($customer, 'REEFER_PERISHABLE'));
+            $this->fail('Perishables must enter a certified reefer manifest.');
+        } catch (ValidationException $error) {
+            $this->assertStringContainsString('reefer', $error->errors()['manifest'][0]);
+        }
+        $manifest->update(['max_weight_kg' => 29]);
+        $this->expectException(ValidationException::class);
+        $warehouse->assertLoadable($manifest, $this->booking($customer));
+    }
+
+    public function test_dwell_time_starts_charging_after_free_storage(): void
+    {
+        $this->freezeTime();
+        $this->seed();
+        AdmSystemSetting::set('demurrage_daily_rate_idr', 50_000, 'integer');
+        $dwell = app(HubDemurrageCalculator::class);
+        $amount = $dwell->calculate(now()->subDays(4)->subHour());
+        $this->assertSame(2, $amount['overdue_days']);
+        $this->assertSame(100_000.0, $amount['amount_idr']);
+    }
+
+    public function test_arrival_seal_mismatch_creates_one_incident_per_consignment(): void
+    {
+        $this->seed();
+        Notification::fake();
+        $customer = User::where('email', 'customer@example.com')->firstOrFail();
+        $operator = User::where('email', 'operator@fastcargo.com')->firstOrFail()->operatorProfile;
+        $booking = $this->booking($customer);
+        $manifest = $this->manifest([
+            'status' => 'ARRIVED', 'seal_status' => 'SEALED_INTACT', 'origin_seal_number' => 'ORIGIN-A',
+        ]);
+        $manifest->items()->create([
+            'cargo_booking_id' => $booking->id, 'container_serial_number' => 'FCGU1234567',
+            'container_type' => 'DRY_20FT', 'seal_number' => 'ORIGIN-A',
+        ]);
+        app(ManifestSealService::class)->verify($manifest, $operator, 'ARRIVAL-B', false);
+        $this->assertSame('SEAL_TAMPER_ALERT', $manifest->fresh()->seal_status);
+        $this->assertDatabaseHas('ops_incident_escalations', ['cargo_booking_id' => $booking->id, 'incident_type' => 'SEAL_TAMPER_ALERT']);
+    }
+
+    private function manifest(array $attributes = []): OpsManifest
+    {
+        return OpsManifest::create([
+            'manifest_number' => 'FC-'.Str::upper(Str::random(10)),
+            'origin_port_id' => 'IDBTJ', 'destination_port_id' => 'THBKK',
+            'vessel_or_vehicle_name' => 'Consolidation', 'voyage_number' => '01',
+            'departure_eta' => now()->addDay(), 'arrival_eta' => now()->addDays(2), ...$attributes,
+        ])->refresh();
     }
 
     private function booking(User $customer, string $cargoType = 'GENERAL_CARGO'): OpsCargoBooking

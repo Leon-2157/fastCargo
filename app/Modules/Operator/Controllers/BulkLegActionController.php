@@ -8,6 +8,7 @@ use App\Modules\Shared\Models\OpsManifest;
 use App\Modules\Shared\Models\OpsManifestItem;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Services\AuditLogService;
+use App\Modules\Shared\Services\ManifestCapacityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,6 +22,7 @@ class BulkLegActionController extends Controller
     public function __construct(
         private readonly LegAuthorizationGuard $guard,
         private readonly LegTransitionCoordinator $coordinator,
+        private readonly ManifestCapacityService $capacity,
     ) {}
 
     public function handle(Request $request): JsonResponse|RedirectResponse
@@ -42,6 +44,14 @@ class BulkLegActionController extends Controller
         $dispatchedLegs = [];
 
         DB::transaction(function () use ($request, $action, $legIds, $validated, $actor, &$dispatchedLegs): void {
+            $manifest = null;
+            if ($action === 'assign_manifest') {
+                if (empty($validated['manifest_id'])) {
+                    throw ValidationException::withMessages(['manifest_id' => 'Manifest selection is required for assign_manifest.']);
+                }
+                $manifest = OpsManifest::forOperatorHub($actor)->lockForUpdate()->findOrFail($validated['manifest_id']);
+            }
+
             $legs = OpsShipmentLeg::with(['cargoBooking.invoices', 'cargoBooking.escrowLedger', 'cargoBooking.shipmentLegs', 'fromHub', 'toHub', 'manifest'])
                 ->whereIn('id', $legIds)
                 ->lockForUpdate()
@@ -49,17 +59,6 @@ class BulkLegActionController extends Controller
 
             if ($legs->count() !== count($legIds)) {
                 throw ValidationException::withMessages(['leg_ids' => 'One or more shipment legs could not be locked.']);
-            }
-
-            $manifest = null;
-            if ($action === 'assign_manifest') {
-                if (empty($validated['manifest_id'])) {
-                    throw ValidationException::withMessages(['manifest_id' => 'Manifest selection is required for assign_manifest.']);
-                }
-                $manifest = OpsManifest::forOperatorHub($actor)->findOrFail($validated['manifest_id']);
-                if ($manifest->status !== OpsManifest::STATUS_PREPARING) {
-                    throw ValidationException::withMessages(['manifest_id' => 'Selected manifest is already locked or departed.']);
-                }
             }
 
             foreach ($legs as $leg) {
@@ -77,6 +76,10 @@ class BulkLegActionController extends Controller
                             'manifest_id' => "Waybill {$booking->tracking_number} leg corridor does not match manifest {$manifest->manifest_number}.",
                         ]);
                     }
+                    if ($this->guard->isExecutionBlocked($booking)) {
+                        throw ValidationException::withMessages(['manifest' => 'This shipment is halted and cannot be loaded.']);
+                    }
+                    $this->capacity->assertLoadable($manifest, $booking, $leg);
                     OpsManifestItem::firstOrCreate(
                         ['manifest_id' => $manifest->id, 'shipment_leg_id' => $leg->id],
                         [
@@ -97,6 +100,7 @@ class BulkLegActionController extends Controller
                     $leg->update([
                         'status' => OpsShipmentLeg::STATUS_ARRIVED_HUB,
                         'arrived_at' => $leg->arrived_at ?? $now,
+                        'arrived_at_hub_at' => $leg->arrived_at_hub_at ?? $leg->arrived_at ?? $now,
                         'assigned_operator_id' => $actor->id,
                     ]);
                     $this->coordinator->recordTrackingEvent(

@@ -12,11 +12,6 @@
         'ARRIVED' => 'emerald',
         default => 'slate',
     };
-    $totalKg = (float) $manifest->manifestItems->sum(fn ($it) => (float) ($it->cargoBooking?->total_weight_kg ?? 0));
-    $totalCbm = (float) $manifest->manifestItems->sum(fn ($it) => (float) ($it->cargoBooking?->total_volume_cbm ?? 0));
-    $maxKg = (float) ($manifest->max_weight_kg ?? 25000);
-    $capPct = $maxKg > 0 ? min(100, round(($totalKg / $maxKg) * 100)) : 0;
-    $sealedCount = $manifest->manifestItems->filter(fn ($it) => $it->seal_number && $it->seal_number !== 'PENDING_SEAL')->count();
 @endphp
 
 <div class="space-y-5 min-w-0">
@@ -35,43 +30,20 @@
             <x-ui.button :href="route('operator.manifests.index')" variant="secondary" size="sm">
                 Back to Manifests
             </x-ui.button>
-            @if ($manifest->status === 'PREPARING')
-                <form method="POST" action="{{ route('operator.manifests.seal', $manifest->id) }}"
-                    onsubmit="return confirm('Lock and affix customs security seals to this manifest?');">
-                    @csrf
-                    <x-ui.button type="submit" variant="danger" size="sm" icon="shield">
-                        Lock &amp; Seal Manifest
-                    </x-ui.button>
-                </form>
-            @else
-                <x-ui.badge tone="emerald" size="md" dot>Sealed &amp; Active</x-ui.badge>
-            @endif
         </x-slot:actions>
     </x-layout.page-header>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div class="fc-glass-panel p-4 space-y-2">
-            <div class="flex items-center justify-between text-xs">
-                <span class="font-semibold uppercase tracking-wider text-ink-muted">Capacity Utilization Telemetry</span>
-                <span class="font-mono font-semibold text-cyan-glow tabular-nums">{{ number_format($totalKg, 1) }} / {{ number_format($maxKg, 0) }} kg ({{ $capPct }}%)</span>
-            </div>
-            <div class="h-2 w-full rounded-full bg-surface-0 overflow-hidden border border-border-subtle">
-                <div class="h-full bg-cyan-glow transition-all" style="width: {{ $capPct }}%;"></div>
-            </div>
-            <div class="text-[11px] font-mono text-ink-muted tabular-nums">Aggregate Volume: {{ number_format($totalCbm, 2) }} cbm</div>
-        </div>
-
-        <div class="fc-glass-panel p-4 flex items-center justify-between gap-3 text-xs">
-            <div>
-                <div class="font-semibold uppercase tracking-wider text-ink-muted">Container &amp; ISO Seal Status</div>
-                <div class="mt-1 font-mono text-sm font-semibold text-ink-primary tabular-nums">
-                    {{ $sealedCount }} / {{ $manifest->manifestItems->count() }} Containers Sealed
-                </div>
-            </div>
-            <x-ui.badge :tone="$sealedCount > 0 && $sealedCount === $manifest->manifestItems->count() ? 'emerald' : 'amber'" size="sm" dot>
-                {{ $manifest->status === 'PREPARING' ? 'OPEN LOADING' : 'ISO SEALED' }}
-            </x-ui.badge>
-        </div>
+        @include('operator.manifests.partials.capacity')
+        <x-ui.card title="Container & Bolt Seal" :telemetry-code="null">
+            <p class="mb-3 text-sm text-ink-secondary">
+                {{ str_replace('_', ' ', $manifest->seal_status) }}
+                @if ($manifest->iso_container_number) · {{ $manifest->iso_container_number }} @endif
+                @if ($manifest->origin_seal_number) · Origin {{ $manifest->origin_seal_number }} @endif
+                @if ($manifest->arrival_seal_number) · Arrival {{ $manifest->arrival_seal_number }} @endif
+            </p>
+            @include('operator.manifests.partials.seal-controls')
+        </x-ui.card>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">
@@ -163,7 +135,7 @@
 
         <div class="lg:col-span-4 space-y-5 min-w-0">
             <x-ui.card title="Allocate Booking" icon="plus">
-                @if ($manifest->status !== 'PREPARING')
+                @if (! in_array($manifest->status, \App\Modules\Shared\Models\OpsManifest::LOADING_STATUSES, true))
                     <x-ui.alert type="info" :dismissible="false">
                         This manifest is locked and sealed. Additional consignments cannot be added without supervisor override.
                     </x-ui.alert>
@@ -207,7 +179,7 @@
             </x-ui.card>
 
             <x-ui.card :title="'Consolidate Shipment Legs (' . $availableLegs->count() . ')'" icon="route">
-                @if ($manifest->status !== 'PREPARING')
+                @if (! in_array($manifest->status, \App\Modules\Shared\Models\OpsManifest::LOADING_STATUSES, true))
                     <x-ui.alert type="info" :dismissible="false">
                         Manifest sealed; leg consolidation locked.
                     </x-ui.alert>

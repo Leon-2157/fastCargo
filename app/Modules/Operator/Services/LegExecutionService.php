@@ -120,6 +120,7 @@ class LegExecutionService
             $lockedLeg->update([
                 'status' => OpsShipmentLeg::STATUS_ARRIVED_HUB,
                 'arrived_at' => $lockedLeg->arrived_at ?? $now,
+                'arrived_at_hub_at' => $lockedLeg->arrived_at_hub_at ?? $lockedLeg->arrived_at ?? $now,
                 'assigned_operator_id' => $lockedLeg->assigned_operator_id ?: $targetOperator?->id,
             ]);
 

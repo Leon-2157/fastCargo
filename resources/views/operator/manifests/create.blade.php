@@ -27,6 +27,7 @@
             <x-ui.card title="Manifest Identification & Corridor" icon="ship">
                 <form method="POST" action="{{ route('operator.manifests.store') }}" class="space-y-4">
                     @csrf
+                    @include('operator.manifests.partials.schedule-fields')
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <x-ui.select

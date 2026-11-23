@@ -7,6 +7,7 @@ use App\Modules\Shared\Models\OpsIncidentEscalation;
 use App\Modules\Shared\Models\OpsManifest;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Services\CockpitMapService;
+use App\Modules\Shared\Services\ManifestCapacityService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -103,6 +104,8 @@ class DashboardController extends Controller
             ])->all(),
         ];
 
+        $upcomingDepartures = $profile?->assigned_hub_id ? app(ManifestCapacityService::class)->upcoming(hub: $profile->assigned_hub_id) : [];
+
         return view('operator.dashboard.index', compact(
             'user',
             'profile',
@@ -111,6 +114,7 @@ class DashboardController extends Controller
             'pendingApprovalsCount',
             'openIncidentsCount',
             'recentManifests',
+            'upcomingDepartures',
             'preparingManifests',
             'stationLegs',
             'completedLegReports',

@@ -80,6 +80,7 @@
 
         @if ($currentStep === 1)
             @include('livewire.booking-wizard.step-1-route')
+            <x-warehouse.departures :departures="$upcomingDepartures" />
         @endif
 
         @if ($currentStep === 2)

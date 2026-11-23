@@ -193,7 +193,7 @@ class MultiLegHourglassEscrowTest extends TestCase
         $this->actingAs($medUser, 'operator')
             ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
-            ->post("http://operator.fastcargo.local/manifests/{$feederManifest->id}/seal")
+            ->post("http://operator.fastcargo.local/manifests/{$feederManifest->id}/seal", ['origin_seal_number' => 'SEAL-FC-9371'])
             ->assertRedirect();
 
         $this->assertSame(2, $feederManifest->manifestItems()->count());

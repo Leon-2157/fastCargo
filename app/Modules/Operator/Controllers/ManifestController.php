@@ -2,6 +2,7 @@
 
 namespace App\Modules\Operator\Controllers;
 
+use App\Modules\Operator\Services\ManifestSealService;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsManifest;
 use App\Modules\Shared\Models\OpsManifestItem;
@@ -10,20 +11,22 @@ use App\Modules\Shared\Models\OpsTrackingEvent;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Services\CustomsDocumentVault;
 use App\Modules\Shared\Services\EscrowSettlementService;
+use App\Modules\Shared\Services\ManifestCapacityService;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 class ManifestController extends Controller
 {
-    public function __construct(private readonly EscrowSettlementService $escrowService) {}
+    public function __construct(
+        private readonly EscrowSettlementService $escrowService,
+        private readonly ManifestCapacityService $capacity,
+    ) {}
 
-    /**
-     * Display a listing of cargo voyage manifests.
-     */
     public function index(Request $request)
     {
         $profile = Auth::guard('operator')->user()?->operatorProfile;
@@ -52,9 +55,6 @@ class ManifestController extends Controller
         ]);
     }
 
-    /**
-     * Show form to create a new voyage/truck manifest.
-     */
     public function create()
     {
         $ports = Port::activeApproved()->orderBy('name')->get();
@@ -65,9 +65,6 @@ class ManifestController extends Controller
         ]);
     }
 
-    /**
-     * Store a newly created manifest in storage.
-     */
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -77,6 +74,11 @@ class ManifestController extends Controller
             'voyage_number' => 'required|string|max:50',
             'departure_eta' => 'required|date',
             'arrival_eta' => 'required|date|after:departure_eta',
+            'cut_off_at' => 'nullable|date|before_or_equal:departure_eta',
+            'transport_mode' => 'nullable|in:SEA,TRUCK,AIR',
+            'max_weight_kg' => 'nullable|numeric|min:0.01|max:99999999.99',
+            'max_volume_cbm' => 'nullable|numeric|min:0.01|max:99999999.99',
+            'segregation_type' => ['nullable', Rule::in(ManifestCapacityService::SEGREGATIONS)],
         ]);
 
         $manifestNumber = sprintf(
@@ -86,19 +88,18 @@ class ManifestController extends Controller
             date('Ymd').'-'.strtoupper(Str::random(3))
         );
 
-        $manifest = OpsManifest::create(array_merge($validated, [
+        $manifest = OpsManifest::create(array_merge(array_filter($validated, fn ($value) => $value !== null), [
             'id' => Str::uuid()->toString(),
             'manifest_number' => $manifestNumber,
             'status' => 'PREPARING',
+            'scheduled_etd' => $validated['departure_eta'],
+            'scheduled_eta' => $validated['arrival_eta'],
         ]));
 
         return redirect()->route('operator.manifests.show', $manifest->id)
             ->with('success', "Voyage manifest {$manifestNumber} created. You can now allocate consignments.");
     }
 
-    /**
-     * Display a specific manifest, loaded cargo containers and seal status.
-     */
     public function show(string $id)
     {
         $profile = Auth::guard('operator')->user()?->operatorProfile;
@@ -137,12 +138,12 @@ class ManifestController extends Controller
             'manifest' => $manifest,
             'availableBookings' => $availableBookings,
             'availableLegs' => $availableLegs,
+            'manifestLoad' => $this->capacity->totals($manifest),
+            'requiresIsoContainer' => app(ManifestSealService::class)->requiresIsoContainer($manifest),
+            'canVerifyArrivalSeal' => $profile?->assigned_hub_id === $manifest->destination_port_id,
         ]);
     }
 
-    /**
-     * Consolidate an intersecting shipment leg from any multi-region booking onto this manifest.
-     */
     public function assignLeg(Request $request, string $id)
     {
         $validated = $request->validate([
@@ -151,14 +152,16 @@ class ManifestController extends Controller
             'container_type' => 'required|in:DRY_20FT,DRY_40FT,REEFER_40HC',
         ]);
 
+        return DB::transaction(fn () => $this->allocateLeg($id, $validated), 3);
+    }
+
+    private function allocateLeg(string $id, array $validated)
+    {
         $profile = Auth::guard('operator')->user()?->operatorProfile;
-        $manifest = OpsManifest::forOperatorHub($profile)->findOrFail($id);
-        if ($manifest->status !== OpsManifest::STATUS_PREPARING) {
-            return back()->with('error', 'Manifest is locked and cannot accept new leg consolidations.');
-        }
+        $manifest = OpsManifest::forOperatorHub($profile)->lockForUpdate()->findOrFail($id);
 
         $leg = OpsShipmentLeg::with(['cargoBooking.escrowLedger', 'cargoBooking.invoices', 'cargoBooking.shipmentLegs'])
-            ->findOrFail($validated['shipment_leg_id']);
+            ->lockForUpdate()->findOrFail($validated['shipment_leg_id']);
 
         $booking = $leg->cargoBooking;
         if (
@@ -181,6 +184,8 @@ class ManifestController extends Controller
             return back()->with('error', 'Shipment leg is already consolidated onto another manifest.');
         }
 
+        $this->capacity->assertLoadable($manifest, $booking, $leg);
+
         OpsManifestItem::firstOrCreate(
             [
                 'manifest_id' => $manifest->id,
@@ -202,32 +207,39 @@ class ManifestController extends Controller
         return back()->with('success', "Consolidated leg #{$leg->sequence_order} into container {$validated['container_serial_number']} on {$manifest->manifest_number}.");
     }
 
-    /**
-     * Lock and affix customs security seal to manifest.
-     */
     public function seal(Request $request, string $id, CustomsDocumentVault $vault)
     {
-        return DB::transaction(fn () => $this->sealManifest($id, $vault));
+        return DB::transaction(fn () => $this->sealManifest($request, $id, $vault), 3);
     }
 
-    private function sealManifest(string $id, CustomsDocumentVault $vault)
+    private function sealManifest(Request $request, string $id, CustomsDocumentVault $vault)
     {
         $profile = Auth::guard('operator')->user()?->operatorProfile;
-        $manifest = OpsManifest::forOperatorHub($profile)->with(['manifestItems.cargoBooking', 'manifestItems.shipmentLeg', 'originPort', 'destinationPort'])->lockForUpdate()->findOrFail($id);
+        $manifest = OpsManifest::forOperatorHub($profile)->with(['manifestItems.cargoBooking.route', 'manifestItems.shipmentLeg', 'originPort', 'destinationPort'])->lockForUpdate()->findOrFail($id);
 
         if ($manifest->manifestItems->isEmpty()) {
             return back()->with('error', 'Cannot seal an empty manifest. Allocate at least one consignment first.');
         }
 
+        if (! in_array($manifest->status, OpsManifest::LOADING_STATUSES, true)) {
+            return back()->withErrors(['manifest' => 'Only an open manifest can be sealed.']);
+        }
+        $request->merge(['iso_container_number' => strtoupper((string) $request->input('iso_container_number')) ?: null]);
+        $seal = $request->validate([
+            'iso_container_number' => [Rule::requiredIf(app(ManifestSealService::class)->requiresIsoContainer($manifest)), 'nullable', 'regex:/^[A-Z]{4}\d{7}$/'],
+            'origin_seal_number' => 'required|string|max:48',
+        ]);
         $vault->assertManifestReady($manifest);
 
         $manifest->update([
+            ...$seal,
+            'seal_status' => 'SEALED_INTACT',
             'status' => 'LOCKED_SEALED',
         ]);
 
         // Generate tamper-evident seal and update bookings
         foreach ($manifest->manifestItems as $item) {
-            $sealCode = 'SEAL-'.strtoupper($manifest->origin_port_id).'-'.rand(100000, 999999);
+            $sealCode = $seal['origin_seal_number'];
             $item->update(['seal_number' => $sealCode]);
 
             if ($item->shipmentLeg) {
