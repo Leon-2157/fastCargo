@@ -38,14 +38,13 @@
           type="text"
           id="code"
           name="code"
-          inputmode="numeric"
-          pattern="[0-9]{6}"
-          maxlength="6"
+          autocapitalize="characters"
+          pattern="[0-9]{6}|[A-Za-z0-9]{4}-[A-Za-z0-9]{4}"
+          maxlength="9"
           autocomplete="one-time-code"
-          placeholder="000000"
           autofocus
           required
-          class="w-full min-h-[56px] rounded-xl border border-crimson-glow/45 bg-canvas/90 px-4 py-3 text-center font-mono tabular-nums text-2xl sm:text-3xl font-semibold tracking-[0.45em] text-ink-primary placeholder:text-ink-muted/40 transition focus:border-crimson-glow focus:outline-none focus:ring-2 focus:ring-crimson-glow/25"
+          class="w-full min-h-[56px] rounded-xl border border-crimson-glow/45 bg-canvas/90 px-4 py-3 text-center font-mono tabular-nums text-2xl sm:text-3xl font-semibold tracking-[0.18em] text-ink-primary placeholder:text-ink-muted/40 transition focus:border-crimson-glow focus:outline-none focus:ring-2 focus:ring-crimson-glow/25"
         >
       </div>
 

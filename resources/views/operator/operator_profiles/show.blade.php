@@ -108,4 +108,5 @@
         </div>
     </div>
 </div>
+<div class="mt-5"><x-ui.active-sessions role="operator" /></div>
 @endsection

@@ -210,7 +210,8 @@ func (q *Queue) processOne() error {
 }
 
 func (q *Queue) send(id, endpoint, sender, name, message string) error {
-	payload, err := json.Marshal(eventPayload{EventID: id, Sender: sender, Name: name, Message: message, Timestamp: time.Now().Unix()})
+	timestamp := time.Now().Unix()
+	payload, err := json.Marshal(eventPayload{EventID: id, Sender: sender, Name: name, Message: message, Timestamp: timestamp})
 	if err != nil {
 		return err
 	}
@@ -222,6 +223,8 @@ func (q *Queue) send(id, endpoint, sender, name, message string) error {
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Idempotency-Key", id)
+	req.Header.Set("X-Webhook-Timestamp", fmt.Sprint(timestamp))
+	req.Header.Set("X-Webhook-Nonce", id)
 	if secret := config.Get().Snapshot().GatewaySecret; secret != "" {
 		req.Header.Set("X-Gateway-Secret", secret)
 	}

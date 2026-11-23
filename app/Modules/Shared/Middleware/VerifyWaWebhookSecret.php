@@ -9,6 +9,8 @@ use Symfony\Component\HttpFoundation\Response;
 // Authenticate internal WhatsApp Gateway webhook calls via shared or internal secrets.
 class VerifyWaWebhookSecret
 {
+    public function __construct(private readonly WebhookReplayGuard $replay) {}
+
     public function handle(Request $request, Closure $next): Response
     {
         $internalSecret = (string) config('app.internal_secret', '');
@@ -24,6 +26,6 @@ class VerifyWaWebhookSecret
             abort(403, 'Forbidden: Invalid webhook secret.');
         }
 
-        return $next($request);
+        return $this->replay->handle($request, $next, 'wag');
     }
 }

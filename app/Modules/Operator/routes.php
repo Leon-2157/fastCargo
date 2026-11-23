@@ -21,22 +21,24 @@ use App\Modules\Operator\Controllers\ManifestController;
 use App\Modules\Operator\Controllers\ProfileController;
 use App\Modules\Operator\Controllers\ScannerLookupController;
 use App\Modules\Operator\Controllers\TrackingOpsController;
+use App\Modules\Shared\Controllers\AccountSecurityController;
 use App\Modules\Shared\Controllers\CargoPhotoController;
 use App\Modules\Shared\Controllers\NotificationController;
 use App\Modules\Shared\Controllers\SmartRerouteController;
 use App\Modules\Shared\Controllers\TwoFactorResetController;
+use App\Modules\Shared\Middleware\TrackActiveSession;
 use Illuminate\Support\Facades\Route;
 
 // Operator auth routes are gated by the VPN IP whitelist middleware in routes/web.php.
 Route::middleware('guest:operator')->group(function () {
     Route::get('/login', [LoginController::class, 'showForm'])->name('operator.login');
-    Route::post('/login', [LoginController::class, 'login']);
+    Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:5,1,login:');
     // Invitation token onboarding for approved hub operators.
     Route::get('/register/{token}', [LoginController::class, 'showRegister'])->name('operator.register');
     Route::post('/register/{token}', [LoginController::class, 'register']);
 
     Route::get('/forgot-password', [ForgotPasswordController::class, 'showLinkRequestForm'])->name('operator.password.request');
-    Route::post('/forgot-password', [ForgotPasswordController::class, 'sendResetLinkEmail'])->middleware('throttle:6,1')->name('operator.password.email');
+    Route::post('/forgot-password', [ForgotPasswordController::class, 'sendResetLinkEmail'])->middleware('throttle:5,1,forgot:')->name('operator.password.email');
     Route::get('/reset-password/{token}', [ResetPasswordController::class, 'showResetForm'])->name('operator.password.reset');
     Route::post('/reset-password', [ResetPasswordController::class, 'reset'])->name('operator.password.update');
 });
@@ -44,19 +46,22 @@ Route::middleware('guest:operator')->group(function () {
 Route::post('/logout', [LoginController::class, 'logout'])->name('operator.logout');
 
 // Require 2FA verification before granting access to terminal operations.
-Route::middleware('auth:operator')->group(function () {
+Route::middleware(['auth:operator', 'auth.session'])->group(function () {
     Route::get('/two-factor/challenge', [TwoFactorController::class, 'showChallenge'])->name('operator.2fa.challenge');
-    Route::post('/two-factor/verify', [TwoFactorController::class, 'verify'])->name('operator.2fa.verify');
+    Route::post('/two-factor/verify', [TwoFactorController::class, 'verify'])->middleware('throttle:6,1,2fa:')->name('operator.2fa.verify');
     Route::get('/two-factor/setup', [TwoFactorController::class, 'showSetup'])->name('operator.2fa.setup');
-    Route::post('/two-factor/enable', [TwoFactorController::class, 'enable'])->name('operator.2fa.enable');
+    Route::post('/two-factor/enable', [TwoFactorController::class, 'enable'])->middleware('throttle:6,1,2fa:')->name('operator.2fa.enable');
     Route::get('/two-factor/reset', [TwoFactorResetController::class, 'showResetForm'])->name('operator.2fa.reset');
-    Route::post('/two-factor/reset/send', [TwoFactorResetController::class, 'sendOtp'])->name('operator.2fa.reset.send');
+    Route::post('/two-factor/reset/send', [TwoFactorResetController::class, 'sendOtp'])->middleware('throttle:6,1,2fa:')->name('operator.2fa.reset.send');
     Route::get('/two-factor/reset/verify', [TwoFactorResetController::class, 'showVerifyForm'])->name('operator.2fa.reset.verify.form');
-    Route::post('/two-factor/reset/verify', [TwoFactorResetController::class, 'verifyOtp'])->name('operator.2fa.reset.verify');
+    Route::post('/two-factor/reset/verify', [TwoFactorResetController::class, 'verifyOtp'])->middleware('throttle:6,1,2fa:')->name('operator.2fa.reset.verify');
 });
 
 // Protect operator dashboards and cargo actions behind verified 2FA and strict scope isolation.
-Route::middleware(['auth:operator', 'operator.2fa.verified'])->group(function () {
+Route::middleware(['auth:operator', 'auth.session', 'operator.2fa.verified', TrackActiveSession::class])->group(function () {
+    Route::get('/two-factor/recovery-codes', [AccountSecurityController::class, 'showCodes'])->name('operator.2fa.recovery.show');
+    Route::post('/two-factor/recovery-codes', [AccountSecurityController::class, 'regenerate'])->middleware('throttle:6,1,security:')->name('operator.2fa.recovery.regenerate');
+    Route::post('/profile/sessions/revoke', [AccountSecurityController::class, 'revoke'])->middleware('throttle:6,1,security:')->name('operator.sessions.revoke');
     Route::get('/earnings', [EarningsController::class, 'index'])->name('operator.earnings.index');
     Route::get('/', [DashboardController::class, 'entry'])->name('operator.dashboard');
 

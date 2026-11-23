@@ -71,6 +71,8 @@
           ['label' => __('nav.escalation_review'), 'route' => 'admin.incidents.index', 'active' => 'admin.incidents.*', 'icon' => 'alert'],
           ['label' => __('nav.reports_export'), 'route' => 'admin.reports.index', 'active' => 'admin.reports.*', 'icon' => 'file'],
           ['label' => __('nav.audit_trail'), 'route' => 'admin.audit.index', 'active' => 'admin.audit.*', 'icon' => 'shield'],
+          ['label' => 'System Health', 'route' => 'admin.health.index', 'active' => 'admin.health.*', 'icon' => 'radar'],
+          ['label' => 'Account Security', 'route' => 'admin.profile.show', 'active' => 'admin.profile.*', 'icon' => 'users'],
           ['label' => __('nav.system_settings'), 'route' => 'admin.settings.index', 'active' => 'admin.settings.*', 'icon' => 'settings'],
       ],
       default => [],

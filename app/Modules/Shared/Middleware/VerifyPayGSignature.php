@@ -12,6 +12,8 @@ class VerifyPayGSignature
     /**
      * Handle an incoming request and verify the HMAC-SHA256 signature from PayG microservice.
      */
+    public function __construct(private readonly WebhookReplayGuard $replay) {}
+
     public function handle(Request $request, Closure $next): Response
     {
         $internalSecret = (string) config('app.internal_secret', '');
@@ -19,7 +21,7 @@ class VerifyPayGSignature
 
         // 1. Check if authenticated via internal secret (e.g. internal tests / dispatchers)
         if ($internalSecret !== '' && hash_equals($internalSecret, $providedInternal)) {
-            return $next($request);
+            return $this->replay->handle($request, $next, 'payg');
         }
 
         // 2. Load shared PayG secret (Admin DB setting takes precedence over env/config)
@@ -32,7 +34,19 @@ class VerifyPayGSignature
         // 3. Check direct X-PayG-Secret header (zero-code MacroDroid Free integration)
         $providedPaygSecret = trim((string) $request->header('X-PayG-Secret', ''));
         if ($sharedSecret !== '' && $providedPaygSecret !== '' && hash_equals($sharedSecret, $providedPaygSecret)) {
-            return $next($request);
+            return $this->replay->handle($request, $next, 'payg');
+        }
+
+        $signatureV2 = (string) $request->header('X-PayG-Signature-V2', '');
+        if ($sharedSecret !== '' && $signatureV2 !== '') {
+            $timestamp = (string) $request->header('X-Webhook-Timestamp', '');
+            $nonce = (string) $request->header('X-Webhook-Nonce', '');
+            $expected = 'sha256='.hash_hmac('sha256', $timestamp.'.'.$nonce.'.'.$request->getContent(), $sharedSecret);
+            if ($timestamp === '' || $nonce === '' || ! hash_equals($expected, $signatureV2)) {
+                return response()->json(['success' => false, 'message' => 'Unauthorized: Invalid PayG HMAC signature.'], 403);
+            }
+
+            return $this->replay->handle($request, $next, 'payg');
         }
 
         // 4. Check X-PayG-Signature HMAC-SHA256
@@ -52,7 +66,11 @@ class VerifyPayGSignature
                 ], 403);
             }
 
-            return $next($request);
+            if ($request->hasHeader('X-Webhook-Timestamp') || $request->hasHeader('X-Webhook-Nonce')) {
+                return response()->json(['success' => false, 'message' => 'Unauthorized: Signed webhook metadata is required.'], 403);
+            }
+
+            return $this->replay->handle($request, $next, 'payg');
         }
 
         if ($providedPaygSecret !== '') {

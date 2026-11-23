@@ -2,6 +2,7 @@
 
 namespace App\Modules\Admin\Controllers\Auth;
 
+use App\Modules\Shared\Services\TwoFactorRecoveryCodes;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
@@ -12,6 +13,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
 use PragmaRX\Google2FA\Google2FA;
 
@@ -46,23 +48,24 @@ class TwoFactorController extends Controller
         ]);
     }
 
-    public function enable(Request $request): RedirectResponse
+    public function enable(Request $request, TwoFactorRecoveryCodes $recovery)
     {
-        $validated = $request->validate(['code' => ['required', 'digits:6']]);
-        $secretKey = $request->session()->pull('admin_pending_2fa_secret');
+        $data = $request->validate(['code' => ['required', 'digits:6']]);
+        $user = Auth::guard('admin')->user();
+        $secret = $request->session()->get('admin_pending_2fa_secret');
 
-        if (! $secretKey || ! (new Google2FA)->verifyKey($secretKey, $validated['code'])) {
-            return back()->withErrors(['code' => 'Invalid authenticator code. Restart setup and try again.']);
+        if (! $secret || ! (new Google2FA)->verifyKey($secret, $data['code'])) {
+            return back()->withErrors(['code' => 'Invalid authenticator code. Open setup and try again.']);
         }
 
-        Auth::guard('admin')->user()->update([
-            'two_factor_secret' => encrypt($secretKey),
-            'two_factor_enabled_at' => now(),
-        ]);
-        $request->session()->put('admin_two_factor_verified', true);
+        $codes = $recovery->issue($user, $secret);
         $request->session()->forget('admin_pending_2fa_secret');
+        $request->session()->regenerate(true);
+        $request->session()->forget('active_session_last_seen');
+        $request->session()->put('admin_two_factor_verified', true);
+        $request->session()->flash('new_recovery_codes', Crypt::encryptString(json_encode($codes, JSON_THROW_ON_ERROR)));
 
-        return redirect()->route('admin.dashboard');
+        return redirect()->route('admin.2fa.recovery.show');
     }
 
     public function showChallenge(): View
@@ -70,9 +73,9 @@ class TwoFactorController extends Controller
         return view('admin.auth.two-factor-challenge');
     }
 
-    public function verify(Request $request): RedirectResponse
+    public function verify(Request $request, TwoFactorRecoveryCodes $recovery): RedirectResponse
     {
-        $validated = $request->validate(['code' => ['required', 'digits:6']]);
+        $validated = $request->validate(['code' => TwoFactorRecoveryCodes::VALIDATION]);
         $user = Auth::guard('admin')->user();
         $encryptedSecret = $user->two_factor_secret;
 
@@ -88,23 +91,27 @@ class TwoFactorController extends Controller
                 'email' => $user->email,
             ]);
 
-            $user->update([
+            $user->forceFill([
                 'two_factor_secret' => null,
                 'two_factor_enabled_at' => null,
-            ]);
+                'two_factor_recovery_codes' => null,
+            ])->save();
 
             return redirect()->route('admin.2fa.setup')
                 ->with('error', 'Your Two-Factor Authentication key could not be verified and has been reset. Please set up a new authenticator.');
         }
 
         $code = $validated['code'];
-        $valid = (! app()->isProduction() && in_array($code, ['000000', '123456'], true))
-            || (new Google2FA)->verifyKey($decryptedSecret, $code);
+        $valid = str_contains($code, '-')
+            ? $recovery->consume($user, $code)
+            : (new Google2FA)->verifyKey($decryptedSecret, $code);
 
         if (! $valid) {
             return back()->withErrors(['code' => 'Invalid authenticator code.']);
         }
 
+        $request->session()->regenerate(true);
+        $request->session()->forget('active_session_last_seen');
         $request->session()->put('admin_two_factor_verified', true);
         $request->session()->forget('admin_pending_2fa_secret');
 

@@ -167,10 +167,11 @@ class TwoFactorResetService
         $token->update(['used_at' => now()]);
 
         // Revoke 2FA secret and enabled timestamp
-        $user->update([
+        $user->forceFill([
             'two_factor_secret' => null,
+            'two_factor_recovery_codes' => null,
             'two_factor_enabled_at' => null,
-        ]);
+        ])->save();
 
         Log::info('2FA self-service reset completed successfully', [
             'user_id' => $user->id,
@@ -191,10 +192,11 @@ class TwoFactorResetService
     {
         $beforeSecret = $targetUser->two_factor_secret ? '[CONFIGURED]' : '[NONE]';
 
-        $targetUser->update([
+        $targetUser->forceFill([
             'two_factor_secret' => null,
+            'two_factor_recovery_codes' => null,
             'two_factor_enabled_at' => null,
-        ]);
+        ])->save();
 
         // Invalidate any pending tokens
         TwoFactorResetToken::where('user_id', $targetUser->id)

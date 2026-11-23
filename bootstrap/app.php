@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Shared\Middleware\ApplySecurityHeaders;
 use App\Modules\Shared\Middleware\EnsureOperatorIpWhitelist;
 use App\Modules\Shared\Middleware\EnsureOperatorScope;
 use App\Modules\Shared\Middleware\EnsureTwoFactorVerified;
@@ -13,6 +14,7 @@ use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Route;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 
@@ -21,9 +23,13 @@ return Application::configure(basePath: dirname(__DIR__))
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
         channels: __DIR__.'/../routes/channels.php',
-        health: '/up',
+        then: static function (): void {
+            Route::get('/up', static fn () => response()->json(['status' => 'ok']))->name('health.public');
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->append(ApplySecurityHeaders::class);
+        $middleware->preventRequestsDuringMaintenance(except: ['up']);
         // Middleware aliases untuk route groups
         $middleware->alias([
             'operator.vpn' => EnsureOperatorIpWhitelist::class,
@@ -87,6 +93,7 @@ return Application::configure(basePath: dirname(__DIR__))
         });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['code', 'secret', 'payout_account']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

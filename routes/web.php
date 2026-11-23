@@ -20,7 +20,7 @@ Route::domain(config('app.domains.landing', 'fastcargo.local'))
 
 // Public tracking must resolve on every subdomain.
 Route::get('/track/{trackingNumber}', [TrackingPublicController::class, 'show'])
-    ->name('tracking.public');
+    ->middleware('throttle:30,1,tracking:')->name('tracking.public');
 Route::get('/track/{trackingNumber}/live', [TrackingPublicController::class, 'liveTelemetry'])
     ->name('tracking.public.live');
 

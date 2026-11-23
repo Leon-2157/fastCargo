@@ -141,6 +141,10 @@ function exposeGlobals() {
 }
 
 export function initFastCargoApp() {
+    if (document.querySelector('#systemHealth')) {
+        import('./admin/system-health.js').catch(console.error);
+    }
+
     exposeGlobals();
     initGlobalStarfield();
     initModalController();

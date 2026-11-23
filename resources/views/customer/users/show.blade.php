@@ -96,4 +96,5 @@
       <x-ui.notification-preferences-card role="customer" :user="$user" />
     </div>
   </div>
+<div class="mt-5"><x-ui.active-sessions role="customer" /></div>
 @endsection

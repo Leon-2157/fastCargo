@@ -2,6 +2,7 @@
 
 namespace App\Modules\Customer\Controllers\Auth;
 
+use App\Modules\Shared\Services\TwoFactorRecoveryCodes;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
@@ -10,6 +11,7 @@ use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
 use PragmaRX\Google2FA\Google2FA;
 
@@ -18,8 +20,12 @@ class TwoFactorController extends Controller
     public function showSetup(Request $request)
     {
         $user = Auth::guard('customer')->user();
+        if ($user->hasTwoFactorEnabled()) {
+            return redirect()->route('customer.2fa.challenge');
+        }
         $google2fa = new Google2FA;
-        $secretKey = $google2fa->generateSecretKey();
+        $secretKey = $request->session()->get('customer_pending_2fa_secret') ?? $google2fa->generateSecretKey();
+        $request->session()->put('customer_pending_2fa_secret', $secretKey);
 
         $qrCodeUrl = $google2fa->getQRCodeUrl(
             'FastCargo',
@@ -34,30 +40,24 @@ class TwoFactorController extends Controller
         return view('customer.auth.two-factor-setup', compact('secretKey', 'qrCodeSvg'));
     }
 
-    public function enable(Request $request)
+    public function enable(Request $request, TwoFactorRecoveryCodes $recovery)
     {
-        $request->validate([
-            'secret' => 'required|string',
-            'code' => 'required|digits:6',
-        ]);
+        $data = $request->validate(['code' => ['required', 'digits:6']]);
+        $user = Auth::guard('customer')->user();
+        $secret = $request->session()->get('customer_pending_2fa_secret');
 
-        $google2fa = new Google2FA;
-        $valid = $google2fa->verifyKey($request->secret, $request->code);
-
-        if (! $valid) {
-            return back()->withErrors(['code' => 'Invalid authenticator code. Check your device clock and try again.']);
+        if (! $secret || ! (new Google2FA)->verifyKey($secret, $data['code'])) {
+            return back()->withErrors(['code' => 'Invalid authenticator code. Open setup and try again.']);
         }
 
-        $user = Auth::guard('customer')->user();
-        $user->update([
-            'two_factor_secret' => encrypt($request->secret),
-            'two_factor_enabled_at' => now(),
-        ]);
-
+        $codes = $recovery->issue($user, $secret);
+        $request->session()->forget('customer_pending_2fa_secret');
+        $request->session()->regenerate(true);
+        $request->session()->forget('active_session_last_seen');
         $request->session()->put('customer_two_factor_verified', true);
+        $request->session()->flash('new_recovery_codes', Crypt::encryptString(json_encode($codes, JSON_THROW_ON_ERROR)));
 
-        return redirect()->route('customer.dashboard')
-            ->with('success', 'Two-Factor Authentication activated successfully.');
+        return redirect()->route('customer.2fa.recovery.show');
     }
 
     public function showChallenge()
@@ -65,11 +65,9 @@ class TwoFactorController extends Controller
         return view('customer.auth.two-factor-challenge');
     }
 
-    public function verify(Request $request)
+    public function verify(Request $request, TwoFactorRecoveryCodes $recovery)
     {
-        $request->validate([
-            'code' => 'required|digits:6',
-        ]);
+        $validated = $request->validate(['code' => TwoFactorRecoveryCodes::VALIDATION]);
 
         $user = Auth::guard('customer')->user();
 
@@ -85,23 +83,27 @@ class TwoFactorController extends Controller
                 'email' => $user->email,
             ]);
 
-            $user->update([
+            $user->forceFill([
                 'two_factor_secret' => null,
                 'two_factor_enabled_at' => null,
-            ]);
+                'two_factor_recovery_codes' => null,
+            ])->save();
 
             return redirect()->route('customer.2fa.setup')
                 ->with('error', 'Your Two-Factor Authentication key could not be verified and has been reset. Please set up a new authenticator.');
         }
 
-        $google2fa = new Google2FA;
-        $valid = (! app()->isProduction() && in_array($request->code, ['000000', '123456'], true))
-            || $google2fa->verifyKey($decryptedSecret, $request->code);
+        $code = $validated['code'];
+        $valid = str_contains($code, '-')
+            ? $recovery->consume($user, $code)
+            : (new Google2FA)->verifyKey($decryptedSecret, $code);
 
         if (! $valid) {
             return back()->withErrors(['code' => 'Invalid OTP verification code.']);
         }
 
+        $request->session()->regenerate(true);
+        $request->session()->forget('active_session_last_seen');
         $request->session()->put('customer_two_factor_verified', true);
 
         return redirect()->route('customer.dashboard');

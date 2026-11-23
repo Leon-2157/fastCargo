@@ -12,37 +12,53 @@ use App\Modules\Admin\Controllers\IncidentReviewController;
 use App\Modules\Admin\Controllers\InvoiceAdminController;
 use App\Modules\Admin\Controllers\OperatorInvitationController;
 use App\Modules\Admin\Controllers\ReportExportController;
+use App\Modules\Admin\Controllers\SystemHealthController;
 use App\Modules\Admin\Controllers\SystemSettingsController;
 use App\Modules\Admin\Controllers\UserManagementController;
 use App\Modules\Admin\Controllers\WaGatewayController;
+use App\Modules\Shared\Controllers\AccountSecurityController;
 use App\Modules\Shared\Controllers\CargoPhotoController;
 use App\Modules\Shared\Controllers\NotificationController;
 use App\Modules\Shared\Controllers\SmartRerouteController;
 use App\Modules\Shared\Controllers\TwoFactorResetController;
+use App\Modules\Shared\Middleware\TrackActiveSession;
 use Illuminate\Support\Facades\Route;
 
 // Auth — direct redirect to /login
 Route::middleware('guest:admin')->group(function () {
     Route::get('/', fn () => redirect()->route('admin.login'));
     Route::get('/login', [LoginController::class, 'showForm'])->name('admin.login');
-    Route::post('/login', [LoginController::class, 'login']);
+    Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:5,1,login:');
 });
 
 Route::post('/logout', [LoginController::class, 'logout'])->name('admin.logout');
 
-Route::middleware('auth:admin')->group(function () {
+Route::middleware(['auth:admin', 'auth.session'])->group(function () {
     Route::get('/two-factor/setup', [TwoFactorController::class, 'showSetup'])->name('admin.2fa.setup');
-    Route::post('/two-factor/enable', [TwoFactorController::class, 'enable'])->name('admin.2fa.enable');
+    Route::post('/two-factor/enable', [TwoFactorController::class, 'enable'])->middleware('throttle:6,1,2fa:')->name('admin.2fa.enable');
     Route::get('/two-factor/challenge', [TwoFactorController::class, 'showChallenge'])->name('admin.2fa.challenge');
-    Route::post('/two-factor/verify', [TwoFactorController::class, 'verify'])->name('admin.2fa.verify');
+    Route::post('/two-factor/verify', [TwoFactorController::class, 'verify'])->middleware('throttle:6,1,2fa:')->name('admin.2fa.verify');
     Route::get('/two-factor/reset', [TwoFactorResetController::class, 'showResetForm'])->name('admin.2fa.reset');
-    Route::post('/two-factor/reset/send', [TwoFactorResetController::class, 'sendOtp'])->name('admin.2fa.reset.send');
+    Route::post('/two-factor/reset/send', [TwoFactorResetController::class, 'sendOtp'])->middleware('throttle:6,1,2fa:')->name('admin.2fa.reset.send');
     Route::get('/two-factor/reset/verify', [TwoFactorResetController::class, 'showVerifyForm'])->name('admin.2fa.reset.verify.form');
-    Route::post('/two-factor/reset/verify', [TwoFactorResetController::class, 'verifyOtp'])->name('admin.2fa.reset.verify');
+    Route::post('/two-factor/reset/verify', [TwoFactorResetController::class, 'verifyOtp'])->middleware('throttle:6,1,2fa:')->name('admin.2fa.reset.verify');
 });
 
 // Dashboard & Governance Modules — requires auth:admin + verified 2FA
-Route::middleware(['auth:admin', 'admin.2fa.verified'])->group(function () {
+Route::middleware(['auth:admin', 'auth.session', 'admin.2fa.verified', TrackActiveSession::class])->group(function () {
+    Route::get('/two-factor/recovery-codes', [AccountSecurityController::class, 'showCodes'])->name('admin.2fa.recovery.show');
+    Route::post('/two-factor/recovery-codes', [AccountSecurityController::class, 'regenerate'])->middleware('throttle:6,1,security:')->name('admin.2fa.recovery.regenerate');
+    Route::post('/profile/sessions/revoke', [AccountSecurityController::class, 'revoke'])->middleware('throttle:6,1,security:')->name('admin.sessions.revoke');
+    Route::get('/profile', [AccountSecurityController::class, 'profile'])->name('admin.profile.show');
+
+    Route::prefix('system-health')->name('admin.health.')->group(function () {
+        Route::get('/', [SystemHealthController::class, 'index'])->name('index');
+        Route::get('/json', [SystemHealthController::class, 'json'])->name('json');
+        Route::post('/jobs/retry-all', [SystemHealthController::class, 'retryAll'])->name('jobs.retry-all');
+        Route::post('/jobs/flush', [SystemHealthController::class, 'flush'])->name('jobs.flush');
+        Route::post('/jobs/{job}/retry', [SystemHealthController::class, 'retry'])->whereUuid('job')->name('jobs.retry');
+    });
+
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('admin.dashboard');
     Route::get('/dashboard/map-data', [DashboardController::class, 'mapData'])->name('admin.dashboard.map');
 
