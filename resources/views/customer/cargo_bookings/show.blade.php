@@ -28,6 +28,7 @@
 
         <x-slot:actions>
             <x-ui.button :href="route('customer.tracking.show', $booking->id)" variant="primary" size="sm" icon="route">Live Telemetry</x-ui.button>
+            <x-ui.button :href="route('customer.bookings.label', $booking->id)" variant="secondary" size="sm" icon="file">A6 QR Label</x-ui.button>
             <x-ui.button :href="config('app.portal_urls.landing') . '/track/' . $booking->tracking_number" target="_blank" rel="noopener noreferrer" variant="secondary" size="sm">
                 Public Link
             </x-ui.button>

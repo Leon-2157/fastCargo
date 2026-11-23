@@ -4,9 +4,9 @@ namespace App\Modules\Customer\Controllers;
 
 use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\PaymentTransaction;
+use App\Modules\Shared\Services\Documents\ShipmentDocumentGenerator;
 use App\Modules\Shared\Services\PayGPaymentGatewayService;
 use App\Modules\Shared\Services\UnpaidBookingExpirationService;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -133,28 +133,20 @@ class InvoiceController extends Controller
     /**
      * Download multi-language / English official invoice PDF.
      */
-    public function downloadPdf(string $id): Response
+    public function downloadPdf(string $id, ShipmentDocumentGenerator $generator): Response
     {
         $user = Auth::guard('customer')->user();
 
         $invoice = AdmInvoice::where('user_id', $user->id)
             ->where('id', $id)
-            ->with([
-                'user.addresses',
-                'booking.shipper',
-                'booking.originHub',
-                'booking.destinationHub',
-                'booking.route.originPort',
-                'booking.route.destinationPort',
-                'booking.items',
-                'booking.escrowLedger',
-            ])
             ->firstOrFail();
 
-        $pdf = Pdf::loadView('customer.invoices.pdf', compact('invoice'))
-            ->setPaper('a4', 'portrait');
+        $binary = $generator->renderCommercialInvoicePdf($invoice);
 
-        return $pdf->download("FastCargo-Invoice-{$invoice->invoice_number}.pdf");
+        return response($binary, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$generator->commercialInvoiceFilename($invoice).'"',
+        ]);
     }
 
     /**

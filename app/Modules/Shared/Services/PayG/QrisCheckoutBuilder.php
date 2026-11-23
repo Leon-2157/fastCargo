@@ -7,6 +7,7 @@ use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Models\PaymentTransaction;
 use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Services\EmvcoQrisService;
+use App\Modules\Shared\Services\ExchangeRateService;
 use App\Modules\Shared\Services\UnpaidBookingExpirationService;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
@@ -233,12 +234,19 @@ class QrisCheckoutBuilder
      */
     public function recordPendingTransaction(AdmInvoice $invoice, User $customer, string $ref, float $payableAmount, string $engine, string $channel, array $rawPayload): PaymentTransaction
     {
+        $fx = app(ExchangeRateService::class);
+        $displayCurrency = $fx->normalizeCurrency((string) ($invoice->currency_code ?? $fx->activeCurrency()));
+        $fxSnapshot = $fx->convertFromIdr($payableAmount, $displayCurrency);
+
         return PaymentTransaction::updateOrCreate(['transaction_ref' => $ref], [
             'invoice_id' => $invoice->id,
             'payer_user_id' => $customer->id,
             'payment_gateway' => strtoupper($engine),
             'payment_channel' => strtoupper($channel),
             'amount' => $payableAmount,
+            'currency_code' => $displayCurrency,
+            'exchange_rate_snapshot' => $fxSnapshot['rate_to_idr'],
+            'display_amount' => $fxSnapshot['amount'],
             'payment_status' => 'PENDING',
             'raw_gateway_payload' => $rawPayload,
         ]);

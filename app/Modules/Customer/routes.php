@@ -66,6 +66,7 @@ Route::middleware(['auth:customer', 'customer.2fa.verified'])->group(function ()
         Route::get('/', [BookingController::class, 'index'])->name('index');
         Route::get('/create', [BookingController::class, 'create'])->name('create');
         Route::get('/{booking}', [BookingController::class, 'show'])->name('show');
+        Route::get('/{booking}/label', [BookingController::class, 'downloadLabel'])->name('label');
         Route::delete('/{booking}', [BookingController::class, 'cancel'])->name('cancel');
     });
 

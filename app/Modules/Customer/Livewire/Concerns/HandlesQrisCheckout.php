@@ -11,6 +11,7 @@ use App\Modules\Shared\Models\OpsTrackingEvent;
 use App\Modules\Shared\Models\PaymentTransaction;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\Route;
+use App\Modules\Shared\Services\ExchangeRateService;
 use App\Modules\Shared\Services\PayGPaymentGatewayService;
 use App\Modules\Shared\Services\RoutingEngineService;
 use App\Modules\Shared\Services\UnpaidBookingExpirationService;
@@ -160,14 +161,21 @@ trait HandlesQrisCheckout
                 'event_timestamp' => now(),
             ]);
 
+            $fxService = app(ExchangeRateService::class);
+            $displayCurrency = $fxService->activeCurrency();
+            $fxSnapshot = $fxService->convertFromIdr((float) $plan['total_fee_idr'], $displayCurrency);
+
             $createdInvoice = AdmInvoice::create([
                 'id' => Str::uuid()->toString(),
                 'invoice_number' => 'INV-'.date('Ymd').'-'.strtoupper(Str::random(4)),
                 'user_id' => $user->id,
                 'cargo_booking_id' => $createdBooking->id,
                 'total_invoice_amount' => $plan['total_fee_idr'],
+                'display_amount' => $fxSnapshot['amount'],
                 'currency' => 'IDR',
+                'currency_code' => $displayCurrency,
                 'exchange_rate_locked' => 1.0000,
+                'exchange_rate_snapshot' => $fxSnapshot['rate_to_idr'],
                 'due_date' => now()->addDays(7)->toDateString(),
                 'payment_status' => AdmInvoice::STATUS_UNPAID,
             ]);

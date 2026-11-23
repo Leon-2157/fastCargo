@@ -73,6 +73,7 @@ Route::middleware(['auth:operator', 'operator.2fa.verified'])->group(function ()
         Route::prefix('bookings')->name('operator.bookings.')->group(function () {
             Route::get('/', [BookingOpsController::class, 'index'])->name('index');
             Route::get('/{booking}', [BookingOpsController::class, 'show'])->name('show');
+            Route::get('/{booking}/label', [BookingOpsController::class, 'downloadLabel'])->name('label');
             Route::post('/{booking}/approve', [BookingOpsController::class, 'approve'])->name('approve');
             Route::post('/{booking}/reject', [BookingOpsController::class, 'reject'])->name('reject');
             Route::post('/{booking}/assign', [BookingOpsController::class, 'assignToManifest'])->name('assign');

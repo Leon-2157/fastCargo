@@ -42,6 +42,9 @@
             <x-ui.button :href="route('operator.bookings.index')" variant="secondary" size="sm">
                 Back to Consignments
             </x-ui.button>
+            <x-ui.button :href="route('operator.bookings.label', $booking->id)" variant="secondary" size="sm" icon="file">
+                A6 QR Label
+            </x-ui.button>
             @if (! $hubOperationalHalted)
                 <x-ui.button :href="route('operator.epod.form', $booking->id)" variant="emerald" size="sm" icon="check">
                     ePOD Terminal

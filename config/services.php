@@ -39,4 +39,8 @@ return [
         'osrm_url' => env('OSRM_BASE_URL', 'https://router.project-osrm.org'),
     ],
 
+    'fx' => [
+        'endpoint' => env('FX_API_ENDPOINT', 'https://open.er-api.com/v6/latest/IDR'),
+    ],
+
 ];

@@ -41,18 +41,19 @@ class ReferenceDataSeeder extends Seeder
             DB::table('hs_codes')->updateOrInsert(['code' => $item['code']], $item);
         }
 
-        // 2. Seed Exchange Rates
+        // 2. Seed Exchange Rates (preserve legacy currency_pair + universal currency_code)
         $rates = [
-            ['currency_pair' => 'IDR_USD', 'rate' => 0.000063, 'expires_at' => now()->addDays(30)],
-            ['currency_pair' => 'IDR_SGD', 'rate' => 0.000085, 'expires_at' => now()->addDays(30)],
-            ['currency_pair' => 'IDR_MYR', 'rate' => 0.000280, 'expires_at' => now()->addDays(30)],
-            ['currency_pair' => 'IDR_THB', 'rate' => 0.002200, 'expires_at' => now()->addDays(30)],
+            ['currency_code' => 'IDR', 'currency_pair' => 'IDR_IDR', 'rate' => 1.0000, 'rate_to_idr' => 1.000000, 'source' => 'base', 'expires_at' => now()->addYears(10)],
+            ['currency_code' => 'USD', 'currency_pair' => 'IDR_USD', 'rate' => 0.000063, 'rate_to_idr' => 15900.000000, 'source' => 'seed', 'expires_at' => now()->addDays(30)],
+            ['currency_code' => 'SGD', 'currency_pair' => 'IDR_SGD', 'rate' => 0.000085, 'rate_to_idr' => 11850.000000, 'source' => 'seed', 'expires_at' => now()->addDays(30)],
+            ['currency_code' => 'MYR', 'currency_pair' => 'IDR_MYR', 'rate' => 0.000280, 'rate_to_idr' => 3600.000000, 'source' => 'seed', 'expires_at' => now()->addDays(30)],
+            ['currency_code' => 'THB', 'currency_pair' => 'IDR_THB', 'rate' => 0.002200, 'rate_to_idr' => 465.000000, 'source' => 'seed', 'expires_at' => now()->addDays(30)],
         ];
 
         foreach ($rates as $r) {
             DB::table('exchange_rates')->updateOrInsert(
                 ['currency_pair' => $r['currency_pair']],
-                array_merge($r, ['updated_at' => now(), 'created_at' => now()])
+                array_merge($r, ['synced_at' => now(), 'updated_at' => now(), 'created_at' => now()])
             );
         }
 

@@ -9,3 +9,4 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('bookings:cancel-expired-unpaid')->everyFiveMinutes();
+Schedule::command('fx:sync-rates')->daily();

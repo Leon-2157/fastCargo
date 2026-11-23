@@ -2,6 +2,7 @@
 
 namespace App\Modules\Shared\Services\PayG;
 
+use App\Jobs\SendSettledShipmentDocumentsJob;
 use App\Jobs\SendWhatsAppNotification;
 use App\Modules\Operator\Services\LegExecutionService;
 use App\Modules\Shared\Models\AdmInvoice;
@@ -83,7 +84,11 @@ class PaymentWebhookMatcher
                 if ($invoice->booking) {
                     WaNotificationService::notifyCountryPreAlert($invoice->booking);
                     $bookingForChain = $invoice->booking;
-                    DB::afterCommit(fn () => app(LegExecutionService::class)->autoStartBooking($bookingForChain));
+                    $settledInvoiceId = $invoice->id;
+                    DB::afterCommit(function () use ($bookingForChain, $settledInvoiceId): void {
+                        app(LegExecutionService::class)->autoStartBooking($bookingForChain);
+                        SendSettledShipmentDocumentsJob::dispatch($settledInvoiceId);
+                    });
                 }
 
                 $payer = User::find($transaction->payer_user_id);

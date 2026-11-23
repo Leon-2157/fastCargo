@@ -4,9 +4,11 @@ namespace App\Modules\Customer\Controllers;
 
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsTrackingEvent;
+use App\Modules\Shared\Services\Documents\ShipmentDocumentGenerator;
 use App\Modules\Shared\Services\LiveTelemetryCacheService;
 use App\Modules\Shared\Services\Maps\RouteGeometryService;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
 
@@ -139,5 +141,20 @@ class BookingController extends Controller
 
         return redirect()->route('customer.bookings.index')
             ->with('success', "Booking {$booking->tracking_number} has been cancelled successfully.");
+    }
+
+    public function downloadLabel(string $id, ShipmentDocumentGenerator $generator): Response
+    {
+        $user = Auth::guard('customer')->user();
+        $booking = OpsCargoBooking::where('shipper_id', $user->id)
+            ->where('id', $id)
+            ->firstOrFail();
+
+        $binary = $generator->renderShippingLabelPdf($booking);
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$generator->shippingLabelFilename($booking).'"',
+        ]);
     }
 }

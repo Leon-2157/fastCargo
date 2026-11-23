@@ -19,6 +19,9 @@ class PaymentTransaction extends Model
         'payment_channel',
         'transaction_ref',
         'amount',
+        'currency_code',
+        'exchange_rate_snapshot',
+        'display_amount',
         'payable_override_amount',
         'payment_status',
         'raw_gateway_payload',
@@ -30,6 +33,8 @@ class PaymentTransaction extends Model
     {
         return [
             'amount' => 'decimal:2',
+            'exchange_rate_snapshot' => 'decimal:6',
+            'display_amount' => 'decimal:2',
             'payable_override_amount' => 'decimal:2',
             'raw_gateway_payload' => 'array',
             'override_meta' => 'array',

@@ -8,9 +8,11 @@ use App\Modules\Shared\Models\OpsManifest;
 use App\Modules\Shared\Models\OpsManifestItem;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\OpsTrackingEvent;
+use App\Modules\Shared\Services\Documents\ShipmentDocumentGenerator;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
 
@@ -200,5 +202,16 @@ class BookingOpsController extends Controller
         ]);
 
         return back()->with('success', "Consignment allocated to container {$validated['container_serial_number']} on manifest {$manifest->manifest_number}.");
+    }
+
+    public function downloadLabel(string $id, ShipmentDocumentGenerator $generator): Response
+    {
+        $booking = $this->scopedBookingsQuery()->findOrFail($id);
+        $binary = $generator->renderShippingLabelPdf($booking);
+
+        return response($binary, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$generator->shippingLabelFilename($booking).'"',
+        ]);
     }
 }

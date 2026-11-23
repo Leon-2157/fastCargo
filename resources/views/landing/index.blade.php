@@ -84,24 +84,7 @@
             </p>
           </div>
 
-          <div id="track" class="fc-glass-panel fc-spacex-frame rounded-xl p-4 sm:p-5">
-            <span class="fc-corner-tl" aria-hidden="true"></span>
-            <span class="fc-corner-tr" aria-hidden="true"></span>
-            <span class="fc-corner-bl" aria-hidden="true"></span>
-            <span class="fc-corner-br" aria-hidden="true"></span>
-            <form id="trackForm" action="" method="GET" class="space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <label for="trackingInput" class="fc-micro-label text-cyan-glow">
-                  {{ __('landing.tracker_eyebrow') }}
-                </label>
-              </div>
-
-              <div class="flex flex-col gap-2.5 sm:flex-row">
-                <input type="text" id="trackingInput" name="resi" class="fc-input min-h-[44px] flex-1 font-mono text-sm" placeholder="{{ __('landing.tracker_placeholder') }}" autocomplete="off" required>
-                <x-ui.button type="submit" variant="primary" size="md" icon="search" class="w-full sm:w-auto shrink-0">{{ __('landing.track_btn') }}</x-ui.button>
-              </div>
-            </form>
-          </div>
+          @include('landing.partials.tracker-estimator-card')
 
           <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             <x-ui.button variant="primary" size="lg" href="{{ $customerPortalUrl }}/register" class="w-full sm:w-auto">{{ __('landing.start_shipping') }}</x-ui.button>
@@ -277,4 +260,5 @@
 
 @push('scripts')
   @include('landing.partials.deck-script')
+  @include('landing.partials.estimator-script')
 @endpush

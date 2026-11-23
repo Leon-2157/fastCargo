@@ -18,8 +18,11 @@ class AdmInvoice extends Model
         'user_id',
         'cargo_booking_id',
         'total_invoice_amount',
+        'display_amount',
         'currency',
+        'currency_code',
         'exchange_rate_locked',
+        'exchange_rate_snapshot',
         'due_date',
         'payment_status',
         'paid_at',
@@ -32,7 +35,9 @@ class AdmInvoice extends Model
     {
         return [
             'total_invoice_amount' => 'decimal:2',
+            'display_amount' => 'decimal:2',
             'exchange_rate_locked' => 'decimal:6',
+            'exchange_rate_snapshot' => 'decimal:6',
             'due_date' => 'date',
             'paid_at' => 'datetime',
             'refunded_amount' => 'decimal:2',
