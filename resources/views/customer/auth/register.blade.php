@@ -98,6 +98,11 @@
         Two-Factor Authentication (TOTP QR) setup is required on first sign-in for cargo escrow protection.
       </x-ui.alert>
 
+      <label class="flex items-start gap-2 text-sm text-ink-secondary">
+        <input class="mt-1" type="checkbox" name="privacy_consent" value="1" @checked(old('privacy_consent')) required>
+        <span>I agree to the <a class="text-cyan-glow underline" href="{{ route('landing.terms') }}">Terms of Service</a> and the <a class="text-cyan-glow underline" href="{{ route('landing.privacy') }}">Privacy Policy</a>.</span>
+      </label>
+      @error('privacy_consent')<p class="text-sm text-crimson-glow">{{ $message }}</p>@enderror
       <x-ui.button type="submit" variant="primary" size="lg" class="w-full">
         Register Customer Account
       </x-ui.button>

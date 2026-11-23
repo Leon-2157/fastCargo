@@ -109,6 +109,12 @@ class WhatsAppAiAgentService
                 : 'Send the origin, destination and weight in kg for a freight estimate.'];
         }
 
+        if (! $answer && ($article = ($facts['knowledge_articles'][0] ?? null))) {
+            $excerpt = $this->sanitize($article['excerpt']);
+
+            return ['intent' => 'knowledge_article', 'reply' => "{$article['title']}\n{$excerpt}\n{$article['url']}"];
+        }
+
         $menu = '*FastCargo Automated Assistant*'."\n".'Send your waybill to check shipment status, or share your origin, destination and shipment weight for a quote.';
         if (preg_match('/^(hi|hello|halo|hai|menu|help|info|bot)\b/i', $message)) {
             return ['intent' => 'menu', 'reply' => $answer ?: $menu];

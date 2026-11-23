@@ -37,6 +37,8 @@
   </div>
 
   <main id="main" class="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12 min-w-0">
+    @php($audience = request()->routeIs('operator.*') ? 'OPERATOR' : (request()->routeIs('admin.*') ? 'ADMIN' : 'CUSTOMER'))
+    <x-governance.announcements :audience="$audience" />
     <div class="mx-auto w-full max-w-md has-[.max-w-lg]:max-w-lg has-[.max-w-2xl]:max-w-2xl">
       <div class="mb-3 flex items-center justify-between gap-2 px-1">
         <span class="fc-micro-label text-cyan-glow">CREW ACCESS // AUTHENTICATION NODE</span>

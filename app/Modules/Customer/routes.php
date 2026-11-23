@@ -8,8 +8,10 @@ use App\Modules\Customer\Controllers\Auth\TwoFactorController;
 use App\Modules\Customer\Controllers\BookingController;
 use App\Modules\Customer\Controllers\BulkBookingImportController;
 use App\Modules\Customer\Controllers\ClaimController;
+use App\Modules\Customer\Controllers\CustomerPrivacyController;
 use App\Modules\Customer\Controllers\DashboardController;
 use App\Modules\Customer\Controllers\InvoiceController;
+use App\Modules\Customer\Controllers\OnboardingController;
 use App\Modules\Customer\Controllers\ProfileController;
 use App\Modules\Customer\Controllers\ShipmentRatingController;
 use App\Modules\Customer\Controllers\TrackingController;
@@ -107,9 +109,13 @@ Route::middleware(['auth:customer', 'auth.session', 'customer.2fa.verified', Tra
         Route::post('/{invoice}/pay', [InvoiceController::class, 'initPayment'])->name('pay');
     });
 
+    Route::post('/onboarding/complete', [OnboardingController::class, 'complete'])->name('customer.onboarding.complete');
+
     Route::prefix('profile')->name('customer.profile.')->group(function () {
         Route::get('/', [ProfileController::class, 'show'])->name('show');
         Route::put('/', [ProfileController::class, 'update'])->name('update');
+        Route::get('/export-data', [CustomerPrivacyController::class, 'export'])->name('export-data');
+        Route::post('/anonymize', [CustomerPrivacyController::class, 'anonymize'])->middleware('throttle:6,1')->name('anonymize');
     });
 
     Route::prefix('notifications')->name('customer.notifications.')->group(function () {

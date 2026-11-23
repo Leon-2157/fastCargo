@@ -34,6 +34,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'timezone',
         'locale',
         'notification_preferences',
+        'consent_accepted_at',
     ];
 
     protected $hidden = [
@@ -51,6 +52,10 @@ class User extends Authenticatable implements MustVerifyEmail
             'ktp_verified_at' => 'datetime',
             'password' => 'hashed',
             'notification_preferences' => 'array',
+            'credit_balance_idr' => 'decimal:2',
+            'consent_accepted_at' => 'datetime',
+            'anonymized_at' => 'datetime',
+            'onboarding_completed_at' => 'datetime',
         ];
     }
 

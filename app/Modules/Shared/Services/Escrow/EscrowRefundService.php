@@ -11,6 +11,7 @@ use App\Modules\Shared\Models\OpsIncidentEscalation;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\OpsTrackingEvent;
 use App\Modules\Shared\Models\PaymentTransaction;
+use App\Modules\Shared\Services\CustomerCreditWalletService;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -26,9 +27,10 @@ class EscrowRefundService
     public function refundCustomerFromEscrow(
         OpsIncidentEscalation $incident,
         string $adminName,
-        ?string $notes = null
+        ?string $notes = null,
+        bool $toWallet = false
     ): array {
-        return DB::transaction(function () use ($incident, $adminName, $notes): array {
+        return DB::transaction(function () use ($incident, $adminName, $notes, $toWallet): array {
             $ctx = $this->lockAndValidateRefundContext($incident, 'Cannot refund a delivered and fully settled consignment without an active exception status.');
             ['incident' => $lockedIncident, 'booking' => $booking, 'escrow' => $escrow, 'invoice' => $invoice] = $ctx;
 
@@ -36,6 +38,10 @@ class EscrowRefundService
             $refundAmount = round((float) $escrow->total_paid_amount, 2);
             $refundRef = 'RFND-'.date('Ymd').'-'.strtoupper(Str::random(6));
 
+            if ($toWallet) {
+                app(CustomerCreditWalletService::class)
+                    ->credit($booking->shipper_id, $booking->id, $refundAmount, "Claim refund {$refundRef}");
+            }
             $escrow->update([
                 'escrow_status' => AdmEscrowLedger::STATUS_REFUNDED,
                 'refunded_amount' => $refundAmount,
@@ -49,11 +55,11 @@ class EscrowRefundService
 
             return $this->finalizeRefundArtifacts($lockedIncident, $booking, $escrow, $invoice, [
                 'invoice_status' => AdmInvoice::STATUS_REFUNDED,
-                'payment_channel' => 'CUSTOMER_REFUND',
+                'payment_channel' => $toWallet ? 'CREDIT_WALLET' : 'CUSTOMER_REFUND',
                 'refund_ref' => $refundRef,
                 'refund_amount' => $refundAmount,
                 'gateway_payload' => ['incident_ticket_no' => $lockedIncident->incident_ticket_no, 'authorized_by' => $adminName, 'refund_type' => 'FULL_REFUND', 'refunded_at' => $now->toIso8601String()],
-                'tracking_event' => "Full Refund Approved [{$refundRef}] — IDR ".number_format($refundAmount, 0, ',', '.').' returned from Escrow to Customer',
+                'tracking_event' => "Full Refund Approved [{$refundRef}] — IDR ".number_format($refundAmount, 0, ',', '.').($toWallet ? ' credited to the Credit Wallet' : ' returned from Escrow to Customer'),
                 'incident_status' => OpsIncidentEscalation::STATUS_APPROVED_REFUND,
                 'note_header' => "[Full Refund Approved ({$refundRef}) — IDR ".number_format($refundAmount, 0, ',', '.')." by {$adminName} on ".$now->toDateTimeString().']',
             ], $notes, $now);

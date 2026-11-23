@@ -9,6 +9,7 @@ use App\Modules\Shared\Models\OpsIncidentEscalation;
 use App\Modules\Shared\Models\OpsManifest;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\User;
+use App\Modules\Shared\Services\KnowledgeArticleSearch;
 use App\Modules\Shared\Services\Routing\RouteTariffCalculator;
 use App\Modules\Shared\Services\RoutingEngineService;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,6 +27,9 @@ class AiLiveContextResolver
             ? $this->quote($message)
             : null;
         $facts = $quote !== null ? ['rate_quote' => $quote] : [];
+        if ($articles = app(KnowledgeArticleSearch::class)->find($message)) {
+            $facts['knowledge_articles'] = $articles;
+        }
         $scope = $user?->isActive() ? match (true) {
             $scope === 'customer' && $user->isRetail() => 'customer',
             $scope === 'operator' && $user->isOperator() => 'operator',

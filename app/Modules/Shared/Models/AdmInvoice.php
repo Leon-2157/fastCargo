@@ -18,6 +18,9 @@ class AdmInvoice extends Model
         'user_id',
         'cargo_booking_id',
         'total_invoice_amount',
+        'promo_code',
+        'promo_discount_idr',
+        'credit_used_idr',
         'display_amount',
         'currency',
         'currency_code',
@@ -35,6 +38,8 @@ class AdmInvoice extends Model
     {
         return [
             'total_invoice_amount' => 'decimal:2',
+            'promo_discount_idr' => 'decimal:2',
+            'credit_used_idr' => 'decimal:2',
             'display_amount' => 'decimal:2',
             'exchange_rate_locked' => 'decimal:6',
             'exchange_rate_snapshot' => 'decimal:6',

@@ -40,6 +40,7 @@
     <div id="content-wrapper" class="flex-1 flex flex-col min-w-0 min-h-dvh">
       <div id="content" class="flex-1 flex flex-col min-w-0">
         <x-layout.topbar :role="$currentRole" :is-country-operator="$isCountryOperator" :user="$currentUser" />
+        <x-governance.announcements :audience="strtoupper($currentRole)" />
 
         <main id="main" class="flex-1 flex flex-col min-w-0">
           @hasSection('spatial-mode')
@@ -104,6 +105,9 @@
 
   @livewire('ai-chat-widget', ['role' => $currentRole, 'pageContext' => $pageContext ?? []])
 
+  @if ($currentRole === 'customer' && $currentUser)
+    <x-governance.onboarding-tour :user="$currentUser" />
+  @endif
   @livewireScripts
   @stack('scripts')
 </body>

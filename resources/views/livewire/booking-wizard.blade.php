@@ -5,7 +5,7 @@
         3 => ['code' => '03 // CUSTOMS', 'title' => 'Customs review'],
         4 => ['code' => '04 // LAUNCH', 'title' => __('booking.stage_3_title')],
     ];
-    $displayedStep = $currentStep === 3 ? 4 : ($reviewingCheckout ? 3 : $currentStep);
+    $displayedStep = $currentStep === 3 || $reviewingPayment ? 4 : ($reviewingCheckout ? 3 : $currentStep);
     $progressWidthClass = match ($displayedStep) {
         1 => 'w-1/4',
         2 => 'w-1/2',
@@ -84,7 +84,13 @@
         @endif
 
         @if ($currentStep === 2)
-            @include($reviewingCheckout ? 'livewire.booking-wizard.customs-review' : 'livewire.booking-wizard.step-2-cargo')
+            @if ($reviewingPayment)
+                @include('livewire.booking-wizard.checkout-review')
+            @elseif ($reviewingCheckout)
+                @include('livewire.booking-wizard.customs-review')
+            @else
+                @include('livewire.booking-wizard.step-2-cargo')
+            @endif
         @endif
 
         @if ($currentStep === 3 && $step3Invoice && $step3Invoice->booking)

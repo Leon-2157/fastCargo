@@ -19,8 +19,8 @@
     @error('hsCode')<p class="text-sm text-crimson-glow">{{ $message }}</p>@enderror
     <div class="flex flex-wrap justify-between gap-3">
         <x-ui.button type="button" variant="secondary" wire:click="editCustomsReview">Edit cargo</x-ui.button>
-        <x-ui.button type="button" wire:click="proceedToPayment" wire:loading.attr="disabled" wire:target="proceedToPayment">
-            {{ __('booking.proceed_payment') }}
+        <x-ui.button type="button" wire:click="openPaymentReview" wire:loading.attr="disabled" wire:target="openPaymentReview">
+            Review payment
         </x-ui.button>
     </div>
 </div>

@@ -28,7 +28,7 @@ class UnpaidBookingExpirationService
             return true;
         }
 
-        if (! $this->isExpired($invoice)) {
+        if (! $this->isExpired($invoice) && ! $invoice->promo_code && (float) $invoice->credit_used_idr <= 0) {
             return false;
         }
 
@@ -38,7 +38,11 @@ class UnpaidBookingExpirationService
                 ->lockForUpdate()
                 ->first();
 
-            if (! $lockedInvoice || $lockedInvoice->payment_status === AdmInvoice::STATUS_PAID_SETTLED) {
+            if (! $lockedInvoice) {
+                return true;
+            }
+
+            if ($lockedInvoice->payment_status === AdmInvoice::STATUS_PAID_SETTLED) {
                 return false;
             }
 
@@ -50,6 +54,7 @@ class UnpaidBookingExpirationService
                 return false;
             }
 
+            app(PromoCheckoutService::class)->release($lockedInvoice);
             $lockedInvoice->update([
                 'payment_status' => AdmInvoice::STATUS_CANCELLED,
             ]);

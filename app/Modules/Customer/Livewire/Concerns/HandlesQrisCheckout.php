@@ -11,6 +11,7 @@ use App\Modules\Shared\Models\OpsTrackingEvent;
 use App\Modules\Shared\Models\PaymentTransaction;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Services\PayGPaymentGatewayService;
+use App\Modules\Shared\Services\PromoCheckoutService;
 use App\Modules\Shared\Services\RoutingEngineService;
 use App\Modules\Shared\Services\UnpaidBookingExpirationService;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
@@ -20,6 +21,25 @@ use Illuminate\Support\Str;
 
 trait HandlesQrisCheckout
 {
+    public ?string $promoCode = null;
+
+    public bool $applyCreditWallet = false;
+
+    public bool $reviewingPayment = false;
+
+    public function openPaymentReview(): void
+    {
+        $this->validate(['recipientEmail' => 'nullable|email|max:255', 'recipientPhone' => 'nullable|string|max:50']);
+        $this->reviewingPayment = true;
+        $this->dispatch('wizard-step-changed', step: 4);
+    }
+
+    public function returnToCustomsReview(): void
+    {
+        $this->reviewingPayment = false;
+        $this->dispatch('wizard-step-changed', step: 3);
+    }
+
     public ?string $recipientEmail = null;
 
     public ?string $recipientPhone = null;
@@ -108,7 +128,11 @@ trait HandlesQrisCheckout
 
         $this->validateCustomsScreening($plan['legs']);
 
-        $this->validate(['recipientEmail' => 'nullable|email|max:255', 'recipientPhone' => 'nullable|string|max:50']);
+        $this->validate([
+            'recipientEmail' => 'nullable|email|max:255',
+            'recipientPhone' => 'nullable|string|max:50',
+            'promoCode' => 'nullable|string|max:32',
+        ]);
         $items = array_map(fn (array $item): array => [
             'item_name' => $item['item_name'],
             'hs_code' => $this->hsCode,
@@ -136,18 +160,20 @@ trait HandlesQrisCheckout
             'currency' => $this->currency,
             'recipient_email' => $this->recipientEmail ?: null,
             'recipient_phone' => $this->recipientPhone ?: null,
-        ], $items, $this->transitDays ?: 2);
+        ], $items, $this->transitDays ?: 2, $this->promoCode, $this->applyCreditWallet);
 
         if ($createdBooking !== null && $createdInvoice !== null) {
             WaNotificationService::notifyBookingCreated($createdBooking, $createdInvoice);
-            app(PayGPaymentGatewayService::class)->resolveOrGenerateCheckout($createdInvoice, $user);
+            if ($createdInvoice->payment_status !== AdmInvoice::STATUS_PAID_SETTLED) {
+                app(PayGPaymentGatewayService::class)->resolveOrGenerateCheckout($createdInvoice, $user);
+            }
 
-            $this->reviewingCheckout = false;
+            $this->reviewingCheckout = $this->reviewingPayment = false;
             $this->createdBookingId = $createdBooking->id;
             $this->createdInvoiceId = $createdInvoice->id;
             $this->createdTrackingNumber = $createdBooking->tracking_number;
-            $this->isPaid = false;
-            $this->showSuccessModal = false;
+            $this->isPaid = $createdInvoice->payment_status === AdmInvoice::STATUS_PAID_SETTLED;
+            $this->showSuccessModal = $this->isPaid;
             $this->currentStep = 3;
             $this->dispatch('wizard-step-changed', step: 3);
         }
@@ -205,6 +231,9 @@ trait HandlesQrisCheckout
             }
 
             if ($invoice) {
+                if ($invoice->payment_status === AdmInvoice::STATUS_UNPAID) {
+                    app(PromoCheckoutService::class)->release($invoice);
+                }
                 PaymentTransaction::where('invoice_id', $invoice->id)->delete();
                 $invoice->delete();
             }

@@ -154,6 +154,10 @@
           <td class="text-right">{{ $displayCurrency }} {{ number_format($displayAmount, 2, '.', ',') }}</td>
         </tr>
       @endif
+      @if ((float) $invoice->promo_discount_idr > 0 || (float) $invoice->credit_used_idr > 0)
+        <tr><td>Promo discount</td><td class="text-right">IDR {{ number_format($invoice->promo_discount_idr, 2, ',', '.') }}</td></tr>
+        <tr><td>Credit Wallet</td><td class="text-right">IDR {{ number_format($invoice->credit_used_idr, 2, ',', '.') }}</td></tr>
+      @endif
       @if($landedCost ?? null)
         <tr><td colspan="2"><strong>Estimated Import Duty &amp; Tax (Informational / Non-Binding)</strong></td></tr>
         @foreach (['normal' => 'Standard duty', 'atiga' => 'ATIGA Form D'] as $key => $label)

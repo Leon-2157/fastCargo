@@ -236,5 +236,13 @@
 </div>
 
 @if ($showSuccessModal)
+    @if ($step3Invoice->promo_discount_idr > 0 || $step3Invoice->credit_used_idr > 0)
+        <x-ui.card title="Checkout reductions" :telemetry-code="null">
+            <dl class="grid grid-cols-2 gap-2 text-sm">
+                <dt>Promo discount</dt><dd>Rp {{ number_format($step3Invoice->promo_discount_idr, 2, ',', '.') }}</dd>
+                <dt>Credit Wallet</dt><dd>Rp {{ number_format($step3Invoice->credit_used_idr, 2, ',', '.') }}</dd>
+            </dl>
+        </x-ui.card>
+    @endif
     @include('livewire.booking-wizard.success-modal')
 @endif

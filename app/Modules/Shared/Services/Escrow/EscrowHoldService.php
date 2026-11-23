@@ -11,11 +11,12 @@ class EscrowHoldService
 {
     public function fundEscrowFromPaidInvoice(AdmInvoice $invoice): ?AdmEscrowLedger
     {
-        if (! $invoice->cargo_booking_id || (float) $invoice->total_invoice_amount <= 0) {
+        $total = (float) $invoice->total_invoice_amount + (float) $invoice->credit_used_idr;
+        if (! $invoice->cargo_booking_id || $total <= 0) {
             return null;
         }
 
-        return DB::transaction(function () use ($invoice) {
+        return DB::transaction(function () use ($invoice, $total) {
             $existing = AdmEscrowLedger::where('cargo_booking_id', $invoice->cargo_booking_id)
                 ->lockForUpdate()
                 ->first();
@@ -23,8 +24,6 @@ class EscrowHoldService
             if ($existing && ($existing->isFrozenOrRefunded() || $existing->escrow_status === AdmEscrowLedger::STATUS_FULLY_SETTLED)) {
                 return $existing;
             }
-
-            $total = (float) $invoice->total_invoice_amount;
 
             // Allocate 30% Gate-In, 40% Sailing, and 30% Delivered to prevent early full payout.
             $m1 = round($total * 0.30, 2);

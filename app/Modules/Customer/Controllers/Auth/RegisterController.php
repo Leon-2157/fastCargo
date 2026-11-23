@@ -25,6 +25,7 @@ class RegisterController extends Controller
             'phone' => 'required|string|max:50',
             'password' => 'required|string|min:8|confirmed',
             'browser_timezone' => 'nullable|string|max:50',
+            'privacy_consent' => 'accepted',
         ]);
 
         $user = User::create([
@@ -35,6 +36,7 @@ class RegisterController extends Controller
             'password' => Hash::make($validated['password']),
             'user_type' => 'RETAIL_CUSTOMER',
             'status' => 'ACTIVE',
+            'consent_accepted_at' => now(),
             'timezone' => $validated['browser_timezone'] ?? 'Asia/Jakarta',
         ]);
 

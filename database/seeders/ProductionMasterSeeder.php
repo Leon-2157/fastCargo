@@ -18,6 +18,7 @@ class ProductionMasterSeeder extends Seeder
             SystemSettingsSeeder::class,
             ReferenceDataSeeder::class,
             Stage5CustomsSeeder::class,
+            KnowledgeArticleSeeder::class,
             AseanCountryOperatorSeeder::class,
         ]);
     }

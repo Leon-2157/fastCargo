@@ -51,9 +51,10 @@ class EscrowSettlementService
     public function refundCustomerFromEscrow(
         OpsIncidentEscalation $incident,
         string $adminName,
-        ?string $notes = null
+        ?string $notes = null,
+        bool $toWallet = false
     ): array {
-        return $this->refundService->refundCustomerFromEscrow($incident, $adminName, $notes);
+        return $this->refundService->refundCustomerFromEscrow($incident, $adminName, $notes, $toWallet);
     }
 
     /**

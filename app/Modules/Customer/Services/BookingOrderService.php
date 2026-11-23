@@ -2,6 +2,8 @@
 
 namespace App\Modules\Customer\Services;
 
+use App\Jobs\SendSettledShipmentDocumentsJob;
+use App\Modules\Operator\Services\LegExecutionService;
 use App\Modules\Operator\Services\OperatorAssignmentService;
 use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\OpsCargoBooking;
@@ -10,8 +12,11 @@ use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\Route;
 use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Services\ComplianceScreeningService;
+use App\Modules\Shared\Services\EscrowSettlementService;
 use App\Modules\Shared\Services\ExchangeRateService;
+use App\Modules\Shared\Services\PromoCheckoutService;
 use App\Modules\Shared\Services\RoutingEngineService;
+use App\Modules\Shared\WhatsApp\WaNotificationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -22,11 +27,14 @@ class BookingOrderService
         private OperatorAssignmentService $assignment,
         private ExchangeRateService $rates,
         private ComplianceScreeningService $compliance,
+        private PromoCheckoutService $promos,
     ) {}
 
-    public function create(User $user, Port $from, Port $to, array $plan, array $cargo, array $items, int $transitDays = 2): array
+    public function create(User $user, Port $from, Port $to, array $plan, array $cargo, array $items, int $transitDays = 2, ?string $promoCode = null, bool $useCredit = false): array
     {
-        return DB::transaction(function () use ($user, $from, $to, $plan, $cargo, $items, $transitDays): array {
+        return DB::transaction(function () use ($user, $from, $to, $plan, $cargo, $items, $transitDays, $promoCode, $useCredit): array {
+            $user = User::lockForUpdate()->findOrFail($user->id);
+            abort_unless($user->isActive() && ! $user->anonymized_at, 403);
             $this->compliance->assertAllowed($this->compliance->screen(
                 $cargo['hs_code'], array_column($items, 'item_name'), array_column($plan['legs'], 'transport_mode'), $to->country_code,
             ));
@@ -55,20 +63,34 @@ class BookingOrderService
                 'event_timestamp' => now(),
             ]);
             $displayCurrency = $this->rates->activeCurrency();
-            $snapshot = $this->rates->convertFromIdr((float) $plan['total_fee_idr'], $displayCurrency);
+            $gross = (float) $plan['total_fee_idr'];
+            $reductions = $this->promos->reserve($booking, $gross, $promoCode, $useCredit);
+            $payable = max(0, round($gross - $reductions['promo_discount_idr'] - $reductions['credit_used_idr'], 2));
+            $snapshot = $this->rates->convertFromIdr($payable, $displayCurrency);
             $invoice = AdmInvoice::create([
                 'invoice_number' => 'INV-'.date('Ymd').'-'.Str::upper(Str::random(4)),
                 'user_id' => $user->id,
                 'cargo_booking_id' => $booking->id,
-                'total_invoice_amount' => $plan['total_fee_idr'],
+                'total_invoice_amount' => $payable,
+                ...$reductions,
                 'display_amount' => $snapshot['amount'],
                 'currency' => 'IDR',
                 'currency_code' => $displayCurrency,
                 'exchange_rate_locked' => 1,
                 'exchange_rate_snapshot' => $snapshot['rate_to_idr'],
                 'due_date' => now()->addDays(7)->toDateString(),
-                'payment_status' => AdmInvoice::STATUS_UNPAID,
+                'payment_status' => $payable > 0 ? AdmInvoice::STATUS_UNPAID : AdmInvoice::STATUS_PAID_SETTLED,
+                'paid_at' => $payable > 0 ? null : now(),
             ]);
+
+            if ($payable <= 0) {
+                app(EscrowSettlementService::class)->fundEscrowFromPaidInvoice($invoice);
+                DB::afterCommit(function () use ($booking, $invoice): void {
+                    WaNotificationService::notifyCountryPreAlert($booking);
+                    app(LegExecutionService::class)->autoStartBooking($booking);
+                    SendSettledShipmentDocumentsJob::dispatch($invoice->id);
+                });
+            }
 
             return [$booking, $invoice];
         });

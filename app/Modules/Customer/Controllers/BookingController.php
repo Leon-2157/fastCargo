@@ -7,10 +7,12 @@ use App\Modules\Shared\Models\OpsTrackingEvent;
 use App\Modules\Shared\Services\Documents\ShipmentDocumentGenerator;
 use App\Modules\Shared\Services\LiveTelemetryCacheService;
 use App\Modules\Shared\Services\Maps\RouteGeometryService;
+use App\Modules\Shared\Services\PromoCheckoutService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class BookingController extends Controller
 {
@@ -115,6 +117,11 @@ class BookingController extends Controller
      */
     public function cancel(string $id)
     {
+        return DB::transaction(fn () => $this->cancelUnpaidBooking($id), 3);
+    }
+
+    private function cancelUnpaidBooking(string $id)
+    {
         $user = Auth::guard('customer')->user();
 
         $booking = OpsCargoBooking::where('shipper_id', $user->id)
@@ -122,12 +129,21 @@ class BookingController extends Controller
             ->where('id', $id)
             ->firstOrFail();
 
-        if ($booking->invoices->contains('payment_status', 'PAID_SETTLED')) {
+        $invoices = $booking->invoices()->lockForUpdate()->get();
+        $booking = OpsCargoBooking::whereKey($booking->id)->lockForUpdate()->firstOrFail();
+
+        if ($invoices->contains('payment_status', 'PAID_SETTLED')) {
             return back()->with('error', 'Paid consignments cannot be cancelled directly.');
         }
 
         if (! in_array($booking->cargo_status, ['DRAFT', 'BOOKED'])) {
             return back()->with('error', 'Booking cannot be cancelled once cargo processing or dispatch has begun.');
+        }
+
+        foreach ($invoices->whereIn('payment_status', ['UNPAID', 'OVERDUE', 'PARTIALLY_PAID']) as $invoice) {
+            app(PromoCheckoutService::class)->release($invoice);
+            $invoice->update(['payment_status' => 'CANCELLED']);
+            $invoice->paymentTransactions()->where('payment_status', 'PENDING')->update(['payment_status' => 'EXPIRED']);
         }
 
         $booking->update([

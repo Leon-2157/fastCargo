@@ -63,6 +63,7 @@
                   ['label' => __('nav.network_hubs'), 'route' => 'admin.maps.network', 'active' => 'admin.maps.network', 'icon' => 'globe'],
               ],
           ],
+          ['label' => 'Customer Governance', 'route' => 'admin.governance.index', 'params' => ['catalog' => 'promos'], 'active' => 'admin.governance.*', 'icon' => 'clipboard'],
           ['label' => 'Customs Governance', 'route' => 'admin.customs.index', 'active' => 'admin.customs.*', 'icon' => 'shield'],
           ['label' => 'Corridors & Tariffs', 'route' => 'admin.corridors.index', 'active' => 'admin.corridors.*', 'icon' => 'route'],
           ['label' => __('nav.user_directory'), 'route' => 'admin.users.index', 'active' => 'admin.users.*', 'icon' => 'users'],
@@ -172,9 +173,11 @@
           @php $isActive = request()->routeIs($item['active']); @endphp
           <li>
             <a
-              href="{{ route($item['route']) }}"
+              href="{{ route($item['route'], $item['params'] ?? []) }}"
               class="fc-nav-item min-h-[44px] text-sm font-medium group-[.toggled]:lg:justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow {{ $isActive ? 'is-active' : '' }}"
               @if($isActive) aria-current="page" @endif
+              @if($item['route'] === 'customer.bookings.index') data-tour-bookings @endif
+              @if($item['route'] === 'customer.profile.show') data-tour-profile @endif
             >
               <x-icon :name="$item['icon']" :size="18" class="shrink-0" />
               <span class="truncate group-[.toggled]:lg:hidden">{{ $item['label'] }}</span>

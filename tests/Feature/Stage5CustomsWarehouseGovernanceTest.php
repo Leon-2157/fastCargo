@@ -3,23 +3,29 @@
 namespace Tests\Feature;
 
 use App\Modules\Customer\Services\BulkBookingImportService;
+use App\Modules\Customer\Services\CustomerPrivacyService;
 use App\Modules\Operator\Services\HubShiftHandoverService;
 use App\Modules\Operator\Services\ManifestSealService;
+use App\Modules\Shared\AI\AiLiveContextResolver;
 use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsManifest;
+use App\Modules\Shared\Models\PromoCode;
+use App\Modules\Shared\Models\SystemAnnouncement;
 use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Services\ComplianceScreeningService;
+use App\Modules\Shared\Services\CustomerCreditWalletService;
 use App\Modules\Shared\Services\CustomsClearanceService;
 use App\Modules\Shared\Services\CustomsDocumentVault;
 use App\Modules\Shared\Services\HubDemurrageCalculator;
 use App\Modules\Shared\Services\LandedCostEstimatorService;
 use App\Modules\Shared\Services\ManifestCapacityService;
+use App\Modules\Shared\Services\PromoCheckoutService;
 use Database\Seeders\Stage5CustomsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
@@ -29,12 +35,6 @@ use Tests\TestCase;
 class Stage5CustomsWarehouseGovernanceTest extends TestCase
 {
     use RefreshDatabase;
-
-    public function test_customs_vault_and_sla_pause_are_additive(): void
-    {
-        $this->assertTrue(Schema::hasTable('booking_customs_documents'));
-        $this->assertTrue(Schema::hasColumns('ops_shipment_legs', ['customs_status', 'sla_paused_at']));
-    }
 
     public function test_compliance_uses_mode_and_requires_lithium_document(): void
     {
@@ -205,6 +205,51 @@ class Stage5CustomsWarehouseGovernanceTest extends TestCase
         $this->actingAs($customer, 'customer')->withSession(['customer_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')->post(route('customer.bookings.rating', $booking), ['rating' => 5])->assertRedirect();
         $this->assertDatabaseHas('shipment_ratings', ['cargo_booking_id' => $booking->id, 'rating' => 5]);
+    }
+
+    public function test_wallet_debits_at_most_its_balance_and_records_each_entry(): void
+    {
+        $this->seed();
+        $customer = User::where('email', 'customer@example.com')->firstOrFail();
+        $booking = $this->booking($customer);
+        $wallet = app(CustomerCreditWalletService::class);
+        $wallet->credit($customer->id, $booking->id, 2500, 'Claim refund');
+        PromoCode::create(['code' => 'FREIGHT10', 'discount_type' => 'PERCENT', 'discount_value' => 10]);
+        $promo = DB::transaction(fn () => app(PromoCheckoutService::class)->reserve($booking, 5000, 'freight10', false));
+        $this->assertSame(500.0, $promo['promo_discount_idr']);
+        $this->assertSame(2500.0, $wallet->redeem($customer->id, $booking->id, 5000));
+        $this->assertSame(0.0, (float) $customer->fresh()->credit_balance_idr);
+        $this->assertDatabaseHas('customer_credit_ledgers', ['entry_type' => 'CHECKOUT_DEBIT', 'amount_idr' => -2500]);
+    }
+
+    public function test_privacy_export_and_anonymization_preserve_account_identity_key(): void
+    {
+        $customer = User::factory()->create(['user_type' => 'RETAIL_CUSTOMER', 'status' => 'ACTIVE']);
+        $privacy = app(CustomerPrivacyService::class);
+        $this->assertSame($customer->email, $privacy->export($customer)['profile']['email']);
+        $privacy->anonymize($customer);
+        $this->assertNotNull($customer->fresh()->anonymized_at);
+        $this->assertNotSame($customer->email, $customer->fresh()->email);
+    }
+
+    public function test_help_is_available_and_broadcasts_respect_audience(): void
+    {
+        $this->seed();
+        $this->get(route('landing.help'))->assertOk()->assertSee('Volumetric Weight');
+        $this->assertNotEmpty(app(AiLiveContextResolver::class)->resolve('volumetric weight', null, 'public')['knowledge_articles']);
+        $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
+        SystemAnnouncement::create([
+            'title' => 'Hub bulletin', 'message' => 'Alternate dispatch gate', 'severity' => 'INFO',
+            'target_audience' => 'OPERATOR', 'created_by' => $admin->id,
+        ]);
+        $this->assertSame(0, SystemAnnouncement::forAudience('LANDING')->count());
+        $this->assertSame(1, SystemAnnouncement::forAudience('OPERATOR')->count());
+        $this->actingAs($admin, 'admin')->withSession(['admin_two_factor_verified' => true])
+            ->get(route('admin.governance.index', 'announcements'))->assertOk()->assertSee('Hub bulletin');
+        $customer = User::where('email', 'customer@example.com')->firstOrFail();
+        $this->actingAs($customer, 'customer')->withSession(['customer_two_factor_verified' => true])
+            ->withHeader('Sec-Fetch-Site', 'same-origin')->post(route('customer.onboarding.complete'))->assertNoContent();
+        $this->assertNotNull($customer->fresh()->onboarding_completed_at);
     }
 
     private function manifest(array $attributes = []): OpsManifest

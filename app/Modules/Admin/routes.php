@@ -6,6 +6,7 @@ use App\Modules\Admin\Controllers\AuditTrailController;
 use App\Modules\Admin\Controllers\Auth\LoginController;
 use App\Modules\Admin\Controllers\Auth\TwoFactorController;
 use App\Modules\Admin\Controllers\CorridorTariffController;
+use App\Modules\Admin\Controllers\CustomerGovernanceController;
 use App\Modules\Admin\Controllers\CustomsGovernanceController;
 use App\Modules\Admin\Controllers\DashboardController;
 use App\Modules\Admin\Controllers\FinanceController;
@@ -75,6 +76,14 @@ Route::middleware(['auth:admin', 'auth.session', 'admin.2fa.verified', TrackActi
         Route::post('/{hub}/reject', [AdminHubController::class, 'reject'])->name('reject');
         Route::post('/{hub}/toggle', [AdminHubController::class, 'toggleActive'])->name('toggle');
     });
+
+    Route::prefix('governance/{catalog}')->where(['catalog' => 'promos|articles|announcements'])->name('admin.governance.')
+        ->controller(CustomerGovernanceController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'save')->name('store');
+            Route::put('/{record}', 'save')->whereUuid('record')->name('update');
+            Route::delete('/{record}', 'delete')->whereUuid('record')->name('destroy');
+        });
 
     Route::prefix('customs')->name('admin.customs.')->controller(CustomsGovernanceController::class)->group(function () {
         Route::get('/', 'index')->name('index');

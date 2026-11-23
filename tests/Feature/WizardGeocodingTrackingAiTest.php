@@ -31,7 +31,7 @@ class WizardGeocodingTrackingAiTest extends TestCase
 
         $component = Livewire::actingAs($customer, 'customer')
             ->test(BookingWizard::class)
-            ->assertSee('Step 1 of 3')
+            ->assertSee('Step 1 of 4')
             ->assertSet('originPortId', null)
             ->assertSet('destinationPortId', null)
             ->assertSet('serviceTier', '')
@@ -111,8 +111,12 @@ class WizardGeocodingTrackingAiTest extends TestCase
             ->call('proceedToPayment')
             ->assertHasErrors(['totalWeightKg']);
 
-        // Switching to REGULAR clears safety block, locks booking + UNPAID invoice, and opens Step 3 QRIS Payment
         $component->call('switchToRegularTier')
+            ->call('openCustomsReview')
+            ->assertSee('Step 3 of 4')
+            ->call('openPaymentReview')
+            ->assertSee('Step 4 of 4')
+            ->assertSee('Apply Credit Wallet Balance')
             ->call('proceedToPayment')
             ->assertHasNoErrors()
             ->assertSet('currentStep', 3)

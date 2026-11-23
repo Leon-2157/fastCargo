@@ -58,7 +58,7 @@ class ProfileController extends Controller
                 'duty_target' => 'nullable|in:on,off',
                 'handover_notes' => 'nullable|string|max:3000',
             ]);
-            $nextDuty = DB::transaction(function () use ($profile, $data, $handover): bool {
+            [$nextDuty, $transferredCount] = DB::transaction(function () use ($profile, $data, $handover): array {
                 $locked = OpsOperatorProfile::lockForUpdate()->findOrFail($profile->id);
                 $next = isset($data['duty_target']) ? $data['duty_target'] === 'on' : ! $locked->is_on_duty;
                 if ($locked->is_on_duty && ! $next && $locked->isHubOperator() && $locked->assigned_hub_id) {
@@ -66,13 +66,12 @@ class ProfileController extends Controller
                 }
                 $locked->update(['is_on_duty' => $next]);
 
-                return $next;
-            });
+                $transferred = $next && $locked->isHubOperator()
+                    ? app(OperatorAssignmentService::class)->transferFallbackWorkToHubOperator($locked)
+                    : 0;
 
-            $transferredCount = 0;
-            if ($nextDuty && $profile->isHubOperator()) {
-                $transferredCount = app(OperatorAssignmentService::class)->transferFallbackWorkToHubOperator($profile);
-            }
+                return [$next, $transferred];
+            }, 3);
 
             $msg = $nextDuty
                 ? ($transferredCount > 0

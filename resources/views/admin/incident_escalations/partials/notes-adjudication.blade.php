@@ -77,6 +77,9 @@
         placeholder="Document the rationale for refund, hub demurrage, or claim decision..."
         hint="Appended with timestamp and your administrator identity into the immutable audit log."
       />
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="refund_to_wallet" value="1"> Send full claim refund to the customer's Credit Wallet
+      </label>
 
       @if($canRefundEscrow && $escrowTotal > 0)
         <div class="rounded-xl border border-border-hairline bg-surface-0/75 p-3.5 space-y-3">

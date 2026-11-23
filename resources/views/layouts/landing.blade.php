@@ -56,6 +56,9 @@
             </a>
           </li>
           <li>
+            <a href="{{ route('landing.help') }}" class="min-h-[44px] inline-flex w-full items-center rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary hover:bg-surface-2 hover:text-ink-primary transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow">Help Center</a>
+          </li>
+          <li>
             <a href="/#services" class="min-h-[44px] inline-flex w-full items-center rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary hover:bg-surface-2 hover:text-ink-primary transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow">
               {{ __('nav.asean_routes') }}
             </a>
@@ -99,6 +102,7 @@
   </header>
 
   <main id="main" class="flex-1 min-w-0">
+    <x-governance.announcements audience="LANDING" />
     @yield('content')
   </main>
 
@@ -113,6 +117,9 @@
         <a href="/#operator-apply" class="min-h-[44px] inline-flex items-center text-ink-secondary hover:text-cyan-glow transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow rounded-md px-1">
           Operator Program
         </a>
+        @foreach (['help' => 'Help Center', 'privacy' => 'Privacy', 'terms' => 'Terms'] as $page => $label)
+          <a href="{{ route('landing.'.$page) }}" class="min-h-[44px] inline-flex items-center text-ink-secondary hover:text-cyan-glow">{{ $label }}</a>
+        @endforeach
       </div>
     </div>
   </footer>

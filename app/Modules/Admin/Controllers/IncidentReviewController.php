@@ -188,6 +188,7 @@ class IncidentReviewController extends Controller
     {
         $validated = $request->validate([
             'admin_notes' => ['nullable', 'string', 'max:1000'],
+            'refund_to_wallet' => ['sometimes', 'boolean'],
         ]);
 
         $incident = OpsIncidentEscalation::with(['cargoBooking.escrowLedger', 'cargoBooking.invoices'])
@@ -203,7 +204,8 @@ class IncidentReviewController extends Controller
         $result = $this->escrowService->refundCustomerFromEscrow(
             $incident,
             $adminName,
-            $validated['admin_notes'] ?? null
+            $validated['admin_notes'] ?? null,
+            $request->boolean('refund_to_wallet'),
         );
 
         WaNotificationService::notifyIncidentUpdate($result['incident'], "APPROVED_REFUND ({$result['refund_ref']})");
