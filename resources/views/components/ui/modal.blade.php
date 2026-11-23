@@ -26,9 +26,15 @@
     aria-hidden="true"
     @if($staticBackdrop) data-bs-backdrop="static" data-fc-backdrop="static" @endif
 >
-    <div class="fc-modal-panel mx-auto my-8 w-full {{ $sizeClass }} rounded-2xl border border-border-strong bg-surface-0/95 backdrop-blur-xl shadow-hud overflow-hidden">
+    <div class="fc-modal-panel fc-spacex-frame mx-auto my-8 w-full {{ $sizeClass }} rounded-xl overflow-hidden">
+        <span class="fc-corner-tl" aria-hidden="true"></span>
+        <span class="fc-corner-tr" aria-hidden="true"></span>
+        <span class="fc-corner-bl" aria-hidden="true"></span>
+        <span class="fc-corner-br" aria-hidden="true"></span>
+
         <header class="flex items-start justify-between gap-4 border-b border-border-subtle px-5 py-4 min-w-0">
             <div class="min-w-0">
+                <p class="fc-micro-label mb-1">CMD // DIALOG</p>
                 <h2 id="{{ $id }}-title" class="font-display text-lg font-semibold tracking-tight text-ink-primary">
                     {{ $title }}
                 </h2>
@@ -54,7 +60,7 @@
         </div>
 
         @isset($footer)
-            <footer class="flex flex-wrap items-center justify-end gap-2.5 border-t border-border-subtle bg-surface-1/60 px-5 py-3.5 min-w-0">
+            <footer class="flex flex-wrap items-center justify-end gap-2.5 border-t border-border-subtle bg-surface-0/40 px-5 py-3.5 min-w-0">
                 {{ $footer }}
             </footer>
         @endisset

@@ -23,10 +23,10 @@
 
 <div class="min-w-0">
     @if($label)
-        <label for="{{ $inputId }}" class="fc-label">
+        <label for="{{ $inputId }}" class="fc-label flex items-center gap-1.5">
             <span>{{ $label }}</span>
             @if($required)
-                <span class="ml-0.5 text-crimson-glow" aria-hidden="true">*</span>
+                <span class="text-crimson-glow" aria-hidden="true">*</span>
             @endif
         </label>
     @endif

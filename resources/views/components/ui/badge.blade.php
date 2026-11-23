@@ -78,8 +78,8 @@
     ];
 
     $sizeClasses = [
-        'xs' => 'px-2 py-0.5 text-[11px]',
-        'sm' => 'px-2.5 py-0.5 text-xs',
+        'xs' => 'px-2 py-0.5 text-[10px]',
+        'sm' => 'px-2.5 py-0.5 text-[11px]',
         'md' => 'px-3 py-1 text-xs',
     ];
 
@@ -90,7 +90,7 @@
     $label = $slot->isNotEmpty() ? $slot : ucwords(str_replace('_', ' ', (string) $status));
 @endphp
 
-<span {{ $attributes->merge(['class' => trim($badgeClass . ' inline-flex items-center gap-1.5 rounded-full font-semibold whitespace-nowrap ' . $sizeClass)]) }}>
+<span {{ $attributes->merge(['class' => trim($badgeClass . ' inline-flex items-center gap-1.5 font-mono uppercase tracking-[0.12em] font-semibold whitespace-nowrap ' . $sizeClass)]) }}>
     @if($dot || $pulse)
         <span class="h-1.5 w-1.5 shrink-0 rounded-full {{ $dotColor }} {{ $pulseClass }}" aria-hidden="true"></span>
     @endif

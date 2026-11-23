@@ -23,10 +23,15 @@
         </div>
     @endisset
 
-    <div class="fc-table-wrap overflow-x-auto rounded-xl border border-border-hairline bg-surface-0/85 min-w-0 max-w-full">
+    <div class="fc-table-wrap fc-spacex-frame overflow-x-auto rounded-xl min-w-0 max-w-full">
+        <span class="fc-corner-tl" aria-hidden="true"></span>
+        <span class="fc-corner-tr" aria-hidden="true"></span>
+        <span class="fc-corner-bl" aria-hidden="true"></span>
+        <span class="fc-corner-br" aria-hidden="true"></span>
+
         <table class="{{ $tableClasses }}">
             @if($caption)
-                <caption class="border-b border-border-subtle px-4 py-2.5 text-left text-xs font-medium text-ink-muted">
+                <caption class="border-b border-border-subtle px-4 py-2.5 text-left fc-micro-label">
                     {{ $caption }}
                 </caption>
             @endif

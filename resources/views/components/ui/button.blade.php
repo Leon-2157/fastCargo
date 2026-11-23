@@ -10,25 +10,21 @@
 
 @php
     $variants = [
-        'primary' => 'bg-[#0369A1] hover:bg-[#075985] text-white border border-cyan-glow/50 shadow-glow-cyan',
-        'secondary' => 'bg-surface-2 hover:bg-surface-3 text-ink-primary border border-border-hairline backdrop-blur-sm',
-        'emerald' => 'bg-[#047857] hover:bg-[#065F46] text-white border border-emerald-glow/40',
-        'amber' => 'bg-amber-glow hover:bg-[#D97706] text-canvas font-semibold border border-amber-glow/60',
-        'danger' => 'bg-[#BE123C] hover:bg-[#9F1239] text-white border border-crimson-glow/40',
-        'ghost' => 'bg-transparent hover:bg-surface-2 text-ink-secondary hover:text-ink-primary border border-transparent hover:border-border-subtle',
+        'primary' => 'fc-btn fc-btn-primary',
+        'secondary' => 'fc-btn fc-btn-secondary',
+        'emerald' => 'fc-btn bg-emerald-deep/25 hover:bg-emerald-deep/40 text-ink-primary border border-emerald-glow/60 backdrop-blur-md [clip-path:polygon(0_0,calc(100%-10px)_0,100%_10px,100%_100%,10px_100%,0_calc(100%-10px))] !rounded-none',
+        'amber' => 'fc-btn bg-amber-glow/85 hover:bg-amber-glow text-canvas font-semibold border border-amber-glow [clip-path:polygon(0_0,calc(100%-10px)_0,100%_10px,100%_100%,10px_100%,0_calc(100%-10px))] !rounded-none',
+        'danger' => 'fc-btn fc-btn-danger',
+        'ghost' => 'fc-btn fc-btn-ghost',
     ];
 
     $sizes = [
-        'sm' => 'min-h-[44px] min-w-[44px] px-3 py-2 text-xs rounded-lg gap-1.5',
-        'md' => 'min-h-[44px] min-w-[44px] px-4 py-2.5 text-sm rounded-xl gap-2',
-        'lg' => 'min-h-[48px] min-w-[44px] px-5 py-3 text-base rounded-xl gap-2.5',
+        'sm' => 'min-h-[44px] min-w-[44px] px-3 py-2 text-xs gap-1.5',
+        'md' => 'min-h-[44px] min-w-[44px] px-4 py-2.5 text-sm gap-2',
+        'lg' => 'min-h-[48px] min-w-[44px] px-5 py-3 text-base gap-2.5',
     ];
 
-    $iconSizes = [
-        'sm' => 15,
-        'md' => 17,
-        'lg' => 19,
-    ];
+    $iconSizes = ['sm' => 15, 'md' => 17, 'lg' => 19];
 
     $variantClass = $variants[$variant] ?? $variants['primary'];
     $sizeClass = $sizes[$size] ?? $sizes['md'];
