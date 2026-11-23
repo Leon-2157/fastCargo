@@ -44,7 +44,7 @@ class EscrowRefundService
                 'refund_transaction_ref' => $refundRef,
             ]);
 
-            AdmLegPayout::where('cargo_booking_id', $booking->id)->delete();
+            AdmLegPayout::where('cargo_booking_id', $booking->id)->whereNull('disbursed_at')->delete();
             AdmRevenueSplit::where('cargo_booking_id', $booking->id)->delete();
 
             return $this->finalizeRefundArtifacts($lockedIncident, $booking, $escrow, $invoice, [
@@ -81,6 +81,10 @@ class EscrowRefundService
                 throw ValidationException::withMessages(['demurrage_amount' => 'Hub demurrage amount must be greater than 0 and strictly less than total escrow paid (IDR '.number_format($totalPaid, 0, ',', '.').').']);
             }
 
+            if (AdmLegPayout::where('cargo_booking_id', $booking->id)->whereNotNull('disbursed_at')->exists()) {
+                throw ValidationException::withMessages(['demurrage_amount' => 'A payout has already been transferred for this shipment.']);
+            }
+
             $refundAmount = round($totalPaid - $demurrage, 2);
             $now = now();
             $refundRef = 'PRFD-'.date('Ymd').'-'.strtoupper(Str::random(6));
@@ -94,7 +98,7 @@ class EscrowRefundService
             ]);
 
             AdmRevenueSplit::updateOrCreate(['cargo_booking_id' => $booking->id], ['platform_fee_amount' => 0.00, 'operator_share_amount' => $demurrage, 'tax_and_port_dues' => 0.00, 'net_platform_profit' => 0.00]);
-            AdmLegPayout::where('cargo_booking_id', $booking->id)->delete();
+            AdmLegPayout::where('cargo_booking_id', $booking->id)->whereNull('disbursed_at')->delete();
 
             $targetLeg = $booking->shipmentLegs->firstWhere('status', OpsShipmentLeg::STATUS_FAILED)
                 ?? $booking->shipmentLegs->firstWhere('assigned_operator_id', $lockedIncident->reporter_operator_id)
@@ -151,6 +155,7 @@ class EscrowRefundService
             throw ValidationException::withMessages(['escrow' => 'Escrow funds have already been refunded or partially settled.']);
         }
         if ($escrow->escrow_status === AdmEscrowLedger::STATUS_FULLY_SETTLED
+            && $lockedIncident->reported_by_role !== 'CUSTOMER'
             && ! in_array($booking->cargo_status, [OpsCargoBooking::STATUS_FAILED, OpsCargoBooking::STATUS_CLAIM_HOLD, OpsCargoBooking::STATUS_WEATHER_HOLD], true)
         ) {
             throw ValidationException::withMessages(['escrow' => $settledErrorMessage]);
@@ -200,7 +205,7 @@ class EscrowRefundService
             ->whereNotIn('status', [OpsShipmentLeg::STATUS_FAILED, OpsShipmentLeg::STATUS_COMPLETED, OpsShipmentLeg::STATUS_CANCELLED])
             ->update(['status' => OpsShipmentLeg::STATUS_CANCELLED]);
 
-        if (! in_array($booking->cargo_status, [OpsCargoBooking::STATUS_FAILED, OpsCargoBooking::STATUS_CANCELLED], true)) {
+        if (! in_array($booking->cargo_status, [OpsCargoBooking::STATUS_FAILED, OpsCargoBooking::STATUS_CANCELLED, OpsCargoBooking::STATUS_DELIVERED], true)) {
             $booking->update(['cargo_status' => OpsCargoBooking::STATUS_CANCELLED]);
         }
 

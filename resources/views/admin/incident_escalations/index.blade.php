@@ -139,7 +139,7 @@
                 <span class="text-ink-muted">—</span>
               @endif
             </td>
-            <td class="text-xs text-ink-secondary">{{ $inc->reporter?->user?->name ?? 'Terminal Officer' }}</td>
+            <td class="text-xs text-ink-secondary">{{ $inc->reported_by_role === 'CUSTOMER' ? 'Customer' : ($inc->reporter?->user?->name ?? 'Terminal Officer') }}</td>
             <td class="text-xs text-ink-muted max-w-[240px]">{{ Str::limit($inc->admin_notes ?? 'No notes', 60) }}</td>
             <td>
               <x-ui.badge :tone="$incBadge['tone']" size="xs" dot>{{ $incBadge['label'] }}</x-ui.badge>

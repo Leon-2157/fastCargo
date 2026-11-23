@@ -30,9 +30,12 @@ class OpsOperatorProfile extends Model
         'is_on_duty',
     ];
 
+    protected $hidden = ['payout_account'];
+
     protected function casts(): array
     {
         return [
+            'payout_account' => 'encrypted',
             'kpi_rating' => 'decimal:2',
             'is_on_duty' => 'boolean',
         ];

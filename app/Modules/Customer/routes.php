@@ -6,6 +6,7 @@ use App\Modules\Customer\Controllers\Auth\RegisterController;
 use App\Modules\Customer\Controllers\Auth\ResetPasswordController;
 use App\Modules\Customer\Controllers\Auth\TwoFactorController;
 use App\Modules\Customer\Controllers\BookingController;
+use App\Modules\Customer\Controllers\ClaimController;
 use App\Modules\Customer\Controllers\DashboardController;
 use App\Modules\Customer\Controllers\InvoiceController;
 use App\Modules\Customer\Controllers\ProfileController;
@@ -69,6 +70,7 @@ Route::middleware(['auth:customer', 'customer.2fa.verified'])->group(function ()
         Route::get('/create', [BookingController::class, 'create'])->name('create');
         Route::get('/{booking}', [BookingController::class, 'show'])->name('show');
         Route::get('/{booking}/label', [BookingController::class, 'downloadLabel'])->name('label');
+        Route::post('/{booking}/claims', [ClaimController::class, 'store'])->name('claims.store');
         Route::delete('/{booking}', [BookingController::class, 'cancel'])->name('cancel');
     });
 

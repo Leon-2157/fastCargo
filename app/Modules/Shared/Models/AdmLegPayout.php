@@ -19,6 +19,10 @@ class AdmLegPayout extends Model
         'payout_amount_idr',
         'weight_ratio',
         'settled_at',
+        'disbursement_reference',
+        'disbursed_at',
+        'disbursement_notes',
+        'disbursed_by',
     ];
 
     protected function casts(): array
@@ -27,7 +31,22 @@ class AdmLegPayout extends Model
             'payout_amount_idr' => 'decimal:2',
             'weight_ratio' => 'decimal:6',
             'settled_at' => 'datetime',
+            'disbursed_at' => 'datetime',
         ];
+    }
+
+    public function payoutState(?AdmEscrowLedger $escrow = null): string
+    {
+        if ($this->disbursed_at) {
+            return 'DISBURSED';
+        }
+
+        $escrow ??= $this->cargoBooking?->escrowLedger;
+
+        return $this->settled_at && $this->operator_profile_id && in_array($escrow?->escrow_status, [
+            AdmEscrowLedger::STATUS_FULLY_SETTLED,
+            AdmEscrowLedger::STATUS_PARTIAL_REFUNDED,
+        ], true) ? 'READY' : 'HELD';
     }
 
     public function cargoBooking(): BelongsTo

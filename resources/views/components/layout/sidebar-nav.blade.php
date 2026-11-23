@@ -38,6 +38,7 @@
               ],
           ],
           ['label' => __('nav.fallback_queue'), 'route' => 'operator.country.fallback.index', 'active' => 'operator.country.fallback.*', 'icon' => 'clipboard'],
+          ['label' => 'Earnings & Payouts', 'route' => 'operator.earnings.index', 'active' => 'operator.earnings.*', 'icon' => 'file'],
           ['label' => __('nav.country_profile'), 'route' => 'operator.country.profile.show', 'active' => 'operator.country.profile.*', 'icon' => 'users'],
       ],
       $role === 'operator' => [
@@ -47,6 +48,7 @@
           ['label' => __('nav.milestone_events'), 'route' => 'operator.tracking.index', 'active' => 'operator.tracking.*', 'icon' => 'route'],
           ['label' => __('nav.fleet_telemetry'), 'route' => 'operator.fleet.index', 'active' => 'operator.fleet.*', 'icon' => 'radar'],
           ['label' => __('nav.incident_logs'), 'route' => 'operator.incidents.index', 'active' => 'operator.incidents.*', 'icon' => 'alert'],
+          ['label' => 'Earnings & Payouts', 'route' => 'operator.earnings.index', 'active' => 'operator.earnings.*', 'icon' => 'file'],
           ['label' => __('nav.hub_duty_profile'), 'route' => 'operator.profile.show', 'active' => 'operator.profile.*', 'icon' => 'users'],
       ],
       $role === 'admin' => [
@@ -61,6 +63,7 @@
                   ['label' => __('nav.network_hubs'), 'route' => 'admin.maps.network', 'active' => 'admin.maps.network', 'icon' => 'globe'],
               ],
           ],
+          ['label' => 'Corridors & Tariffs', 'route' => 'admin.corridors.index', 'active' => 'admin.corridors.*', 'icon' => 'route'],
           ['label' => __('nav.user_directory'), 'route' => 'admin.users.index', 'active' => 'admin.users.*', 'icon' => 'users'],
           ['label' => __('nav.operator_applications'), 'route' => 'admin.invitations.index', 'active' => 'admin.invitations.*', 'icon' => 'file'],
           ['label' => __('nav.escrow_revenue'), 'route' => 'admin.finance.index', 'active' => 'admin.finance.*', 'icon' => 'box'],

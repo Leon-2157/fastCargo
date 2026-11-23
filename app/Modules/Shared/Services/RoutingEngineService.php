@@ -85,7 +85,7 @@ class RoutingEngineService
 
         $this->validateSafety($tierUpper, $cargoType, $weightKg, $originHub, $destHub);
 
-        $multiplier = $this->tariffCalculator->resolveMultiplier($tierUpper);
+        $multiplier = $this->tariffCalculator->resolveMultiplier($tierUpper, $cargoType);
         $chargeableKg = $this->tariffCalculator->chargeableWeightKg($weightKg, $volumeCbm);
         $firstMileFee = $this->tariffCalculator->firstLastMileFee($originPinDistKm, $chargeableKg);
         $lastMileFee = $this->tariffCalculator->firstLastMileFee($destPinDistKm, $chargeableKg);
@@ -111,7 +111,7 @@ class RoutingEngineService
                     $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_FEEDER, $originHub, $provHub, OpsShipmentLeg::MODE_TRUCK, $this->tariffCalculator->feederFee($originHub, $provHub, $chargeableKg));
                 }
                 if ($provHub->id !== $destHub->id) {
-                    $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_DOMESTIC_LINEHAUL, $provHub, $destHub, OpsShipmentLeg::MODE_TRUCK, $this->tariffCalculator->linehaulFee($provHub, $destHub, $chargeableKg, $multiplier, false));
+                    $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_DOMESTIC_LINEHAUL, $provHub, $destHub, OpsShipmentLeg::MODE_TRUCK, $this->tariffCalculator->linehaulFee($provHub, $destHub, $chargeableKg, $multiplier, false, OpsShipmentLeg::MODE_TRUCK));
                 }
             } else {
                 $scope = 'INTER_PROVINCE_DOMESTIC';
@@ -122,13 +122,13 @@ class RoutingEngineService
                 $this->appendFeederChain($legs, $seq, $originHub, $gwOrig, $originHub, $chargeableKg);
 
                 if ($gwOrig->id !== $gwDest->id) {
-                    $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_DOMESTIC_LINEHAUL, $gwOrig, $gwDest, $linehaulMode, $this->tariffCalculator->linehaulFee($gwOrig, $gwDest, $chargeableKg, $multiplier, false));
+                    $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_DOMESTIC_LINEHAUL, $gwOrig, $gwDest, $linehaulMode, $this->tariffCalculator->linehaulFee($gwOrig, $gwDest, $chargeableKg, $multiplier, false, $linehaulMode));
                     $this->appendFeederChain($legs, $seq, $gwDest, $destHub, $destHub, $chargeableKg);
                 } elseif ($gwDest->id !== $destHub->id) {
                     // Shared domestic gateway: route onward leg by truck so hub connectivity stays unbroken.
                     $destProvHub = $this->graphResolver->resolveServiceableParent($destHub);
                     $firstHop = ($destProvHub && $destProvHub->id !== $gwDest->id && $destProvHub->id !== $destHub->id) ? $destProvHub : $destHub;
-                    $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_DOMESTIC_LINEHAUL, $gwDest, $firstHop, OpsShipmentLeg::MODE_TRUCK, $this->tariffCalculator->linehaulFee($gwDest, $firstHop, $chargeableKg, $multiplier, false));
+                    $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_DOMESTIC_LINEHAUL, $gwDest, $firstHop, OpsShipmentLeg::MODE_TRUCK, $this->tariffCalculator->linehaulFee($gwDest, $firstHop, $chargeableKg, $multiplier, false, OpsShipmentLeg::MODE_TRUCK));
                     if ($firstHop->id !== $destHub->id) {
                         $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_FEEDER, $firstHop, $destHub, OpsShipmentLeg::MODE_TRUCK, $this->tariffCalculator->feederFee($firstHop, $destHub, $chargeableKg));
                     }
@@ -147,7 +147,7 @@ class RoutingEngineService
 
             $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_FIRST_MILE, $originHub, $originHub, OpsShipmentLeg::MODE_TRUCK, $firstMileFee);
             $this->appendFeederChain($legs, $seq, $originHub, $gwOrig, $originHub, $chargeableKg);
-            $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_INTERNATIONAL_LINEHAUL, $gwOrig, $gwDest, $linehaulMode, $this->tariffCalculator->linehaulFee($gwOrig, $gwDest, $chargeableKg, $multiplier, true), 'EXPORT');
+            $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_INTERNATIONAL_LINEHAUL, $gwOrig, $gwDest, $linehaulMode, $this->tariffCalculator->linehaulFee($gwOrig, $gwDest, $chargeableKg, $multiplier, true, $linehaulMode), 'EXPORT');
             $this->appendFeederChain($legs, $seq, $gwDest, $destHub, $destHub, $chargeableKg);
             $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_LAST_MILE, $destHub, $destHub, OpsShipmentLeg::MODE_TRUCK, $lastMileFee);
         }

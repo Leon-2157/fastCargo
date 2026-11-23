@@ -184,6 +184,10 @@ class EscrowReleaseService
                 $allocatedSum = round($allocatedSum + $amount, 2);
             }
 
+            if (AdmLegPayout::where('shipment_leg_id', $leg->id)->whereNotNull('disbursed_at')->exists()) {
+                continue;
+            }
+
             AdmLegPayout::updateOrCreate(
                 ['shipment_leg_id' => $leg->id],
                 [

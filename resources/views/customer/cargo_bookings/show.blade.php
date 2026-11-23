@@ -94,7 +94,7 @@
             @if ($booking->epod)
                 <dl class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                     <div><dt class="text-ink-muted">Recipient</dt><dd class="mt-1 font-semibold text-ink-primary">{{ $booking->epod->recipient_name }}</dd></div>
-                    <div><dt class="text-ink-muted">Delivered At</dt><dd class="mt-1 font-mono text-ink-primary">{{ $booking->epod->delivered_at?->format('d M Y, H:i T') }}</dd></div>
+                    <div><dt class="text-ink-muted">Delivered At</dt><dd class="mt-1 font-mono text-ink-primary">{{ ($booking->epod->confirmed_at ?? $booking->epod->created_at)?->format('d M Y, H:i T') }}</dd></div>
                 </dl>
             @else
                 <p class="text-xs text-ink-muted">e-POD signature and inspection proof will appear upon final-mile delivery completion.</p>
@@ -102,6 +102,7 @@
         </x-ui.card>
 
         <x-ui.photo-gallery :photos="$booking->inspectionPhotos" role="customer" />
+        @include('customer.cargo_bookings.partials.claims')
     </div>
 </div>
 @endsection
@@ -126,6 +127,9 @@
           });
         });
       });
+      @if (session('success') || $errors->hasAny(['category', 'description', 'photo']))
+        document.querySelector('[data-fc-tab="epod"]')?.click();
+      @endif
     })();
   </script>
 @endpush

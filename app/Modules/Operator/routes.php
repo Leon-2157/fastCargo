@@ -11,6 +11,7 @@ use App\Modules\Operator\Controllers\CountryDashboardController;
 use App\Modules\Operator\Controllers\CountryFallbackController;
 use App\Modules\Operator\Controllers\CountryHubController;
 use App\Modules\Operator\Controllers\DashboardController;
+use App\Modules\Operator\Controllers\EarningsController;
 use App\Modules\Operator\Controllers\EpodController;
 use App\Modules\Operator\Controllers\FleetTelemetryController;
 use App\Modules\Operator\Controllers\IncidentController;
@@ -55,6 +56,7 @@ Route::middleware('auth:operator')->group(function () {
 
 // Protect operator dashboards and cargo actions behind verified 2FA and strict scope isolation.
 Route::middleware(['auth:operator', 'operator.2fa.verified'])->group(function () {
+    Route::get('/earnings', [EarningsController::class, 'index'])->name('operator.earnings.index');
     Route::get('/', [DashboardController::class, 'entry'])->name('operator.dashboard');
 
     Route::middleware('operator.scope:hub')->group(function () {

@@ -46,8 +46,14 @@
     </div>
   </div>
 
+  @if ($incident->reported_by_role === 'CUSTOMER')
+    <x-ui.card title="Customer Claim" icon="alert">
+      <p class="text-sm font-semibold">{{ ucfirst(strtolower($incident->claim_category)) }}</p>
+      <p class="mt-2 whitespace-pre-line break-words text-sm text-ink-secondary">{{ $incident->claim_description }}</p>
+    </x-ui.card>
+  @endif
   @if ($incident->cargoBooking)
-    <x-ui.photo-gallery :photos="$incident->cargoBooking->inspectionPhotos" role="admin" />
+    <x-ui.photo-gallery :photos="$incident->reported_by_role === 'CUSTOMER' ? $incident->cargoBooking->inspectionPhotos->where('incident_escalation_id', $incident->id) : $incident->cargoBooking->inspectionPhotos" role="admin" />
   @endif
 </div>
 @endsection

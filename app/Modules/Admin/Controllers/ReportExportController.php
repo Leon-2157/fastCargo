@@ -4,12 +4,15 @@ namespace App\Modules\Admin\Controllers;
 
 use App\Modules\Admin\Services\Reports\ReportCsvExporter;
 use App\Modules\Admin\Services\Reports\ReportDateRangeResolver;
+use App\Modules\Admin\Services\Reports\ReportPdfExporter;
 use App\Modules\Shared\Models\AdmEscrowLedger;
 use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsManifest;
+use App\Modules\Shared\Services\AuditLogService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -38,6 +41,23 @@ class ReportExportController extends Controller
             'role' => 'admin',
             'counts' => $counts,
         ]);
+    }
+
+    public function exportPdf(Request $request, ReportPdfExporter $exporter): Response
+    {
+        $request->validate([
+            'start_date' => ['nullable', 'date_format:Y-m-d'],
+            'end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:start_date'],
+        ]);
+        $range = $this->dateRangeResolver->resolve($request);
+        $report = $exporter->download($range);
+        $report->headers->set('Cache-Control', 'no-store');
+        AuditLogService::record('REPORT_EXPORTED_PDF', 'reports', 'executive', null, [
+            'start_date' => $range['start']?->toDateString(),
+            'end_date' => $range['end']?->toDateString(),
+        ], $request);
+
+        return $report;
     }
 
     /**

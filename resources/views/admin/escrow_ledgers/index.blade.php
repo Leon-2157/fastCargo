@@ -59,7 +59,14 @@
     </x-ui.card>
   </div>
 
-  <div data-fin-panel="payouts" class="hidden">
+  <div data-fin-panel="payouts" class="hidden space-y-3">
+    @if (session('payout_updated'))
+      <x-ui.alert type="success">{{ session('payout_updated') }}</x-ui.alert>
+    @endif
+    <x-ui.button :href="route('admin.finance.payouts.export')" variant="secondary">Export Batch Payout CSV</x-ui.button>
+    @if ($errors->hasAny(['disbursement_reference', 'disbursement_notes', 'payout_account']))
+      <x-ui.alert type="danger">{{ $errors->first() }}</x-ui.alert>
+    @endif
     <x-ui.card title="Leg Payouts &amp; Operator Disbursements" icon="ship" padding="p-0">
       <x-ui.table card-mobile>
         <x-slot:head><tr><th>Waybill</th><th>Leg</th><th>Operator</th><th>Payout (IDR)</th><th>Status</th></tr></x-slot:head>
@@ -67,9 +74,38 @@
           <tr>
             <td class="font-mono text-xs font-semibold text-cyan-glow">{{ $lp->cargoBooking?->tracking_number ?? '-' }}</td>
             <td class="text-xs font-mono">Leg #{{ $lp->shipmentLeg?->sequence_order ?? '-' }} ({{ $lp->shipmentLeg?->transport_mode ?? '-' }})</td>
-            <td class="text-xs">{{ $lp->operatorProfile?->user?->name ?? 'Assigned Officer' }}</td>
+            <td class="text-xs">{{ $lp->operatorProfile?->user?->name ?? 'Unassigned' }}
+              @if ($lp->operatorProfile)
+                <details class="mt-1">
+                  <summary class="cursor-pointer text-cyan-glow">Payout Account</summary>
+                  <form action="{{ route('admin.finance.payouts.account', $lp->operatorProfile) }}" method="POST" class="mt-2 space-y-2">
+                    @csrf
+                    @method('PUT')
+                    <x-ui.input :id="'account-'.$lp->id" name="payout_account" label="Bank and Account Number" maxlength="120"
+                      :placeholder="$lp->operatorProfile->payout_account ? 'Account on file' : null" required />
+                    <x-ui.button type="submit" size="sm">Save Account</x-ui.button>
+                  </form>
+                </details>
+              @endif
+            </td>
             <td class="font-mono tabular-nums font-semibold">IDR {{ number_format((float) $lp->payout_amount_idr, 0, ',', '.') }}</td>
-            <td><x-ui.badge :status="$lp->payout_status ?? 'PENDING'" size="xs">{{ $lp->payout_status ?? 'PENDING' }}</x-ui.badge></td>
+            <td class="space-y-2">
+              @php($payoutState = $lp->payoutState())
+              <x-ui.badge :status="$payoutState" size="xs">{{ $payoutState }}</x-ui.badge>
+              @if($payoutState === 'READY')
+                <details class="text-xs">
+                  <summary class="cursor-pointer text-cyan-glow">Record Transfer</summary>
+                  <form method="POST" action="{{ route('admin.finance.payouts.disburse', $lp) }}" class="mt-2 space-y-2">
+                    @csrf
+                    <x-ui.input :id="'transfer-'.$lp->id" name="disbursement_reference" label="Transfer Reference" maxlength="120" required />
+                    <x-ui.input :id="'notes-'.$lp->id" name="disbursement_notes" label="Transfer Notes" maxlength="2000" />
+                    <x-ui.button type="submit" size="sm">Mark Disbursed</x-ui.button>
+                  </form>
+                </details>
+              @elseif($lp->disbursement_reference)
+                <div class="font-mono">{{ $lp->disbursement_reference }}</div>
+              @endif
+            </td>
           </tr>
         @empty
           <tr><td colspan="5" class="py-5 text-center text-xs text-ink-muted">No leg payouts allocated yet.</td></tr>
@@ -116,6 +152,9 @@
         panels.forEach(function (p) { p.classList.toggle('hidden', p.getAttribute('data-fin-panel') !== key); });
       });
     });
+    @if (session('payout_updated') || $errors->hasAny(['disbursement_reference', 'disbursement_notes', 'payout_account']))
+      document.querySelector('[data-fin-tab="payouts"]')?.click();
+    @endif
   })();
 </script>
 @endpush

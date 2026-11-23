@@ -4,9 +4,9 @@ namespace App\Modules\Landing\Controllers;
 
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\Port;
-use App\Modules\Shared\Models\Route as CorridorRoute;
 use App\Modules\Shared\Services\ExchangeRateService;
 use App\Modules\Shared\Services\PublicPortalContextService;
+use App\Modules\Shared\Services\Routing\RouteTariffCalculator;
 use App\Modules\Shared\Services\RoutingEngineService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,7 +37,8 @@ class LandingController extends Controller
     public function estimateRate(
         Request $request,
         RoutingEngineService $routingEngine,
-        ExchangeRateService $fx
+        ExchangeRateService $fx,
+        RouteTariffCalculator $tariffs,
     ): JsonResponse {
         $validated = $request->validate([
             'origin_hub_id' => ['required', 'string', 'exists:ports,id'],
@@ -71,18 +72,14 @@ class LandingController extends Controller
             max(0.01, round($weightKg / 200.0, 4))
         );
 
-        $route = CorridorRoute::query()
-            ->where('origin_port_id', $originHub->id)
-            ->where('destination_port_id', $destHub->id)
-            ->where('is_active', true)
-            ->first();
+        $route = $tariffs->corridor($originHub->id, $destHub->id, $plan['linehaul_mode']);
 
         $etaDays = match (true) {
             $originHub->id === $destHub->id => 1,
             $tier === OpsCargoBooking::SERVICE_TIER_EXPRESS => max(1, (int) ($route?->transit_days ?? 1)),
             default => max(2, (int) ($route?->transit_days ?? ($originHub->country_code === $destHub->country_code ? 2 : 4))),
         };
-        $etaHours = $originHub->id === $destHub->id ? 12 : $etaDays * 24;
+        $etaHours = $originHub->id === $destHub->id ? 12 : ($route?->estimated_transit_hours ?? $etaDays * 24);
 
         $displayCurrency = $fx->normalizeCurrency($validated['currency'] ?? $fx->activeCurrency());
         $converted = $fx->convertFromIdr((float) $plan['total_fee_idr'], $displayCurrency);

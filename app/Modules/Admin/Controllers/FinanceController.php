@@ -6,6 +6,7 @@ use App\Modules\Shared\Models\AdmEscrowLedger;
 use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\AdmLegPayout;
 use App\Modules\Shared\Models\AdmRevenueSplit;
+use App\Modules\Shared\Models\OpsOperatorProfile;
 use App\Modules\Shared\Models\PaymentTransaction;
 use App\Modules\Shared\Services\AuditLogService;
 use App\Modules\Shared\Services\EscrowSettlementService;
@@ -13,6 +14,9 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class FinanceController extends Controller
 {
@@ -45,7 +49,7 @@ class FinanceController extends Controller
             ->get();
 
         $escrowLedgers = AdmEscrowLedger::with(['cargoBooking.shipper'])->latest()->take(15)->get();
-        $legPayouts = AdmLegPayout::with(['cargoBooking', 'shipmentLeg', 'operatorProfile.user'])->latest()->take(15)->get();
+        $legPayouts = AdmLegPayout::with(['cargoBooking.escrowLedger', 'shipmentLeg', 'operatorProfile.user'])->latest()->take(15)->get();
         $revenueSplits = AdmRevenueSplit::with(['cargoBooking'])->latest()->take(15)->get();
 
         return view('admin.escrow_ledgers.index', [
@@ -163,5 +167,69 @@ class FinanceController extends Controller
         );
 
         return back()->with('success', "Escrow Milestone {$milestone} released successfully.");
+    }
+
+    public function markPayoutDisbursed(Request $request, string $payout): RedirectResponse
+    {
+        $data = $request->validate([
+            'disbursement_reference' => ['required', 'string', 'max:120'],
+            'disbursement_notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+        DB::transaction(function () use ($request, $payout, $data): void {
+            $ledgerId = AdmLegPayout::findOrFail($payout)->cargo_booking_id;
+            $escrow = AdmEscrowLedger::where('cargo_booking_id', $ledgerId)->lockForUpdate()->first();
+            $row = AdmLegPayout::lockForUpdate()->findOrFail($payout);
+            if ($row->disbursed_at !== null && $row->disbursement_reference === $data['disbursement_reference']) {
+                return;
+            }
+            if ($row->payoutState($escrow) !== 'READY') {
+                throw ValidationException::withMessages(['disbursement_reference' => 'This payout is unavailable for disbursement.']);
+            }
+
+            $data['disbursed_at'] = now();
+            $data['disbursed_by'] = $request->user('admin')->id;
+            $row->update($data);
+            AuditLogService::record('LEG_PAYOUT_DISBURSED', 'adm_leg_payouts', $row->id, null, $data, $request);
+        });
+
+        return back()->with('payout_updated', 'Disbursement recorded.');
+    }
+
+    public function updatePayoutAccount(Request $request, OpsOperatorProfile $profile): RedirectResponse
+    {
+        $data = $request->validate(['payout_account' => ['required', 'string', 'max:120']]);
+
+        DB::transaction(function () use ($request, $profile, $data): void {
+            $profile->forceFill($data)->save();
+            AuditLogService::record('PAYOUT_ACCOUNT_UPDATED', 'ops_operator_profiles', $profile->id, request: $request);
+        });
+
+        return back()->with('payout_updated', 'Payout account updated.');
+    }
+
+    public function exportPayouts(): StreamedResponse
+    {
+        return response()->streamDownload(function (): void {
+            $output = fopen('php://output', 'w');
+            fwrite($output, "\xEF\xBB\xBF");
+            fputcsv($output, ['Payout Account', 'Operator ID', 'Operator', 'Hub', 'Waybill', 'Leg', 'Mode', 'Amount (IDR)', 'Status', 'Transfer Reference'], escape: '');
+            $rows = AdmLegPayout::with(['cargoBooking.escrowLedger', 'shipmentLeg.fromHub', 'operatorProfile.user', 'operatorProfile.hub'])->lazyById();
+            foreach ($rows as $row) {
+                $cells = [
+                    $row->operatorProfile?->payout_account,
+                    $row->operatorProfile?->employee_id,
+                    $row->operatorProfile?->user?->name,
+                    $row->shipmentLeg?->fromHub?->name ?? $row->operatorProfile?->hub?->name,
+                    $row->cargoBooking?->tracking_number,
+                    $row->shipmentLeg?->sequence_order,
+                    $row->shipmentLeg?->transport_mode,
+                    $row->payout_amount_idr,
+                    $row->payoutState(),
+                    $row->disbursement_reference,
+                ];
+                fputcsv($output, array_map(static fn ($value) => preg_match('/^[=+@\-\s]/u', (string) $value) ? "'".$value : $value, $cells), escape: '');
+            }
+            fclose($output);
+        }, 'FastCargo_leg_payouts_'.now()->format('Ymd_His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'no-store']);
     }
 }

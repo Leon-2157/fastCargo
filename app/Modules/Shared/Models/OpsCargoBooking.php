@@ -142,6 +142,30 @@ class OpsCargoBooking extends Model
         return $this->hasOne(OpsEpod::class, 'cargo_booking_id');
     }
 
+    public function customerClaims(): HasMany
+    {
+        return $this->hasMany(OpsIncidentEscalation::class, 'cargo_booking_id')->where('reported_by_role', 'CUSTOMER');
+    }
+
+    public function canFileCustomerClaim(): bool
+    {
+        if ($this->cargo_status === self::STATUS_DELIVERED) {
+            $deliveredAt = $this->epod?->confirmed_at ?? $this->epod?->created_at;
+            if (! $deliveredAt || $deliveredAt->lt(now()->subDays(7)) || $deliveredAt->isFuture()) {
+                return false;
+            }
+        } elseif (! in_array($this->cargo_status, ['BREACHED', 'CUSTOMS_HOLD', self::STATUS_IN_TRANSIT], true)
+            && ($this->isExecutionHalted() || ! $this->shipmentLegs()->where('sla_status', 'BREACHED')->exists())) {
+            return false;
+        }
+
+        $statuses = ['PENDING', OpsIncidentEscalation::STATUS_PENDING_REVIEW];
+
+        return $this->relationLoaded('customerClaims')
+            ? $this->customerClaims->whereIn('approval_status', $statuses)->isEmpty()
+            : ! $this->customerClaims()->whereIn('approval_status', $statuses)->exists();
+    }
+
     public function inspectionPhotos(): HasMany
     {
         return $this->hasMany(CargoInspectionPhoto::class, 'cargo_booking_id')->latest();

@@ -51,6 +51,17 @@
     badge-tone="emerald"
   />
 
+  <x-ui.card title="Executive Summary" icon="file">
+    @if ($errors->any())
+      <x-ui.alert type="danger">{{ $errors->first() }}</x-ui.alert>
+    @endif
+    <form action="{{ route('admin.reports.export-pdf') }}" method="GET" class="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+      <x-ui.input name="start_date" type="date" label="Start Date" :value="old('start_date')" />
+      <x-ui.input name="end_date" type="date" label="End Date" :value="old('end_date')" />
+      <x-ui.button type="submit">Export PDF Executive Summary</x-ui.button>
+    </form>
+  </x-ui.card>
+
   <div class="grid grid-cols-1 xl:grid-cols-2 gap-5">
     @include('admin.reports.partials.export-card', [
       'category' => 'invoices',

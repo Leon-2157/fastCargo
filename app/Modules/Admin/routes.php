@@ -5,6 +5,7 @@ use App\Modules\Admin\Controllers\AdminMapController;
 use App\Modules\Admin\Controllers\AuditTrailController;
 use App\Modules\Admin\Controllers\Auth\LoginController;
 use App\Modules\Admin\Controllers\Auth\TwoFactorController;
+use App\Modules\Admin\Controllers\CorridorTariffController;
 use App\Modules\Admin\Controllers\DashboardController;
 use App\Modules\Admin\Controllers\FinanceController;
 use App\Modules\Admin\Controllers\IncidentReviewController;
@@ -57,6 +58,13 @@ Route::middleware(['auth:admin', 'admin.2fa.verified'])->group(function () {
         Route::post('/{hub}/toggle', [AdminHubController::class, 'toggleActive'])->name('toggle');
     });
 
+    Route::prefix('corridors')->name('admin.corridors.')->group(function () {
+        Route::get('/', [CorridorTariffController::class, 'index'])->name('index');
+        Route::post('/', [CorridorTariffController::class, 'store'])->name('store');
+        Route::put('/surcharges', [CorridorTariffController::class, 'updateSurcharges'])->name('surcharges.update');
+        Route::put('/{route}', [CorridorTariffController::class, 'update'])->name('update');
+        Route::post('/{route}/toggle', [CorridorTariffController::class, 'toggle'])->name('toggle');
+    });
     Route::prefix('users')->name('admin.users.')->group(function () {
         Route::get('/', [UserManagementController::class, 'index'])->name('index');
         Route::get('/{user}', [UserManagementController::class, 'show'])->name('show');
@@ -77,6 +85,9 @@ Route::middleware(['auth:admin', 'admin.2fa.verified'])->group(function () {
 
     Route::prefix('finance')->name('admin.finance.')->group(function () {
         Route::get('/', [FinanceController::class, 'index'])->name('index');
+        Route::get('/payouts/export', [FinanceController::class, 'exportPayouts'])->name('payouts.export');
+        Route::put('/payout-accounts/{profile}', [FinanceController::class, 'updatePayoutAccount'])->name('payouts.account');
+        Route::post('/payouts/{payout}/disburse', [FinanceController::class, 'markPayoutDisbursed'])->name('payouts.disburse');
         Route::get('/escrow', [FinanceController::class, 'escrow'])->name('escrow');
         Route::post('/escrow/{escrow}/release', [FinanceController::class, 'releaseEscrow'])->name('escrow.release');
     });
@@ -98,6 +109,7 @@ Route::middleware(['auth:admin', 'admin.2fa.verified'])->group(function () {
 
     Route::prefix('reports')->name('admin.reports.')->group(function () {
         Route::get('/', [ReportExportController::class, 'index'])->name('index');
+        Route::get('/export-pdf', [ReportExportController::class, 'exportPdf'])->name('export-pdf');
         Route::get('/export/{category}', [ReportExportController::class, 'export'])->name('export');
     });
 

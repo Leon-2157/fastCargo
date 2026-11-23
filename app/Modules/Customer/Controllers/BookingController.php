@@ -95,6 +95,8 @@ class BookingController extends Controller
                 'assignedOperator.user',
                 'epod',
                 'inspectionPhotos',
+                'customerClaims' => fn ($query) => $query->latest(),
+                'escrowLedger',
             ])
             ->firstOrFail();
 
