@@ -6,6 +6,7 @@ use App\Modules\Admin\Controllers\AuditTrailController;
 use App\Modules\Admin\Controllers\Auth\LoginController;
 use App\Modules\Admin\Controllers\Auth\TwoFactorController;
 use App\Modules\Admin\Controllers\CorridorTariffController;
+use App\Modules\Admin\Controllers\CustomsGovernanceController;
 use App\Modules\Admin\Controllers\DashboardController;
 use App\Modules\Admin\Controllers\FinanceController;
 use App\Modules\Admin\Controllers\IncidentReviewController;
@@ -73,6 +74,16 @@ Route::middleware(['auth:admin', 'auth.session', 'admin.2fa.verified', TrackActi
         Route::post('/{hub}/approve', [AdminHubController::class, 'approve'])->name('approve');
         Route::post('/{hub}/reject', [AdminHubController::class, 'reject'])->name('reject');
         Route::post('/{hub}/toggle', [AdminHubController::class, 'toggleActive'])->name('toggle');
+    });
+
+    Route::prefix('customs')->name('admin.customs.')->controller(CustomsGovernanceController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/rules', 'saveRule')->name('rules.store');
+        Route::put('/rules/{rule}', 'saveRule')->name('rules.update');
+        Route::delete('/rules/{rule}', 'deleteRule')->name('rules.destroy');
+        Route::post('/profiles', 'saveProfile')->name('profiles.store');
+        Route::put('/profiles/{country}', 'saveProfile')->name('profiles.update');
+        Route::delete('/profiles/{country}', 'deleteProfile')->name('profiles.destroy');
     });
 
     Route::prefix('corridors')->name('admin.corridors.')->group(function () {

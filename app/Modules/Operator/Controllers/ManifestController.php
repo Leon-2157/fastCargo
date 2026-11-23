@@ -8,11 +8,13 @@ use App\Modules\Shared\Models\OpsManifestItem;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\OpsTrackingEvent;
 use App\Modules\Shared\Models\Port;
+use App\Modules\Shared\Services\CustomsDocumentVault;
 use App\Modules\Shared\Services\EscrowSettlementService;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class ManifestController extends Controller
@@ -203,14 +205,21 @@ class ManifestController extends Controller
     /**
      * Lock and affix customs security seal to manifest.
      */
-    public function seal(Request $request, string $id)
+    public function seal(Request $request, string $id, CustomsDocumentVault $vault)
+    {
+        return DB::transaction(fn () => $this->sealManifest($id, $vault));
+    }
+
+    private function sealManifest(string $id, CustomsDocumentVault $vault)
     {
         $profile = Auth::guard('operator')->user()?->operatorProfile;
-        $manifest = OpsManifest::forOperatorHub($profile)->with(['manifestItems.cargoBooking', 'manifestItems.shipmentLeg'])->findOrFail($id);
+        $manifest = OpsManifest::forOperatorHub($profile)->with(['manifestItems.cargoBooking', 'manifestItems.shipmentLeg', 'originPort', 'destinationPort'])->lockForUpdate()->findOrFail($id);
 
         if ($manifest->manifestItems->isEmpty()) {
             return back()->with('error', 'Cannot seal an empty manifest. Allocate at least one consignment first.');
         }
+
+        $vault->assertManifestReady($manifest);
 
         $manifest->update([
             'status' => 'LOCKED_SEALED',

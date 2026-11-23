@@ -102,6 +102,8 @@ trait HandlesQrisCheckout
             $this->originHubDistanceKm, $this->destinationHubDistanceKm, (float) ($this->declaredValue ?: 0)
         );
 
+        $this->validateCustomsScreening($plan['legs']);
+
         $route = $originHub->id !== $destHub->id
             ? Route::firstOrCreate(
                 ['origin_port_id' => $originHub->id, 'destination_port_id' => $destHub->id, 'transport_mode' => $plan['linehaul_mode'] === 'TRUCK' ? 'LAND' : $plan['linehaul_mode']],
@@ -185,6 +187,7 @@ trait HandlesQrisCheckout
             WaNotificationService::notifyBookingCreated($createdBooking, $createdInvoice);
             app(PayGPaymentGatewayService::class)->resolveOrGenerateCheckout($createdInvoice, $user);
 
+            $this->reviewingCheckout = false;
             $this->createdBookingId = $createdBooking->id;
             $this->createdInvoiceId = $createdInvoice->id;
             $this->createdTrackingNumber = $createdBooking->tracking_number;

@@ -63,6 +63,7 @@
                   ['label' => __('nav.network_hubs'), 'route' => 'admin.maps.network', 'active' => 'admin.maps.network', 'icon' => 'globe'],
               ],
           ],
+          ['label' => 'Customs Governance', 'route' => 'admin.customs.index', 'active' => 'admin.customs.*', 'icon' => 'shield'],
           ['label' => 'Corridors & Tariffs', 'route' => 'admin.corridors.index', 'active' => 'admin.corridors.*', 'icon' => 'route'],
           ['label' => __('nav.user_directory'), 'route' => 'admin.users.index', 'active' => 'admin.users.*', 'icon' => 'users'],
           ['label' => __('nav.operator_applications'), 'route' => 'admin.invitations.index', 'active' => 'admin.invitations.*', 'icon' => 'file'],

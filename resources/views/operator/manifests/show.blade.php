@@ -3,6 +3,7 @@
 @section('title', 'Manifest: ' . $manifest->manifest_number)
 
 @section('content')
+    @error('manifest')<x-ui.alert type="error" :dismissible="false">{{ $message }}</x-ui.alert>@enderror
 @php
     $statusTone = match ($manifest->status) {
         'PREPARING' => 'amber',

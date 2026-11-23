@@ -10,6 +10,7 @@ use App\Modules\Operator\Controllers\CountryBookingController;
 use App\Modules\Operator\Controllers\CountryDashboardController;
 use App\Modules\Operator\Controllers\CountryFallbackController;
 use App\Modules\Operator\Controllers\CountryHubController;
+use App\Modules\Operator\Controllers\CustomsClearanceController;
 use App\Modules\Operator\Controllers\DashboardController;
 use App\Modules\Operator\Controllers\EarningsController;
 use App\Modules\Operator\Controllers\EpodController;
@@ -23,6 +24,7 @@ use App\Modules\Operator\Controllers\ScannerLookupController;
 use App\Modules\Operator\Controllers\TrackingOpsController;
 use App\Modules\Shared\Controllers\AccountSecurityController;
 use App\Modules\Shared\Controllers\CargoPhotoController;
+use App\Modules\Shared\Controllers\CustomsDocumentController;
 use App\Modules\Shared\Controllers\NotificationController;
 use App\Modules\Shared\Controllers\SmartRerouteController;
 use App\Modules\Shared\Controllers\TwoFactorResetController;
@@ -82,6 +84,7 @@ Route::middleware(['auth:operator', 'auth.session', 'operator.2fa.verified', Tra
             Route::post('/bulk-action', [BulkLegActionController::class, 'handle'])->name('bulk-action');
             Route::post('/{leg}/dispatch', [LegDispatchController::class, 'dispatch'])->name('dispatch');
             Route::post('/{leg}/handover', [LegDispatchController::class, 'handover'])->name('handover');
+            Route::put('/{leg}/customs', [CustomsClearanceController::class, 'update'])->name('customs.update');
             Route::post('/{leg}/gps-push', [LiveGpsPushController::class, 'push'])->name('gps-push');
         });
 
@@ -91,6 +94,8 @@ Route::middleware(['auth:operator', 'auth.session', 'operator.2fa.verified', Tra
             Route::get('/', [BookingOpsController::class, 'index'])->name('index');
             Route::get('/{booking}', [BookingOpsController::class, 'show'])->name('show');
             Route::get('/{booking}/label', [BookingOpsController::class, 'downloadLabel'])->name('label');
+            Route::get('/{booking}/customs/{document}', [CustomsDocumentController::class, 'operatorDownload'])->name('customs.download');
+            Route::put('/{booking}/customs/{document}', [CustomsDocumentController::class, 'review'])->name('customs.review');
             Route::post('/{booking}/photos', [CargoPhotoController::class, 'storeForOperator'])->name('photos.store');
             Route::post('/{booking}/approve', [BookingOpsController::class, 'approve'])->name('approve');
             Route::post('/{booking}/reject', [BookingOpsController::class, 'reject'])->name('reject');

@@ -89,6 +89,7 @@ class BookingOpsController extends Controller
             'trackingEvents' => fn ($q) => $q->orderBy('event_timestamp', 'desc'),
             'manifests',
             'inspectionPhotos',
+            'customsDocuments',
         ])->findOrFail($id);
 
         $origPortId = $booking->origin_hub_id ?? $booking->route?->origin_port_id;

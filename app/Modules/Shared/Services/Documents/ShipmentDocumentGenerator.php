@@ -4,6 +4,7 @@ namespace App\Modules\Shared\Services\Documents;
 
 use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\OpsCargoBooking;
+use App\Modules\Shared\Services\LandedCostEstimatorService;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
@@ -29,6 +30,7 @@ class ShipmentDocumentGenerator
 
         return Pdf::loadView('pdf.commercial-invoice', [
             'invoice' => $invoice,
+            'landedCost' => $invoice->booking ? app(LandedCostEstimatorService::class)->forBooking($invoice->booking) : null,
         ])->setPaper('a4', 'portrait')->output();
     }
 

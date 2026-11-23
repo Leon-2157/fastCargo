@@ -38,9 +38,6 @@
     $rateSnapshot = (float) ($invoice->exchange_rate_snapshot ?? 1);
     $displayAmount = $invoice->display_amount !== null ? (float) $invoice->display_amount : (float) $invoice->total_invoice_amount;
     $escrowStatus = $booking?->escrowLedger?->escrow_status ?? ($invoice->payment_status === 'PAID_SETTLED' ? 'HELD_IN_ESCROW' : 'AWAITING_PAYMENT');
-    $informativeTaxIdr = ($booking && strtoupper((string) ($booking->originHub?->country_code ?? '')) !== strtoupper((string) ($booking->destinationHub?->country_code ?? '')))
-        ? round((float) ($booking->declared_goods_value ?? 0) * 0.05, 2)
-        : 0.0;
   @endphp
 
   <table class="header">
@@ -157,11 +154,16 @@
           <td class="text-right">{{ $displayCurrency }} {{ number_format($displayAmount, 2, '.', ',') }}</td>
         </tr>
       @endif
-      @if($informativeTaxIdr > 0)
-        <tr>
-          <td><strong>Est. Cross-Border Duties (Informative):</strong></td>
-          <td class="text-right">IDR {{ number_format($informativeTaxIdr, 2, ',', '.') }}</td>
-        </tr>
+      @if($landedCost ?? null)
+        <tr><td colspan="2"><strong>Estimated Import Duty &amp; Tax (Informational / Non-Binding)</strong></td></tr>
+        @foreach (['normal' => 'Standard duty', 'atiga' => 'ATIGA Form D'] as $key => $label)
+          @if ($scenario = $landedCost[$key])
+            <tr>
+              <td>{{ $label }} ({{ $scenario['duty_rate'] }}%)</td>
+              <td class="text-right">IDR {{ number_format($scenario['total'], 2, ',', '.') }}</td>
+            </tr>
+          @endif
+        @endforeach
       @endif
       @if($invoice->refunded_at || $invoice->refund_transaction_ref)
         @php

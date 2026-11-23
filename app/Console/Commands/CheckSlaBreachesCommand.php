@@ -24,6 +24,7 @@ class CheckSlaBreachesCommand extends Command
 
         $legs = OpsShipmentLeg::with(['cargoBooking', 'fromHub', 'toHub'])
             ->whereNotNull('sla_due_at')
+            ->whereNull('sla_paused_at')
             ->whereNotIn('status', [
                 OpsShipmentLeg::STATUS_COMPLETED,
                 OpsShipmentLeg::STATUS_CANCELLED,

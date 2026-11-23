@@ -166,6 +166,11 @@ class OpsCargoBooking extends Model
             : ! $this->customerClaims()->whereIn('approval_status', $statuses)->exists();
     }
 
+    public function customsDocuments(): HasMany
+    {
+        return $this->hasMany(BookingCustomsDocument::class, 'cargo_booking_id')->latest();
+    }
+
     public function inspectionPhotos(): HasMany
     {
         return $this->hasMany(CargoInspectionPhoto::class, 'cargo_booking_id')->latest();

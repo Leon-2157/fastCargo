@@ -58,6 +58,7 @@
 
     <div data-fc-tab-panel="cargo" class="space-y-5 hidden">
         @include('customer.cargo_bookings.partials.milestones-and-packing')
+        <x-customs.documents :booking="$booking" />
         <x-ui.card title="Customs &amp; HS Compliance" icon="shield">
             <dl class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                 <div><dt class="text-ink-muted">HS Code</dt><dd class="mt-1 font-mono font-semibold text-cyan-glow">{{ $booking->hs_code ?? '8471.30' }}</dd></div>
@@ -129,6 +130,8 @@
       });
       @if (session('success') || $errors->hasAny(['category', 'description', 'photo']))
         document.querySelector('[data-fc-tab="epod"]')?.click();
+      } else if (window.location.hash === "#customs") {
+        document.querySelector('[data-fc-tab="cargo"]')?.click();
       @endif
     })();
   </script>

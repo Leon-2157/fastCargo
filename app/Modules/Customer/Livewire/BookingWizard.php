@@ -3,6 +3,7 @@
 namespace App\Modules\Customer\Livewire;
 
 use App\Modules\Customer\Livewire\Concerns\HandlesCargoCalculation;
+use App\Modules\Customer\Livewire\Concerns\HandlesCustomsScreening;
 use App\Modules\Customer\Livewire\Concerns\HandlesQrisCheckout;
 use App\Modules\Customer\Livewire\Concerns\HandlesRouteGeocoding;
 use App\Modules\Shared\Models\AdmInvoice;
@@ -19,6 +20,7 @@ use Throwable;
 class BookingWizard extends Component
 {
     use HandlesCargoCalculation;
+    use HandlesCustomsScreening;
     use HandlesQrisCheckout;
     use HandlesRouteGeocoding;
 
@@ -143,6 +145,7 @@ class BookingWizard extends Component
         } elseif ($this->currentStep === 2) {
             $this->validateStepTwoFields();
             $this->validateRoutingSafety();
+            $this->validateCustomsScreening();
         }
     }
 
@@ -185,6 +188,8 @@ class BookingWizard extends Component
             'hasDangerousGoods' => $this->hasDangerousGoods(),
             'expressConflictReason' => $this->detectExpressConflict(),
             'step3Invoice' => $step3Invoice,
+            'customsScreening' => $this->currentStep === 2 ? $this->customsScreening() : [],
+            'landedCost' => $this->currentStep === 3 || $this->reviewingCheckout ? $this->landedCostEstimate() : null,
             'qrisData' => $qrisData,
         ]);
     }

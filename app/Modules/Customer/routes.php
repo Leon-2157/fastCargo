@@ -13,6 +13,7 @@ use App\Modules\Customer\Controllers\ProfileController;
 use App\Modules\Customer\Controllers\TrackingController;
 use App\Modules\Shared\Controllers\AccountSecurityController;
 use App\Modules\Shared\Controllers\CargoPhotoController;
+use App\Modules\Shared\Controllers\CustomsDocumentController;
 use App\Modules\Shared\Controllers\NotificationController;
 use App\Modules\Shared\Controllers\TwoFactorResetController;
 use App\Modules\Shared\Middleware\TrackActiveSession;
@@ -76,6 +77,8 @@ Route::middleware(['auth:customer', 'auth.session', 'customer.2fa.verified', Tra
         Route::get('/{booking}', [BookingController::class, 'show'])->name('show');
         Route::get('/{booking}/label', [BookingController::class, 'downloadLabel'])->name('label');
         Route::post('/{booking}/claims', [ClaimController::class, 'store'])->name('claims.store');
+        Route::post('/{booking}/customs', [CustomsDocumentController::class, 'store'])->name('customs.store');
+        Route::get('/{booking}/customs/{document}', [CustomsDocumentController::class, 'customerDownload'])->name('customs.download');
         Route::delete('/{booking}', [BookingController::class, 'cancel'])->name('cancel');
     });
 

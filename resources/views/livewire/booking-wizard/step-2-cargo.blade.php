@@ -5,6 +5,12 @@
         </x-ui.alert>
     @endif
 
+    @foreach ($customsScreening as $finding)
+        <x-ui.alert :type="$finding->action === 'BLOCK' ? 'error' : 'warning'" :dismissible="false">
+            {{ $finding->reason }}
+        </x-ui.alert>
+    @endforeach
+
     @if ($expressConflictReason)
         <x-ui.alert type="warning" title="Tier Restriction" :dismissible="false">
             <div class="flex flex-wrap items-center justify-between gap-3">
@@ -168,7 +174,7 @@
                             <div>
                                 <label for="itemName{{ $index }}" class="fc-label">Commodity Description</label>
                                 <input id="itemName{{ $index }}" type="text"
-                                    wire:model="items.{{ $index }}.item_name"
+                                    wire:model.live.debounce.400ms="items.{{ $index }}.item_name"
                                     class="fc-input min-h-[44px] @error('items.' . $index . '.item_name') is-invalid @enderror"
                                     placeholder="e.g. Server Racks, Textiles, Coffee Bags">
                                 @error('items.' . $index . '.item_name')
@@ -255,8 +261,8 @@
             <i class="fas fa-arrow-left text-xs" aria-hidden="true"></i>
             <span>{{ __('booking.previous_step') }}</span>
         </x-ui.button>
-        <x-ui.button type="button" variant="primary" size="md" wire:click="proceedToPayment" wire:loading.attr="disabled" wire:target="proceedToPayment">
-            <span>{{ __('booking.proceed_payment') }}</span>
+        <x-ui.button type="button" variant="primary" size="md" wire:click="openCustomsReview" wire:loading.attr="disabled" wire:target="openCustomsReview">
+            <span>Review customs</span>
             <i class="fas fa-arrow-right text-xs" aria-hidden="true"></i>
         </x-ui.button>
     </div>
