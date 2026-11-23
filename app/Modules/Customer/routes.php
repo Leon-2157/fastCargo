@@ -6,10 +6,12 @@ use App\Modules\Customer\Controllers\Auth\RegisterController;
 use App\Modules\Customer\Controllers\Auth\ResetPasswordController;
 use App\Modules\Customer\Controllers\Auth\TwoFactorController;
 use App\Modules\Customer\Controllers\BookingController;
+use App\Modules\Customer\Controllers\BulkBookingImportController;
 use App\Modules\Customer\Controllers\ClaimController;
 use App\Modules\Customer\Controllers\DashboardController;
 use App\Modules\Customer\Controllers\InvoiceController;
 use App\Modules\Customer\Controllers\ProfileController;
+use App\Modules\Customer\Controllers\ShipmentRatingController;
 use App\Modules\Customer\Controllers\TrackingController;
 use App\Modules\Shared\Controllers\AccountSecurityController;
 use App\Modules\Shared\Controllers\CargoPhotoController;
@@ -74,6 +76,13 @@ Route::middleware(['auth:customer', 'auth.session', 'customer.2fa.verified', Tra
     Route::prefix('bookings')->name('customer.bookings.')->group(function () {
         Route::get('/', [BookingController::class, 'index'])->name('index');
         Route::get('/create', [BookingController::class, 'create'])->name('create');
+        Route::prefix('bulk')->name('bulk.')->controller(BulkBookingImportController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/template', 'template')->name('template');
+            Route::post('/preview', 'preview')->block(30, 10)->name('preview');
+            Route::post('/commit', 'commit')->block(30, 10)->name('commit');
+        });
+        Route::post('/{booking}/rating', [ShipmentRatingController::class, 'store'])->name('rating');
         Route::get('/{booking}', [BookingController::class, 'show'])->name('show');
         Route::get('/{booking}/label', [BookingController::class, 'downloadLabel'])->name('label');
         Route::post('/{booking}/claims', [ClaimController::class, 'store'])->name('claims.store');

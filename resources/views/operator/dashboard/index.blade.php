@@ -30,12 +30,7 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <form method="POST" action="{{ route('operator.profile.duty') }}">
-            @csrf
-            <x-ui.button type="submit" variant="secondary" size="sm">
-              {{ ($profile?->is_on_duty ?? true) ? 'Go Off Duty' : 'Go On Duty' }}
-            </x-ui.button>
-          </form>
+          @include('operator.operator_profiles.duty-control')
           <x-ui.button :href="route('operator.manifests.create')" variant="amber" size="sm" icon="plus">New Manifest</x-ui.button>
           <x-ui.button type="button" variant="secondary" size="sm" icon="search" data-bs-toggle="modal" data-bs-target="#operatorQrScannerModal">Scan QR Waybill</x-ui.button>
           <x-ui.button :href="route('operator.fleet.index')" variant="primary" size="sm" icon="radar">Live Fleet</x-ui.button>
@@ -51,6 +46,7 @@
     </div>
 
     <x-warehouse.departures :departures="$upcomingDepartures" />
+    @include('operator.dashboard.shift-handover')
 
     <section class="pointer-events-auto fc-glass-panel bg-surface-1/88 backdrop-blur-xl overflow-hidden min-w-0" aria-label="Actionable queue strip">
       <div class="px-4 py-2.5 border-b border-border-hairline flex flex-wrap items-center justify-between gap-2">

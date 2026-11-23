@@ -9,6 +9,7 @@ use App\Modules\Shared\Models\OpsIncidentEscalation;
 use App\Modules\Shared\Models\OpsOperatorProfile;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\Port;
+use App\Modules\Shared\Services\HubQualityScorecard;
 use App\Modules\Shared\Services\Maps\BaseMapBuilder;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -88,6 +89,7 @@ class CountryDashboardController extends Controller
             ->get();
 
         return view('operator.country.dashboard', [
+            'hubQuality' => app(HubQualityScorecard::class)->summarize($countryCode),
             'role' => 'operator',
             'user' => $user,
             'profile' => $profile,

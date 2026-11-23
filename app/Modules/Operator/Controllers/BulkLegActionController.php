@@ -8,6 +8,7 @@ use App\Modules\Shared\Models\OpsManifest;
 use App\Modules\Shared\Models\OpsManifestItem;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Services\AuditLogService;
+use App\Modules\Shared\Services\DeliveryPreferenceService;
 use App\Modules\Shared\Services\ManifestCapacityService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -103,6 +104,7 @@ class BulkLegActionController extends Controller
                         'arrived_at_hub_at' => $leg->arrived_at_hub_at ?? $leg->arrived_at ?? $now,
                         'assigned_operator_id' => $actor->id,
                     ]);
+                    app(DeliveryPreferenceService::class)->reachedDestination($leg);
                     $this->coordinator->recordTrackingEvent(
                         $booking,
                         "Leg #{$leg->sequence_order} ({$leg->leg_type}) marked received at ".($leg->toHub?->name ?? $leg->to_hub_id),

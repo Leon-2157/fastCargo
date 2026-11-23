@@ -2,6 +2,8 @@
 
 namespace App\Modules\Operator\Controllers;
 
+use App\Modules\Operator\Services\HubShiftHandoverService;
+use App\Modules\Shared\Models\HubShiftHandover;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsIncidentEscalation;
 use App\Modules\Shared\Models\OpsManifest;
@@ -106,6 +108,10 @@ class DashboardController extends Controller
 
         $upcomingDepartures = $profile?->assigned_hub_id ? app(ManifestCapacityService::class)->upcoming(hub: $profile->assigned_hub_id) : [];
 
+        $hub = $profile?->assigned_hub_id;
+        $dutyMetrics = $hub ? app(HubShiftHandoverService::class)->snapshot($hub) : [];
+        $lastHandover = $hub ? HubShiftHandover::where('hub_id', $hub)->latest('shift_ended_at')->first() : null;
+
         return view('operator.dashboard.index', compact(
             'user',
             'profile',
@@ -115,6 +121,8 @@ class DashboardController extends Controller
             'openIncidentsCount',
             'recentManifests',
             'upcomingDepartures',
+            'lastHandover',
+            'dutyMetrics',
             'preparingManifests',
             'stationLegs',
             'completedLegReports',

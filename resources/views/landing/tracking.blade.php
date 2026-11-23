@@ -51,6 +51,7 @@
     </nav>
 
     @include('landing.partials.tracking-header')
+    <x-shipment.share :tracking-number="$booking->tracking_number" />
 
     @include('landing.partials.tracking-corridor')
 

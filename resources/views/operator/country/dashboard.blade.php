@@ -224,4 +224,5 @@
       ])
     </div>
   </div>
+    <x-shipment.hub-quality :scorecard="$hubQuality" />
 @endsection

@@ -32,6 +32,8 @@ class OpsCargoBooking extends Model
         'destination_lng',
         'destination_hub_id',
         'cargo_type',
+        'recipient_email',
+        'recipient_phone',
         'total_weight_kg',
         'total_volume_cbm',
         'declared_goods_value',
@@ -45,6 +47,8 @@ class OpsCargoBooking extends Model
     protected function casts(): array
     {
         return [
+            'delivery_slot_confirmed_at' => 'datetime',
+            'delivery_preference_sent_at' => 'datetime',
             'total_weight_kg' => 'decimal:2',
             'total_volume_cbm' => 'decimal:2',
             'declared_goods_value' => 'decimal:2',
@@ -164,6 +168,11 @@ class OpsCargoBooking extends Model
         return $this->relationLoaded('customerClaims')
             ? $this->customerClaims->whereIn('approval_status', $statuses)->isEmpty()
             : ! $this->customerClaims()->whereIn('approval_status', $statuses)->exists();
+    }
+
+    public function rating(): HasOne
+    {
+        return $this->hasOne(ShipmentRating::class, 'cargo_booking_id');
     }
 
     public function customsDocuments(): HasMany

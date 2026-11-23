@@ -10,6 +10,7 @@ use App\Modules\Shared\Models\OpsIncidentEscalation;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Services\CockpitMapService;
+use App\Modules\Shared\Services\HubQualityScorecard;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -61,7 +62,10 @@ class DashboardController extends Controller
             ])->all(),
         ];
 
+        $hubQuality = app(HubQualityScorecard::class)->summarize();
+
         return view('admin.dashboard.index', compact(
+            'hubQuality',
             'user',
             'totalUsersCount',
             'pendingOperatorApplications',

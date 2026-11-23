@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Landing\Controllers\DeliveryPreferenceController;
 use App\Modules\Landing\Controllers\TrackingPublicController;
 use App\Modules\Shared\Controllers\CurrencyController;
 use App\Modules\Shared\Controllers\LocaleController;
@@ -17,6 +18,9 @@ Route::view('/offline', 'offline')->name('offline');
 // Each module owns its routes.php and is mounted per subdomain.
 Route::domain(config('app.domains.landing', 'fastcargo.local'))
     ->group(base_path('app/Modules/Landing/routes.php'));
+
+Route::match(['get', 'post'], '/delivery-preference/{booking}', [DeliveryPreferenceController::class, 'show'])
+    ->middleware(['signed:relative', 'throttle:20,1'])->whereUuid('booking')->name('delivery-preference');
 
 // Public tracking must resolve on every subdomain.
 Route::get('/track/{trackingNumber}', [TrackingPublicController::class, 'show'])

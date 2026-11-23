@@ -49,17 +49,7 @@
                     </div>
                 </dl>
 
-                <form method="POST" action="{{ route('operator.profile.duty') }}" class="mt-5">
-                    @csrf
-                    <x-ui.button
-                        type="submit"
-                        :variant="$isOnDuty ? 'danger' : 'emerald'"
-                        size="md"
-                        class="w-full"
-                    >
-                        {{ $isOnDuty ? 'Clock Out / Go OFF DUTY' : 'Clock In / Start Active Station DUTY' }}
-                    </x-ui.button>
-                </form>
+                @include('operator.operator_profiles.duty-control')
             </x-ui.card>
         </div>
 

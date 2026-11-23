@@ -53,6 +53,7 @@
     </div>
 
     <div data-fc-tab-panel="overview" class="space-y-5">
+        <x-shipment.share :tracking-number="$booking->tracking_number" />
         @include('customer.cargo_bookings.partials.route-and-legs')
         <x-warehouse.dwell-time :booking="$booking" />
     </div>
@@ -105,6 +106,7 @@
 
         <x-ui.photo-gallery :photos="$booking->inspectionPhotos" role="customer" />
         @include('customer.cargo_bookings.partials.claims')
+        <x-shipment.rating :booking="$booking" />
     </div>
 </div>
 @endsection

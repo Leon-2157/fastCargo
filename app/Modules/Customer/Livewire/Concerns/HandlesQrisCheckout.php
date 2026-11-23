@@ -2,7 +2,7 @@
 
 namespace App\Modules\Customer\Livewire\Concerns;
 
-use App\Modules\Operator\Services\OperatorAssignmentService;
+use App\Modules\Customer\Services\BookingOrderService;
 use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsCargoItem;
@@ -10,8 +10,6 @@ use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\OpsTrackingEvent;
 use App\Modules\Shared\Models\PaymentTransaction;
 use App\Modules\Shared\Models\Port;
-use App\Modules\Shared\Models\Route;
-use App\Modules\Shared\Services\ExchangeRateService;
 use App\Modules\Shared\Services\PayGPaymentGatewayService;
 use App\Modules\Shared\Services\RoutingEngineService;
 use App\Modules\Shared\Services\UnpaidBookingExpirationService;
@@ -22,6 +20,10 @@ use Illuminate\Support\Str;
 
 trait HandlesQrisCheckout
 {
+    public ?string $recipientEmail = null;
+
+    public ?string $recipientPhone = null;
+
     protected function restoreStep3FromInvoice(string $invoiceId): bool
     {
         $userId = Auth::guard('customer')->id();
@@ -45,6 +47,8 @@ trait HandlesQrisCheckout
         $this->createdTrackingNumber = $booking->tracking_number;
         $this->originPortId = $booking->origin_hub_id;
         $this->destinationPortId = $booking->destination_hub_id;
+        $this->recipientEmail = $booking->recipient_email;
+        $this->recipientPhone = $booking->recipient_phone;
         $this->originLat = $booking->origin_lat !== null ? (float) $booking->origin_lat : null;
         $this->originLng = $booking->origin_lng !== null ? (float) $booking->origin_lng : null;
         $this->destinationLat = $booking->destination_lat !== null ? (float) $booking->destination_lat : null;
@@ -104,84 +108,35 @@ trait HandlesQrisCheckout
 
         $this->validateCustomsScreening($plan['legs']);
 
-        $route = $originHub->id !== $destHub->id
-            ? Route::firstOrCreate(
-                ['origin_port_id' => $originHub->id, 'destination_port_id' => $destHub->id, 'transport_mode' => $plan['linehaul_mode'] === 'TRUCK' ? 'LAND' : $plan['linehaul_mode']],
-                ['transit_days' => $this->transitDays ?: 2, 'base_rate_idr' => $plan['base_freight_idr'], 'is_active' => true]
-            )
-            : null;
-
-        $createdBooking = $createdInvoice = null;
-
-        DB::transaction(function () use ($user, $route, $originHub, $destHub, $plan, $routingEngine, &$createdBooking, &$createdInvoice): void {
-            $assignedOperator = app(OperatorAssignmentService::class)->resolveAssigneeForHub($originHub->id);
-            $createdBooking = OpsCargoBooking::create([
-                'tracking_number' => 'RPN-'.date('Ymd').'-'.strtoupper(Str::random(4)),
-                'shipper_id' => $user->id,
-                'route_id' => $route?->id,
-                'hs_code' => $this->hsCode ?: '8471.30',
-                'booking_type' => 'RETAIL_LCL',
-                'service_tier' => $plan['service_tier'],
-                'origin_address' => $this->originAddress ?: "{$originHub->city} Terminal Dispatch",
-                'origin_lat' => $this->originLat,
-                'origin_lng' => $this->originLng,
-                'origin_hub_id' => $originHub->id,
-                'destination_address' => $this->destinationAddress ?: "{$destHub->city} Terminal Hub",
-                'destination_lat' => $this->destinationLat,
-                'destination_lng' => $this->destinationLng,
-                'destination_hub_id' => $destHub->id,
-                'cargo_type' => $this->cargoType,
-                'total_weight_kg' => $this->totalWeight,
-                'total_volume_cbm' => $this->totalVolume,
-                'declared_goods_value' => $this->declaredValue,
-                'currency' => $this->currency,
-                'cargo_status' => 'BOOKED',
-                'customs_channel' => 'GREEN_CHANNEL',
-                'assigned_operator_id' => $assignedOperator?->id,
-            ]);
-
-            $routingEngine->persistLegsForBooking($createdBooking, $plan['legs']);
-            $createdBooking->items()->createMany(array_map(fn (array $item): array => [
-                'item_name' => $item['item_name'],
-                'hs_code' => $this->hsCode,
-                'package_type' => $item['package_type'] ?? 'CARTON',
-                'quantity' => (int) ($item['quantity'] ?? 1),
-                'weight_kg' => (float) ($item['weight_kg'] ?? 1),
-                'length_cm' => (float) ($item['length_cm'] ?? 0),
-                'width_cm' => (float) ($item['width_cm'] ?? 0),
-                'height_cm' => (float) ($item['height_cm'] ?? 0),
-                'volume_cbm' => (float) ($item['volume_cbm'] ?? 0),
-                'is_dangerous_good' => ! empty($item['is_dangerous_good']),
-            ], $this->items));
-
-            OpsTrackingEvent::create([
-                'cargo_booking_id' => $createdBooking->id,
-                'event_name' => "Consignment Booked ({$plan['service_tier']}, ".count($plan['legs']).' legs planned)',
-                'current_status' => 'BOOKED',
-                'latitude' => (float) $originHub->latitude,
-                'longitude' => (float) $originHub->longitude,
-                'event_timestamp' => now(),
-            ]);
-
-            $fxService = app(ExchangeRateService::class);
-            $displayCurrency = $fxService->activeCurrency();
-            $fxSnapshot = $fxService->convertFromIdr((float) $plan['total_fee_idr'], $displayCurrency);
-
-            $createdInvoice = AdmInvoice::create([
-                'id' => Str::uuid()->toString(),
-                'invoice_number' => 'INV-'.date('Ymd').'-'.strtoupper(Str::random(4)),
-                'user_id' => $user->id,
-                'cargo_booking_id' => $createdBooking->id,
-                'total_invoice_amount' => $plan['total_fee_idr'],
-                'display_amount' => $fxSnapshot['amount'],
-                'currency' => 'IDR',
-                'currency_code' => $displayCurrency,
-                'exchange_rate_locked' => 1.0000,
-                'exchange_rate_snapshot' => $fxSnapshot['rate_to_idr'],
-                'due_date' => now()->addDays(7)->toDateString(),
-                'payment_status' => AdmInvoice::STATUS_UNPAID,
-            ]);
-        });
+        $this->validate(['recipientEmail' => 'nullable|email|max:255', 'recipientPhone' => 'nullable|string|max:50']);
+        $items = array_map(fn (array $item): array => [
+            'item_name' => $item['item_name'],
+            'hs_code' => $this->hsCode,
+            'package_type' => $item['package_type'],
+            'quantity' => (int) $item['quantity'],
+            'weight_kg' => (float) $item['weight_kg'],
+            'length_cm' => (float) ($item['length_cm'] ?? 0),
+            'width_cm' => (float) ($item['width_cm'] ?? 0),
+            'height_cm' => (float) ($item['height_cm'] ?? 0),
+            'volume_cbm' => (float) ($item['volume_cbm'] ?? 0),
+            'is_dangerous_good' => ! empty($item['is_dangerous_good']),
+        ], $this->items);
+        [$createdBooking, $createdInvoice] = app(BookingOrderService::class)->create($user, $originHub, $destHub, $plan, [
+            'hs_code' => $this->hsCode,
+            'origin_address' => $this->originAddress ?: "{$originHub->city} Terminal Dispatch",
+            'origin_lat' => $this->originLat,
+            'origin_lng' => $this->originLng,
+            'destination_address' => $this->destinationAddress ?: "{$destHub->city} Terminal Hub",
+            'destination_lat' => $this->destinationLat,
+            'destination_lng' => $this->destinationLng,
+            'cargo_type' => $this->cargoType,
+            'total_weight_kg' => $this->totalWeight,
+            'total_volume_cbm' => $this->totalVolume,
+            'declared_goods_value' => $this->declaredValue,
+            'currency' => $this->currency,
+            'recipient_email' => $this->recipientEmail ?: null,
+            'recipient_phone' => $this->recipientPhone ?: null,
+        ], $items, $this->transitDays ?: 2);
 
         if ($createdBooking !== null && $createdInvoice !== null) {
             WaNotificationService::notifyBookingCreated($createdBooking, $createdInvoice);

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Modules\Customer\Services\BulkBookingImportService;
+use App\Modules\Operator\Services\HubShiftHandoverService;
 use App\Modules\Operator\Services\ManifestSealService;
 use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Models\OpsCargoBooking;
@@ -19,6 +21,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
@@ -161,6 +164,47 @@ class Stage5CustomsWarehouseGovernanceTest extends TestCase
         app(ManifestSealService::class)->verify($manifest, $operator, 'ARRIVAL-B', false);
         $this->assertSame('SEAL_TAMPER_ALERT', $manifest->fresh()->seal_status);
         $this->assertDatabaseHas('ops_incident_escalations', ['cargo_booking_id' => $booking->id, 'incident_type' => 'SEAL_TAMPER_ALERT']);
+    }
+
+    public function test_csv_preview_validates_route_and_prices_without_creating_a_booking(): void
+    {
+        $this->seed();
+        $csv = app(BulkBookingImportService::class);
+        $row = ['IDBTJ', 'THBKK', 'REGULAR', '8471.30', 'Computer', 'GENERAL_CARGO', 3, 1, 1000000, '', ''];
+        $before = OpsCargoBooking::count();
+        $result = $csv->preview([array_combine($csv::HEADERS, $row)]);
+        $this->assertSame([], $result[0]['errors']);
+        $this->assertGreaterThan(0, $result[0]['total_idr']);
+        $this->assertSame($before, OpsCargoBooking::count());
+        $customer = User::where('email', 'customer@example.com')->firstOrFail();
+        $this->assertSame(1, $csv->commit($customer, $result));
+        $this->assertNotNull(OpsCargoBooking::latest()->first()->invoice);
+    }
+
+    public function test_delivery_slot_refuses_unsigned_requests_and_accepts_signed_preference(): void
+    {
+        $this->seed();
+        $booking = $this->booking(User::where('email', 'customer@example.com')->firstOrFail());
+        $booking->forceFill(['delivery_preference_sent_at' => now()])->save();
+        $this->get('/delivery-preference/'.$booking->id)->assertForbidden();
+        $path = URL::temporarySignedRoute('delivery-preference', now()->addHour(), ['booking' => $booking], absolute: false);
+        $this->get($path)->assertOk();
+        $this->withHeader('Sec-Fetch-Site', 'same-origin')->post($path, ['delivery_slot_preference' => 'MORNING'])->assertRedirect();
+        $this->assertSame('MORNING', $booking->fresh()->delivery_slot_preference);
+    }
+
+    public function test_off_duty_snapshot_and_delivered_rating_are_persisted(): void
+    {
+        $this->seed();
+        $operator = User::where('email', 'operator@fastcargo.com')->firstOrFail();
+        app(HubShiftHandoverService::class)->record($operator->operatorProfile, 'Review remaining documents');
+        $this->assertDatabaseHas('hub_shift_handovers', ['user_id' => $operator->id, 'handover_notes' => 'Review remaining documents']);
+        $customer = User::where('email', 'customer@example.com')->firstOrFail();
+        $booking = $this->booking($customer);
+        $booking->update(['cargo_status' => 'DELIVERED']);
+        $this->actingAs($customer, 'customer')->withSession(['customer_two_factor_verified' => true])
+            ->withHeader('Sec-Fetch-Site', 'same-origin')->post(route('customer.bookings.rating', $booking), ['rating' => 5])->assertRedirect();
+        $this->assertDatabaseHas('shipment_ratings', ['cargo_booking_id' => $booking->id, 'rating' => 5]);
     }
 
     private function manifest(array $attributes = []): OpsManifest

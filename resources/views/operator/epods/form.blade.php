@@ -3,6 +3,7 @@
 @section('title', 'Electronic Proof of Delivery (ePOD)')
 
 @section('content')
+    <x-shipment.delivery-preference :booking="$booking" />
 @php
     $epodHub = $booking->destinationHub ?? $booking->route?->destinationPort;
     $epodDefaultLat = $booking->destination_lat ?? $epodHub?->latitude ?? 1.2654;

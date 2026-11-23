@@ -2,17 +2,20 @@
 
 namespace App\Modules\Operator\Controllers;
 
+use App\Modules\Operator\Services\HubShiftHandoverService;
 use App\Modules\Operator\Services\OperatorAssignmentService;
+use App\Modules\Shared\Models\OpsOperatorProfile;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class ProfileController extends Controller
 {
     /**
      * Display operator profile & hub duty status.
      */
-    public function show()
+    public function show(HubShiftHandoverService $handover)
     {
         $user = Auth::guard('operator')->user();
         $profile = $user->operatorProfile;
@@ -21,6 +24,7 @@ class ProfileController extends Controller
             'role' => 'operator',
             'user' => $user,
             'profile' => $profile,
+            'dutyMetrics' => $profile?->assigned_hub_id ? $handover->snapshot($profile->assigned_hub_id) : [],
         ]);
     }
 
@@ -44,16 +48,26 @@ class ProfileController extends Controller
     /**
      * Toggle terminal duty status.
      */
-    public function toggleDuty(Request $request)
+    public function toggleDuty(Request $request, HubShiftHandoverService $handover)
     {
         $user = Auth::guard('operator')->user();
         $profile = $user->operatorProfile;
 
         if ($profile) {
-            $nextDuty = ! $profile->is_on_duty;
-            $profile->update([
-                'is_on_duty' => $nextDuty,
+            $data = $request->validate([
+                'duty_target' => 'nullable|in:on,off',
+                'handover_notes' => 'nullable|string|max:3000',
             ]);
+            $nextDuty = DB::transaction(function () use ($profile, $data, $handover): bool {
+                $locked = OpsOperatorProfile::lockForUpdate()->findOrFail($profile->id);
+                $next = isset($data['duty_target']) ? $data['duty_target'] === 'on' : ! $locked->is_on_duty;
+                if ($locked->is_on_duty && ! $next && $locked->isHubOperator() && $locked->assigned_hub_id) {
+                    $handover->record($locked, $data['handover_notes'] ?? null);
+                }
+                $locked->update(['is_on_duty' => $next]);
+
+                return $next;
+            });
 
             $transferredCount = 0;
             if ($nextDuty && $profile->isHubOperator()) {

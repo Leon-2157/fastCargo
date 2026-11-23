@@ -9,6 +9,7 @@ use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsManifest;
 use App\Modules\Shared\Models\OpsOperatorProfile;
 use App\Modules\Shared\Models\OpsShipmentLeg;
+use App\Modules\Shared\Services\DeliveryPreferenceService;
 use App\Modules\Shared\Services\EscrowSettlementService;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
 use App\Notifications\ShipmentStatusNotification;
@@ -144,6 +145,7 @@ class LegExecutionService
                 $now
             );
             $this->escrowService->syncFromLegProgress($booking, $lockedLeg->fresh());
+            app(DeliveryPreferenceService::class)->reachedDestination($lockedLeg);
             WaNotificationService::notifyLegCompletedReport($booking, $lockedLeg, $targetOperator);
 
             return $lockedLeg->fresh();

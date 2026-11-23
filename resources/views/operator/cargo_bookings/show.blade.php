@@ -78,6 +78,7 @@
 
         <div class="lg:col-span-4 space-y-5 min-w-0">
             @include('operator.cargo_bookings.partials.operator-actions')
+            <x-shipment.delivery-preference :booking="$booking" />
         </div>
     </div>
 </div>

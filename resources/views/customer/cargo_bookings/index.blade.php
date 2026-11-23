@@ -23,6 +23,7 @@
         badge-tone="cyan"
     >
         <x-slot:actions>
+            <x-ui.button :href="route('customer.bookings.bulk.index')" variant="secondary">Import CSV</x-ui.button>
             <x-ui.button :href="route('customer.bookings.create')" variant="primary" size="sm" icon="plus">
                 New Cargo Booking
             </x-ui.button>
