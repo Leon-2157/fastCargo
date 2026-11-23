@@ -85,6 +85,16 @@ class ReferenceDataSeeder extends Seeder
             ['origin_port_id' => 'LHJHB', 'destination_port_id' => 'LHMAL', 'transport_mode' => 'LAND', 'transit_days' => 1, 'base_rate_idr' => 1500000],
             ['origin_port_id' => 'LHMAL', 'destination_port_id' => 'LHSAD', 'transport_mode' => 'LAND', 'transit_days' => 2, 'base_rate_idr' => 3800000],
             ['origin_port_id' => 'LHSAD', 'destination_port_id' => 'THBKK', 'transport_mode' => 'LAND', 'transit_days' => 2, 'base_rate_idr' => 4200000],
+
+            // Banda Aceh -> Medan -> Bangkok Corridor Routes
+            ['origin_port_id' => 'IDBTJ', 'destination_port_id' => 'IDMED', 'transport_mode' => 'LAND', 'transit_days' => 1, 'base_rate_idr' => 1450000],
+            ['origin_port_id' => 'IDBTJ', 'destination_port_id' => 'APMED', 'transport_mode' => 'LAND', 'transit_days' => 1, 'base_rate_idr' => 1550000],
+            ['origin_port_id' => 'IDMED', 'destination_port_id' => 'THBKK', 'transport_mode' => 'SEA', 'transit_days' => 3, 'base_rate_idr' => 4600000],
+            ['origin_port_id' => 'IDMED', 'destination_port_id' => 'SGSIN', 'transport_mode' => 'SEA', 'transit_days' => 2, 'base_rate_idr' => 3200000],
+            ['origin_port_id' => 'APMED', 'destination_port_id' => 'APBKK', 'transport_mode' => 'AIR', 'transit_days' => 1, 'base_rate_idr' => 7400000],
+            ['origin_port_id' => 'APMED', 'destination_port_id' => 'APSIN', 'transport_mode' => 'AIR', 'transit_days' => 1, 'base_rate_idr' => 6800000],
+            ['origin_port_id' => 'THBKK', 'destination_port_id' => 'LHBGK', 'transport_mode' => 'LAND', 'transit_days' => 1, 'base_rate_idr' => 950000],
+            ['origin_port_id' => 'APBKK', 'destination_port_id' => 'LHBGK', 'transport_mode' => 'LAND', 'transit_days' => 1, 'base_rate_idr' => 850000],
         ];
 
         foreach ($routesData as $r) {
