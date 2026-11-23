@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"strings"
 
-	"fastcargo/payg/internal/SGpay/qris"
+	"fastcargo/payg/internal/directqris/qris"
 	"fastcargo/payg/internal/manager"
 )
 
@@ -53,9 +53,10 @@ func (h *StatusHandler) GetTransactions(w http.ResponseWriter, r *http.Request) 
 
 func (h *StatusHandler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		ActiveMode    string  `json:"active_mode"`
-		SgpayStaticQR *string `json:"sgpay_static_qr"`
-		SharedSecret  string  `json:"shared_secret"`
+		ActiveMode        string  `json:"active_mode"`
+		QrisStaticPayload *string `json:"qris_static_payload"`
+		LegacyStaticQR    *string `json:"sgpay_static_qr"`
+		SharedSecret      string  `json:"shared_secret"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -66,10 +67,14 @@ func (h *StatusHandler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 	if body.ActiveMode != "" {
 		_ = h.mgr.Store().SetActiveMode(body.ActiveMode)
 	}
-	if body.SgpayStaticQR != nil {
-		cleanQR := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(*body.SgpayStaticQR, "\r", ""), "\n", ""))
-		_ = h.mgr.Store().SetSGPayStaticQR(cleanQR)
-		h.mgr.SGPay().SetStaticQR(cleanQR)
+	staticPayload := body.QrisStaticPayload
+	if staticPayload == nil {
+		staticPayload = body.LegacyStaticQR
+	}
+	if staticPayload != nil {
+		cleanQR := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(*staticPayload, "\r", ""), "\n", ""))
+		_ = h.mgr.Store().SetQRISStaticPayload(cleanQR)
+		h.mgr.DirectQRIS().SetStaticQR(cleanQR)
 	}
 	if body.SharedSecret != "" {
 		_ = h.mgr.Store().SetSharedSecret(body.SharedSecret)
@@ -86,7 +91,9 @@ func (h *StatusHandler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 
 func (h *StatusHandler) ConfigureStaticQR(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		StaticQR string `json:"static_qris"`
+		QrisStaticPayload *string `json:"qris_static_payload"`
+		StaticQR          *string `json:"static_qris"`
+		LegacyStaticQR    *string `json:"sgpay_static_qr"`
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -94,7 +101,17 @@ func (h *StatusHandler) ConfigureStaticQR(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	cleanQR := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(body.StaticQR, "\r", ""), "\n", ""))
+	rawQR := ""
+	switch {
+	case body.QrisStaticPayload != nil:
+		rawQR = *body.QrisStaticPayload
+	case body.StaticQR != nil:
+		rawQR = *body.StaticQR
+	case body.LegacyStaticQR != nil:
+		rawQR = *body.LegacyStaticQR
+	}
+
+	cleanQR := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(rawQR, "\r", ""), "\n", ""))
 
 	if cleanQR != "" && !qris.IsValidQRISChecksum(cleanQR) {
 		w.Header().Set("Content-Type", "application/json")
@@ -106,13 +123,13 @@ func (h *StatusHandler) ConfigureStaticQR(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	h.mgr.SGPay().SetStaticQR(cleanQR)
-	_ = h.mgr.Store().SetSGPayStaticQR(cleanQR)
+	h.mgr.DirectQRIS().SetStaticQR(cleanQR)
+	_ = h.mgr.Store().SetQRISStaticPayload(cleanQR)
 
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"success": true,
 		"message": "Static QRIS stored and validated successfully",
-		"status":  h.mgr.SGPay().Status(),
+		"status":  h.mgr.DirectQRIS().Status(),
 	})
 }

@@ -96,8 +96,8 @@ class PayGDaemonClient
         $url = $this->getServiceUrl();
 
         try {
-            $resp = Http::timeout(10)->post("{$url}/api/sgpay/static-qr", [
-                'static_qris' => $staticQr,
+            $resp = Http::timeout(10)->post("{$url}/api/directqris/static-qr", [
+                'qris_static_payload' => $staticQr,
             ]);
 
             return (array) $resp->json();

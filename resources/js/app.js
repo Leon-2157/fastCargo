@@ -144,6 +144,18 @@ export function initFastCargoApp() {
     initClipboard();
     initAdminSettings();
     detectAndBootMaps();
+    registerServiceWorker();
+}
+
+function registerServiceWorker() {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator) || window.__fcSwRegistered) {
+        return;
+    }
+    if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost' && !window.location.hostname.endsWith('.local')) {
+        return;
+    }
+    window.__fcSwRegistered = true;
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
 }
 
 exposeGlobals();

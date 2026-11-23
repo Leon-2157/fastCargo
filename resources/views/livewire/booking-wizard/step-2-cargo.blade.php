@@ -1,7 +1,7 @@
 <div class="space-y-6">
     @if ($hasDangerousGoods)
-        <x-ui.alert type="info" title="Dangerous Goods Safety Policy" :dismissible="false">
-            Only <strong>REGULAR</strong> sea/land linehaul is available for IMO / Hazardous cargo. EXPRESS air priority is restricted.
+        <x-ui.alert type="info" :title="__('booking.dg_policy_title')" :dismissible="false">
+            {{ __('booking.dg_policy_desc') }}
         </x-ui.alert>
     @endif
 
@@ -21,7 +21,7 @@
         <div class="lg:col-span-7 fc-surface-elevated p-4 sm:p-5 space-y-4 min-w-0">
             <div class="flex items-center gap-2 border-b border-border-subtle pb-3">
                 <x-icon name="clipboard" :size="18" class="text-cyan-glow" />
-                <h3 class="font-display text-base font-semibold text-ink-primary">Cargo Classification</h3>
+                <h3 class="font-display text-base font-semibold text-ink-primary">{{ __('booking.cargo_classification') }}</h3>
             </div>
 
             <div>
@@ -77,7 +77,7 @@
                 <div class="flex items-center justify-between gap-2 bg-cyan-glow/12 border-b border-cyan-glow/25 px-4 py-3">
                     <div class="flex items-center gap-2">
                         <i class="fas fa-calculator text-cyan-glow text-sm" aria-hidden="true"></i>
-                        <h3 class="font-display text-sm font-semibold text-ink-primary">Cost Estimate</h3>
+                        <h3 class="font-display text-sm font-semibold text-ink-primary">{{ __('booking.cost_estimate') }}</h3>
                     </div>
                     <x-ui.badge tone="cyan" size="xs" class="font-mono">IDR</x-ui.badge>
                 </div>
@@ -131,10 +131,10 @@
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
             <div class="flex items-center gap-2">
                 <x-icon name="box" :size="18" class="text-cyan-glow" />
-                <h3 class="font-display text-base font-semibold text-ink-primary">Packing Items</h3>
+                <h3 class="font-display text-base font-semibold text-ink-primary">{{ __('booking.packing_items') }}</h3>
             </div>
             <x-ui.button type="button" variant="secondary" size="sm" icon="plus" wire:click="addItem">
-                Add Another Item
+                {{ __('booking.add_item') }}
             </x-ui.button>
         </div>
 
@@ -253,10 +253,10 @@
     <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border-subtle">
         <x-ui.button type="button" variant="secondary" size="md" wire:click="prevStep">
             <i class="fas fa-arrow-left text-xs" aria-hidden="true"></i>
-            <span>Previous Step</span>
+            <span>{{ __('booking.previous_step') }}</span>
         </x-ui.button>
         <x-ui.button type="button" variant="primary" size="md" wire:click="proceedToPayment" wire:loading.attr="disabled" wire:target="proceedToPayment">
-            <span>Proceed to Payment</span>
+            <span>{{ __('booking.proceed_payment') }}</span>
             <i class="fas fa-arrow-right text-xs" aria-hidden="true"></i>
         </x-ui.button>
     </div>

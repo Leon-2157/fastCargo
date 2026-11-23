@@ -1,6 +1,6 @@
 @extends('layouts.landing')
 
-@section('title', 'FastCargo — ASEAN Cross-Border Freight & Logistics Operating System')
+@section('title', __('landing.title'))
 @section('body-class', 'h-dvh overflow-hidden')
 @section('hide-footer', '1')
 
@@ -71,16 +71,16 @@
         <div class="space-y-5 lg:col-span-7">
           <button type="button" data-slide-goto="1" class="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-border-strong bg-surface-0/85 px-3.5 py-1.5 text-xs font-medium text-cyan-glow backdrop-blur-md hover:bg-surface-2 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow">
             <span class="h-2 w-2 rounded-full bg-emerald-glow ais-live-dot" aria-hidden="true"></span>
-            <span>Live Network: 10 ASEAN Countries Multi-Modal Coverage</span>
+            <span>{{ __('landing.live_network_badge') }}</span>
             <span aria-hidden="true">&rarr;</span>
           </button>
 
           <div class="space-y-3 drop-shadow-[0_4px_24px_rgba(2,4,10,0.9)]">
             <h1 id="hero-title" class="font-display text-3xl font-bold tracking-tight text-ink-primary sm:text-5xl lg:text-[3.15rem] lg:leading-[1.08]">
-              Unified ASEAN Freight Operations from One Cockpit.
+              {{ __('landing.hero_title') }}
             </h1>
             <p class="max-w-2xl text-sm leading-relaxed text-ink-secondary sm:text-base">
-              FastCargo coordinates sea vessels, cargo airliners, and cross-border road fleets across Indonesia, Singapore, Malaysia, and the greater ASEAN corridor with automated customs clearance and escrow settlement.
+              {{ __('landing.hero_subtitle') }}
             </p>
           </div>
 
@@ -92,30 +92,30 @@
             <form id="trackForm" action="" method="GET" class="space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <label for="trackingInput" class="fc-micro-label text-cyan-glow">
-                  TELEMETRY // INSTANT CARGO TRACKER
+                  {{ __('landing.tracker_eyebrow') }}
                 </label>
               </div>
 
               <div class="flex flex-col gap-2.5 sm:flex-row">
-                <input type="text" id="trackingInput" name="resi" class="fc-input min-h-[44px] flex-1 font-mono text-sm" placeholder="Enter waybill number (e.g. RPN-...)" autocomplete="off" required>
-                <x-ui.button type="submit" variant="primary" size="md" icon="search" class="w-full sm:w-auto shrink-0">Track Shipment</x-ui.button>
+                <input type="text" id="trackingInput" name="resi" class="fc-input min-h-[44px] flex-1 font-mono text-sm" placeholder="{{ __('landing.tracker_placeholder') }}" autocomplete="off" required>
+                <x-ui.button type="submit" variant="primary" size="md" icon="search" class="w-full sm:w-auto shrink-0">{{ __('landing.track_btn') }}</x-ui.button>
               </div>
             </form>
           </div>
 
           <div class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-            <x-ui.button variant="primary" size="lg" href="{{ $customerPortalUrl }}/register" class="w-full sm:w-auto">Start Shipping as Customer</x-ui.button>
+            <x-ui.button variant="primary" size="lg" href="{{ $customerPortalUrl }}/register" class="w-full sm:w-auto">{{ __('landing.start_shipping') }}</x-ui.button>
             <button type="button" data-slide-goto="2" class="fc-btn fc-btn-secondary min-h-[46px] px-5 text-sm font-semibold w-full sm:w-auto cursor-pointer">
               <x-icon name="plus" :size="16" />
-              <span>Apply as Operator Hub</span>
+              <span>{{ __('landing.apply_operator') }}</span>
             </button>
           </div>
 
           <ul class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-ink-secondary" role="list">
-            <li class="inline-flex items-center gap-1.5"><x-icon name="check" :size="15" class="text-emerald-glow" /><span>Automated Escrow</span></li>
-            <li class="inline-flex items-center gap-1.5"><x-icon name="radar" :size="15" class="text-cyan-glow" /><span>Live IoT Telemetry</span></li>
-            <li class="inline-flex items-center gap-1.5"><x-icon name="sparkle" :size="15" class="text-indigo-glow" /><span>24/7 AI Logistics Agent</span></li>
-            <li class="inline-flex items-center gap-1.5"><x-icon name="shield" :size="15" class="text-amber-glow" /><span>Direct QRIS Pay</span></li>
+            <li class="inline-flex items-center gap-1.5"><x-icon name="check" :size="15" class="text-emerald-glow" /><span>{{ __('landing.pill_escrow') }}</span></li>
+            <li class="inline-flex items-center gap-1.5"><x-icon name="radar" :size="15" class="text-cyan-glow" /><span>{{ __('landing.pill_telemetry') }}</span></li>
+            <li class="inline-flex items-center gap-1.5"><x-icon name="sparkle" :size="15" class="text-indigo-glow" /><span>{{ __('landing.pill_ai') }}</span></li>
+            <li class="inline-flex items-center gap-1.5"><x-icon name="shield" :size="15" class="text-amber-glow" /><span>{{ __('landing.pill_qris') }}</span></li>
           </ul>
         </div>
 
@@ -128,30 +128,30 @@
             <div class="flex items-center justify-between gap-2 border-b border-border-subtle pb-3">
               <div class="flex items-center gap-2">
                 <x-icon name="globe" :size="18" class="text-cyan-glow" />
-                <h2 class="font-display text-sm font-semibold text-ink-primary">ASEAN 3D Satellite Globe</h2>
+                <h2 class="font-display text-sm font-semibold text-ink-primary">{{ __('landing.globe_card_title') }}</h2>
               </div>
-              <x-ui.badge tone="emerald" size="xs" dot pulse>NETWORK ONLINE</x-ui.badge>
+              <x-ui.badge tone="emerald" size="xs" dot pulse>{{ __('landing.network_online') }}</x-ui.badge>
             </div>
 
             <div class="grid grid-cols-3 gap-2.5 text-center">
               <div class="fc-surface-elevated p-2.5">
                 <div class="font-mono text-lg font-bold text-cyan-glow tabular-nums">{{ count($aseanGateways) }}</div>
-                <div class="text-[11px] text-ink-muted">ASEAN Nations</div>
+                <div class="text-[11px] text-ink-muted">{{ __('landing.asean_nations') }}</div>
               </div>
               <div class="fc-surface-elevated p-2.5">
                 <div class="font-mono text-lg font-bold text-indigo-glow tabular-nums">3</div>
-                <div class="text-[11px] text-ink-muted">Cargo Modes</div>
+                <div class="text-[11px] text-ink-muted">{{ __('landing.cargo_modes') }}</div>
               </div>
               <div class="fc-surface-elevated p-2.5">
                 <div class="font-mono text-lg font-bold text-emerald-glow tabular-nums">QRIS</div>
-                <div class="text-[11px] text-ink-muted">Escrow Ready</div>
+                <div class="text-[11px] text-ink-muted">{{ __('landing.escrow_ready') }}</div>
               </div>
             </div>
 
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary">
-              <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-cyan-glow" aria-hidden="true"></span>Sea Corridor</span>
-              <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-indigo-glow" aria-hidden="true"></span>Air Express</span>
-              <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-amber-glow" aria-hidden="true"></span>Road Fleet</span>
+              <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-cyan-glow" aria-hidden="true"></span>{{ __('landing.sea_corridor') }}</span>
+              <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-indigo-glow" aria-hidden="true"></span>{{ __('landing.air_express') }}</span>
+              <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-full bg-amber-glow" aria-hidden="true"></span>{{ __('landing.road_fleet') }}</span>
             </div>
           </div>
         </aside>
@@ -164,33 +164,33 @@
     <div class="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 space-y-5">
       <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div class="space-y-1.5 max-w-2xl drop-shadow-[0_4px_20px_rgba(2,4,10,0.9)]">
-          <x-ui.badge tone="cyan" size="sm" dot>Network Grid</x-ui.badge>
+          <x-ui.badge tone="cyan" size="sm" dot>{{ __('landing.network_grid') }}</x-ui.badge>
           <h2 id="services-title" class="font-display text-2xl font-bold tracking-tight text-ink-primary sm:text-3xl">
-            Multi-Modal Corridors Across 10 ASEAN Nations
+            {{ __('landing.corridors_title') }}
           </h2>
           <p class="text-xs sm:text-sm text-ink-secondary">
-            Single-waybill routing across major maritime terminals, international cargo airports, and bonded cross-border road gateways.
+            {{ __('landing.corridors_subtitle') }}
           </p>
         </div>
-        <x-ui.badge tone="indigo" size="sm">Hub-and-Spoke Architecture</x-ui.badge>
+        <x-ui.badge tone="indigo" size="sm">{{ __('landing.hub_spoke_badge') }}</x-ui.badge>
       </div>
 
       <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <x-ui.card icon="ship" title="Ocean & Multi-Modal Freight" subtitle="Maritime Consolidation & ISO Tracking" interactive>
+        <x-ui.card icon="ship" :title="__('landing.ocean_title')" :subtitle="__('landing.ocean_sub')" interactive>
           <p class="text-xs sm:text-sm leading-relaxed text-ink-secondary">
-            Consolidated ocean shipping across Tanjung Priok, Singapore PSA, Port Klang, Laem Chabang, Cat Lai, Manila, Yangon, and Muara with manifest locking and automated port handoffs.
+            {{ __('landing.ocean_desc') }}
           </p>
         </x-ui.card>
 
-        <x-ui.card icon="plane" title="Air Express Cargo" subtitle="Priority Airport-to-Airport Linehaul" interactive>
+        <x-ui.card icon="plane" :title="__('landing.air_title')" :subtitle="__('landing.air_sub')" interactive>
           <p class="text-xs sm:text-sm leading-relaxed text-ink-secondary">
-            Time-critical air freight between CGK, SIN, KUL, BKK, SGN, and MNL international terminals with automated customs green-channel pre-clearance.
+            {{ __('landing.air_desc') }}
           </p>
         </x-ui.card>
 
-        <x-ui.card icon="truck" title="Cross-Border Road Fleet" subtitle="Bonded Overland & ePOD" interactive>
+        <x-ui.card icon="truck" :title="__('landing.road_title')" :subtitle="__('landing.road_sub')" interactive>
           <p class="text-xs sm:text-sm leading-relaxed text-ink-secondary">
-            Overland trucking across Indonesian corridors, Sadao border, Phnom Penh, and Vientiane dry ports with electronic Proof of Delivery.
+            {{ __('landing.road_desc') }}
           </p>
         </x-ui.card>
       </div>
@@ -201,7 +201,7 @@
         <span class="fc-corner-bl" aria-hidden="true"></span>
         <span class="fc-corner-br" aria-hidden="true"></span>
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 class="font-display text-xs sm:text-sm font-semibold uppercase tracking-wider text-ink-primary">{{ count($aseanGateways) }} ASEAN Primary Hub Gateways</h3>
+          <h3 class="font-display text-xs sm:text-sm font-semibold uppercase tracking-wider text-ink-primary">{{ __('landing.gateways_heading', ['count' => count($aseanGateways)]) }}</h3>
           <span class="font-mono text-xs text-ink-muted">{{ $gatewayCountryCodes->implode(' · ') ?: 'ASEAN' }}</span>
         </div>
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5">
@@ -230,9 +230,9 @@
         <span class="fc-corner-bl" aria-hidden="true"></span>
         <span class="fc-corner-br" aria-hidden="true"></span>
         <div class="mb-4 space-y-1.5 text-center">
-          <x-ui.badge tone="amber" size="sm" dot>Operator Network</x-ui.badge>
-          <h2 id="operator-apply-title" class="font-display text-xl font-bold text-ink-primary sm:text-2xl">Apply to Become a FastCargo Hub Operator</h2>
-          <p class="mx-auto max-w-xl text-xs sm:text-sm text-ink-secondary">Operating a logistics warehouse, port terminal, or regional fleet in ASEAN? Submit your station profile for compliance review and registration credentials.</p>
+          <x-ui.badge tone="amber" size="sm" dot>{{ __('landing.operator_network') }}</x-ui.badge>
+          <h2 id="operator-apply-title" class="font-display text-xl font-bold text-ink-primary sm:text-2xl">{{ __('landing.operator_apply_title') }}</h2>
+          <p class="mx-auto max-w-xl text-xs sm:text-sm text-ink-secondary">{{ __('landing.operator_apply_desc') }}</p>
         </div>
 
         @if(session('success'))
@@ -260,8 +260,8 @@
           <x-ui.input id="operator_city" name="city" label="Operating City & Country" :value="old('city')" :error="$errors->first('city')" placeholder="Batam / Riau Islands, Indonesia" autocomplete="address-level2" required />
 
           <div class="pt-1 space-y-1.5 text-center">
-            <x-ui.button type="submit" variant="primary" size="lg" class="w-full">Submit Application for Review</x-ui.button>
-            <p class="text-[11px] text-ink-muted">Upon compliance approval, you will receive an encrypted registration invitation token valid for 7 days.</p>
+            <x-ui.button type="submit" variant="primary" size="lg" class="w-full">{{ __('landing.submit_application') }}</x-ui.button>
+            <p class="text-[11px] text-ink-muted">{{ __('landing.approval_note') }}</p>
           </div>
         </form>
       </div>
@@ -269,7 +269,7 @@
 
     <div class="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 pt-3 text-[11px] text-ink-muted sm:px-6 lg:px-8">
       <span>© 2026 FastCargo Enterprise. ASEAN Freight &amp; Multi-Modal Logistics Operating System.</span>
-      <button type="button" data-slide-goto="0" class="text-cyan-glow hover:underline cursor-pointer">Back to Slide 01 &uarr;</button>
+      <button type="button" data-slide-goto="0" class="text-cyan-glow hover:underline cursor-pointer">{{ __('landing.back_to_slide_1') }} &uarr;</button>
     </div>
   </section>
 </div>

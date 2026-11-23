@@ -4,8 +4,8 @@ import "time"
 
 // Supported engine identifiers
 const (
-	EngineAuto  = "auto"
-	EngineSGPay = "sgpay"
+	EngineAuto       = "auto"
+	EngineDirectQRIS = "direct_qris"
 )
 
 // Payment status constants
@@ -50,7 +50,7 @@ type CheckoutRequest struct {
 	CustomerEmail     string  `json:"customer_email"`
 	CustomerPhone     string  `json:"customer_phone"`
 	Country           string  `json:"country"`
-	EnginePreference  string  `json:"engine_preference"`  // "sgpay", "sobpay", "simulator", "auto"
+	EnginePreference  string  `json:"engine_preference"`  // "direct_qris", "auto"
 	ChannelPreference string  `json:"channel_preference"` // e.g. "qris", "va_bca", "gopay", "shopeepay"
 	MerchantName      string  `json:"merchant_name"`
 }

@@ -1,8 +1,8 @@
 @php
     $stepStages = [
-        1 => ['code' => '01 // ROUTE', 'title' => 'Corridor & Hubs'],
-        2 => ['code' => '02 // PAYLOAD', 'title' => 'Manifest & Cargo'],
-        3 => ['code' => '03 // LAUNCH', 'title' => 'Escrow Checkout'],
+        1 => ['code' => '01 // ROUTE', 'title' => __('booking.stage_1_title')],
+        2 => ['code' => '02 // PAYLOAD', 'title' => __('booking.stage_2_title')],
+        3 => ['code' => '03 // LAUNCH', 'title' => __('booking.stage_3_title')],
     ];
     $progressWidthClass = match ($currentStep) {
         1 => 'w-1/3',
@@ -23,15 +23,15 @@
                 <x-icon name="globe" :size="20" />
             </span>
             <div class="min-w-0">
-                <p class="fc-micro-label text-cyan-glow">FLIGHT PLANNER // BOOKING</p>
+                <p class="fc-micro-label text-cyan-glow">{{ __('booking.eyebrow') }}</p>
                 <h2 class="font-display text-base sm:text-lg font-semibold tracking-tight text-ink-primary">
-                    FastCargo Multi-Leg Booking Wizard
+                    {{ __('booking.wizard_title') }}
                 </h2>
             </div>
         </div>
 
         <x-ui.badge tone="cyan" size="md" :dot="true" class="font-mono tabular-nums">
-            Step {{ $currentStep }} of 3
+            {{ __('booking.step_of', ['current' => $currentStep, 'total' => 3]) }}
         </x-ui.badge>
     </header>
 
@@ -70,8 +70,8 @@
         </div>
 
         @if ($serviceableHubCount < 2)
-            <x-ui.alert type="warning" title="Insufficient Active Hub Coverage" :dismissible="false">
-                Both Origin and Destination hubs must have active on-duty coverage before a booking can be placed.
+            <x-ui.alert type="warning" :title="__('booking.insufficient_hubs_title')" :dismissible="false">
+                {{ __('booking.insufficient_hubs_desc') }}
             </x-ui.alert>
         @endif
 

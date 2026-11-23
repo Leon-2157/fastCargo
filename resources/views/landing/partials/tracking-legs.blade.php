@@ -1,5 +1,5 @@
 @if($booking->shipmentLegs->isNotEmpty())
-  <x-ui.card icon="route" title="Multi-Leg Hub Routing Chain" subtitle="Hub-Masked Public View" telemetryCode="TRAJECTORY // LEGS">
+  <x-ui.card icon="route" :title="__('tracking.multi_leg_title')" :subtitle="__('tracking.multi_leg_subtitle')" telemetryCode="TRAJECTORY // LEGS">
     <div class="relative grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
       @foreach($booking->shipmentLegs as $leg)
         @php

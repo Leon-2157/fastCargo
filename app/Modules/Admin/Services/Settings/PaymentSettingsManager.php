@@ -97,7 +97,7 @@ class PaymentSettingsManager
         $staticQr = $validated['payg_qris_static_payload'] ?? $validated['payg_sgpay_static_qr'] ?? null;
         if ($staticQr !== null) {
             $this->paygService->configureStaticQr((string) $staticQr);
-            $daemonConfig['sgpay_static_qr'] = (string) $staticQr;
+            $daemonConfig['qris_static_payload'] = (string) $staticQr;
         }
 
         if (isset($validated['payg_secret']) && ! empty($validated['payg_secret']) && ! str_starts_with((string) $validated['payg_secret'], '••••')) {

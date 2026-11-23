@@ -1,7 +1,14 @@
 <?php
 
 use App\Modules\Landing\Controllers\TrackingPublicController;
+use App\Modules\Shared\Controllers\LocaleController;
 use Illuminate\Support\Facades\Route;
+
+// Locale switching & offline PWA shell work uniformly across all subdomains.
+Route::post('/locale/{locale}', [LocaleController::class, 'switch'])
+    ->where('locale', 'en|id')
+    ->name('locale.switch');
+Route::view('/offline', 'offline')->name('offline');
 
 // Each module owns its routes.php and is mounted per subdomain.
 Route::domain(config('app.domains.landing', 'fastcargo.local'))

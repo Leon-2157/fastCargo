@@ -32,6 +32,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'ktp_file_url',
         'ktp_verified_at',
         'timezone',
+        'locale',
     ];
 
     protected $hidden = [

@@ -13,14 +13,14 @@
                 <div>
                     <label for="originPinGeocodeInput" class="fc-label flex items-center gap-1.5">
                         <span class="inline-block h-2 w-2 rounded-full bg-emerald-glow" aria-hidden="true"></span>
-                        <span>Pickup Address Search</span>
+                        <span>{{ __('booking.pickup_search') }}</span>
                     </label>
                     <div wire:ignore>
                         <input id="originPinGeocodeInput" type="text"
                             class="fc-input min-h-[44px]"
                             value="{{ $originAddress }}"
                             autocomplete="off"
-                            placeholder="Type pickup city or street (e.g. Padang), then select or press Enter...">
+                            placeholder="{{ __('booking.pickup_placeholder') }}">
                     </div>
                     <div id="originPinGeocodeResults" wire:ignore
                         class="d-none mt-1.5 max-h-44 overflow-y-auto rounded-lg border border-border-hairline bg-surface-0/95 divide-y divide-border-subtle [&_.fc-geocode-item]:w-full [&_.fc-geocode-item]:text-left [&_.fc-geocode-item]:px-3 [&_.fc-geocode-item]:py-2.5 [&_.fc-geocode-item]:text-xs [&_.fc-geocode-item]:text-ink-secondary [&_.fc-geocode-item-action]:cursor-pointer [&_.fc-geocode-item-action:hover]:bg-surface-2 [&_.fc-geocode-item-action:hover]:text-ink-primary [&_.fc-geocode-item.active]:bg-cyan-glow/15 [&_.fc-geocode-item.active]:text-cyan-glow"></div>
@@ -32,14 +32,14 @@
                 <div>
                     <label for="destPinGeocodeInput" class="fc-label flex items-center gap-1.5">
                         <span class="inline-block h-2 w-2 rounded-full bg-crimson-glow" aria-hidden="true"></span>
-                        <span>Delivery Address Search</span>
+                        <span>{{ __('booking.delivery_search') }}</span>
                     </label>
                     <div wire:ignore>
                         <input id="destPinGeocodeInput" type="text"
                             class="fc-input min-h-[44px]"
                             value="{{ $destinationAddress }}"
                             autocomplete="off"
-                            placeholder="Type delivery city or street across ASEAN, then select or press Enter...">
+                            placeholder="{{ __('booking.delivery_placeholder') }}">
                     </div>
                     <div id="destPinGeocodeResults" wire:ignore
                         class="d-none mt-1.5 max-h-44 overflow-y-auto rounded-lg border border-border-hairline bg-surface-0/95 divide-y divide-border-subtle [&_.fc-geocode-item]:w-full [&_.fc-geocode-item]:text-left [&_.fc-geocode-item]:px-3 [&_.fc-geocode-item]:py-2.5 [&_.fc-geocode-item]:text-xs [&_.fc-geocode-item]:text-ink-secondary [&_.fc-geocode-item-action]:cursor-pointer [&_.fc-geocode-item-action:hover]:bg-surface-2 [&_.fc-geocode-item-action:hover]:text-ink-primary [&_.fc-geocode-item.active]:bg-cyan-glow/15 [&_.fc-geocode-item.active]:text-cyan-glow"></div>
@@ -52,10 +52,10 @@
             <div class="fc-surface-elevated p-4 flex-1 flex flex-col justify-between gap-3 min-w-0">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
-                        Service Priority Tier
+                        {{ __('booking.service_tier') }}
                     </span>
                     @if (!$addressesReady)
-                        <span class="text-xs text-ink-muted">Enter both addresses first</span>
+                        <span class="text-xs text-ink-muted">{{ __('booking.enter_both_addresses') }}</span>
                     @endif
                 </div>
 
@@ -71,7 +71,7 @@
                                         <x-icon name="ship" :size="16" class="text-cyan-glow" />
                                         <span>REGULAR</span>
                                     </div>
-                                    <p class="mt-0.5 text-xs text-ink-muted">Land &amp; Sea Consolidation (General, Reefer &amp; DG)</p>
+                                    <p class="mt-0.5 text-xs text-ink-muted">{{ __('booking.regular_desc') }}</p>
                                 </div>
                                 <div class="text-right shrink-0">
                                     <div class="font-mono tabular-nums text-xs font-semibold text-cyan-glow">
@@ -106,9 +106,9 @@
                                         <x-icon name="plane" :size="16" class="text-indigo-glow" />
                                         <span>EXPRESS</span>
                                     </div>
-                                    <p class="mt-0.5 text-xs text-ink-muted">Air Priority Corridor (Max 2,000 kg, Non-DG)</p>
+                                    <p class="mt-0.5 text-xs text-ink-muted">{{ __('booking.express_desc') }}</p>
                                     @if ($hasDangerousGoods)
-                                        <p class="mt-1 text-xs font-semibold text-crimson-glow">Locked: Dangerous Goods require REGULAR sea/land linehaul.</p>
+                                        <p class="mt-1 text-xs font-semibold text-crimson-glow">{{ __('booking.dg_locked') }}</p>
                                     @endif
                                 </div>
                                 <div class="text-right shrink-0">
@@ -148,9 +148,9 @@
                         <x-icon name="route" :size="16" />
                         <span>
                             @if ($originPortId && $destinationPortId && $serviceTier !== '')
-                                Route Preview ({{ str_replace('_', ' ', $routeScope) }})
+                                {{ __('booking.route_preview') }} ({{ str_replace('_', ' ', $routeScope) }})
                             @else
-                                Route Preview
+                                {{ __('booking.route_preview') }}
                             @endif
                         </span>
                     </div>
@@ -161,11 +161,11 @@
                             <button type="button" id="wizardPinTargetOrigin" data-pin-target="origin" aria-pressed="true"
                                 class="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow aria-[pressed=true]:bg-[#0369A1] aria-[pressed=true]:text-white aria-[pressed=true]:shadow-glow-cyan aria-[pressed=false]:text-ink-secondary aria-[pressed=false]:hover:text-ink-primary">
                                 <x-icon name="crosshair" :size="14" />
-                                <span>Pin: Pickup</span>
+                                <span>{{ __('booking.pin_pickup') }}</span>
                             </button>
                             <button type="button" id="wizardPinTargetDest" data-pin-target="dest" aria-pressed="false"
                                 class="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow aria-[pressed=true]:bg-crimson-deep aria-[pressed=true]:text-white aria-[pressed=false]:text-ink-secondary aria-[pressed=false]:hover:text-ink-primary">
-                                <span>Delivery</span>
+                                <span>{{ __('booking.pin_delivery') }}</span>
                             </button>
                         </div>
 
@@ -173,7 +173,7 @@
                             @if ($originPortId && $destinationPortId)
                                 Auto Hub: {{ $originPortId }} &rarr; {{ $destinationPortId }}
                             @else
-                                Select Pickup &amp; Delivery
+                                {{ __('booking.select_pickup_delivery') }}
                             @endif
                         </span>
                     </div>
@@ -184,7 +184,7 @@
                         class="fc-globe-canvas min-h-[320px] sm:min-h-[380px] lg:min-h-[430px] w-full flex-1 rounded-xl border border-border-hairline overflow-hidden cursor-crosshair"></div>
                     <p class="flex items-center gap-2 text-xs text-ink-muted">
                         <x-icon name="info" :size="14" class="text-cyan-glow shrink-0" />
-                        <span>Click anywhere on the 3D globe to pin your Pickup or Delivery location, or drag pins to adjust.</span>
+                        <span>{{ __('booking.globe_hint') }}</span>
                     </p>
                 </div>
             </div>
@@ -193,7 +193,7 @@
 
     <div class="flex justify-end pt-2 border-t border-border-subtle">
         <x-ui.button type="button" variant="primary" size="md" wire:click="nextStep" wire:loading.attr="disabled" wire:target="nextStep">
-            <span>Continue to Step 2</span>
+            <span>{{ __('booking.continue_step_2') }}</span>
             <i class="fas fa-arrow-right text-xs" aria-hidden="true"></i>
         </x-ui.button>
     </div>

@@ -11,11 +11,12 @@ import (
 )
 
 type StateData struct {
-	ActiveMode    string              `json:"active_mode"`
-	SgpayStaticQR string              `json:"sgpay_static_qr"`
-	SharedSecret  string              `json:"shared_secret,omitempty"`
-	Transactions  []*core.Transaction `json:"transactions"`
-	UpdatedAt     time.Time           `json:"updated_at"`
+	ActiveMode        string              `json:"active_mode"`
+	QRISStaticPayload string              `json:"qris_static_payload"`
+	LegacyStaticQR    string              `json:"sgpay_static_qr,omitempty"`
+	SharedSecret      string              `json:"shared_secret,omitempty"`
+	Transactions      []*core.Transaction `json:"transactions"`
+	UpdatedAt         time.Time           `json:"updated_at"`
 }
 
 type Store struct {
@@ -52,6 +53,10 @@ func (s *Store) load() error {
 	if err := json.Unmarshal(raw, &loaded); err != nil {
 		return err
 	}
+	if loaded.QRISStaticPayload == "" && loaded.LegacyStaticQR != "" {
+		loaded.QRISStaticPayload = loaded.LegacyStaticQR
+	}
+	loaded.LegacyStaticQR = ""
 	s.data = loaded
 	return nil
 }
@@ -91,16 +96,17 @@ func (s *Store) SetActiveMode(m string) error {
 	return s.saveLocked()
 }
 
-func (s *Store) GetSGPayStaticQR() string {
+func (s *Store) GetQRISStaticPayload() string {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return s.data.SgpayStaticQR
+	return s.data.QRISStaticPayload
 }
 
-func (s *Store) SetSGPayStaticQR(qr string) error {
+func (s *Store) SetQRISStaticPayload(qr string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.data.SgpayStaticQR = qr
+	s.data.QRISStaticPayload = qr
+	s.data.LegacyStaticQR = ""
 	return s.saveLocked()
 }
 

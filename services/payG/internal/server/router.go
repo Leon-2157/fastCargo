@@ -47,7 +47,8 @@ func NewRouter(mgr *manager.Manager) http.Handler {
 		api.Post("/checkout/create", checkoutH.CreateCheckout)
 		api.Get("/checkout/{ref}/status", checkoutH.GetTransactionStatus)
 
-		// SGpay Static QRIS configuration
+		// Direct QRIS static payload configuration (keep legacy path alias for older clients)
+		api.Post("/directqris/static-qr", statusH.ConfigureStaticQR)
 		api.Post("/sgpay/static-qr", statusH.ConfigureStaticQR)
 	})
 

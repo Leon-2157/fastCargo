@@ -17,7 +17,7 @@
     {{-- Left Column: Shipping Details, Route Legs & Packing Items --}}
     <div class="lg:col-span-6 fc-surface-elevated overflow-hidden min-w-0">
         <header class="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-4 py-3 bg-surface-0/70">
-            <h3 class="font-display text-sm font-semibold text-ink-primary">Shipping Details</h3>
+            <h3 class="font-display text-sm font-semibold text-ink-primary">{{ __('booking.shipping_details') }}</h3>
             <x-ui.badge :tone="$isPaid ? 'emerald' : 'amber'" size="sm" :dot="true" class="font-mono">
                 {{ $isPaid ? 'PAID SETTLED' : 'UNPAID' }} &bull; {{ $step3Invoice->invoice_number }}
             </x-ui.badge>
@@ -128,12 +128,12 @@
         <header class="flex flex-wrap items-center justify-between gap-2 border-b border-cyan-glow/25 bg-cyan-glow/10 px-4 py-3">
             <div class="flex items-center gap-2">
                 <i class="fas fa-qrcode text-cyan-glow" aria-hidden="true"></i>
-                <h3 class="font-display text-sm font-semibold text-ink-primary">QRIS Payment</h3>
+                <h3 class="font-display text-sm font-semibold text-ink-primary">{{ __('booking.qris_payment') }}</h3>
             </div>
             @if ($isPaid)
-                <x-ui.badge tone="emerald" size="sm" :dot="true">Payment Confirmed</x-ui.badge>
+                <x-ui.badge tone="emerald" size="sm" :dot="true">{{ __('booking.payment_confirmed') }}</x-ui.badge>
             @else
-                <x-ui.badge tone="amber" size="sm" :dot="true" :pulse="true">Awaiting Payment</x-ui.badge>
+                <x-ui.badge tone="amber" size="sm" :dot="true" :pulse="true">{{ __('booking.awaiting_payment') }}</x-ui.badge>
             @endif
         </header>
 
@@ -143,7 +143,7 @@
                     <span class="inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-emerald-glow/40 bg-emerald-glow/15 text-emerald-glow">
                         <x-icon name="check" :size="28" />
                     </span>
-                    <h4 class="font-display text-lg font-bold text-ink-primary">Payment Settled!</h4>
+                    <h4 class="font-display text-lg font-bold text-ink-primary">{{ __('booking.payment_settled') }}</h4>
                     <p class="text-xs text-ink-secondary">
                         Escrow protection is active for <span class="font-mono text-cyan-glow">{{ $booking->tracking_number }}</span>.
                     </p>
@@ -221,12 +221,12 @@
 
                         <div class="flex items-center gap-2.5 rounded-xl border border-cyan-glow/30 bg-cyan-glow/10 px-3 py-2.5 text-xs text-ink-primary" role="status">
                             <span class="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-cyan-glow border-t-transparent" aria-hidden="true"></span>
-                            <span>Awaiting payment (checking every 4s)</span>
+                            <span>{{ __('booking.checking_payment') }}</span>
                         </div>
 
                         <x-ui.button type="button" variant="secondary" size="sm" wire:click="regenerateQris" class="w-full">
                             <i class="fas fa-sync-alt" aria-hidden="true"></i>
-                            <span>Regenerate QR Code</span>
+                            <span>{{ __('booking.regenerate_qris') }}</span>
                         </x-ui.button>
                     </div>
                 </div>

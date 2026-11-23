@@ -13,7 +13,7 @@
                 </span>
                 <div>
                     <h4 id="wizardSuccessModalTitle" class="font-display text-lg font-bold text-ink-primary">
-                        Consignment Created Successfully!
+                        {{ __('booking.consignment_created') }}
                     </h4>
                     <p class="text-xs text-ink-muted">
                         Payment settled and multi-leg dispatch has been queued for your shipment.

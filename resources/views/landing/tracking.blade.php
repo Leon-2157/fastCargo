@@ -40,12 +40,12 @@
       <ol class="flex flex-wrap items-center gap-2 text-xs font-medium text-ink-muted" role="list">
         <li>
           <a href="/" class="inline-flex min-h-[44px] items-center text-cyan-glow hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow rounded-md px-1">
-            &larr; FastCargo Public Portal
+            &larr; {{ __('tracking.public_portal') }}
           </a>
         </li>
         <li aria-hidden="true">/</li>
         <li class="font-mono text-ink-secondary truncate" aria-current="page">
-          Shipment {{ $booking->tracking_number }}
+          {{ __('tracking.shipment_prefix') }} {{ $booking->tracking_number }}
         </li>
       </ol>
     </nav>
@@ -61,13 +61,13 @@
     <section class="fc-glass-panel rounded-2xl border border-cyan-glow/30 bg-surface-1 p-5 sm:p-6">
       <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div class="space-y-1 max-w-2xl">
-          <h2 class="font-display text-base font-bold text-ink-primary">Commercial Documents &amp; Telemetry</h2>
+          <h2 class="font-display text-base font-bold text-ink-primary">{{ __('tracking.commercial_docs_title') }}</h2>
           <p class="text-xs sm:text-sm text-ink-secondary">
-            Sign in to your customer account to download PDF commercial invoices, electronic Proof of Delivery (e-POD) signatures, and ISO container telemetry.
+            {{ __('tracking.commercial_docs_desc') }}
           </p>
         </div>
         <x-ui.button variant="primary" href="{{ $customerPortalUrl }}/login" class="shrink-0 w-full sm:w-auto">
-          Sign In to Customer Portal &rarr;
+          {{ __('tracking.sign_in_customer') }} &rarr;
         </x-ui.button>
       </div>
     </section>

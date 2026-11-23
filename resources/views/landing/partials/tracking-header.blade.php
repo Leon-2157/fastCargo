@@ -6,18 +6,18 @@
       <div class="space-y-1.5 min-w-0">
         <div class="flex flex-wrap items-center gap-2.5">
           <span class="font-display text-xs font-semibold uppercase tracking-widest text-ink-muted">
-            International Waybill
+            {{ __('tracking.international_waybill') }}
           </span>
           <button
             type="button"
             id="copyWaybillBtn"
             data-fc-copy="{{ $booking->tracking_number }}"
             data-copy-label-target="#copyBtnText"
-            data-copied-text="Copied!"
+            data-copied-text="{{ __('tracking.copied') }}"
             class="min-h-[44px] sm:min-h-[36px] inline-flex items-center gap-1.5 rounded-lg border border-cyan-glow/35 bg-cyan-glow/10 px-2.5 py-1 text-xs font-medium text-cyan-glow hover:bg-cyan-glow/20 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
           >
             <i class="far fa-copy text-xs" aria-hidden="true"></i>
-            <span id="copyBtnText">Copy</span>
+            <span id="copyBtnText">{{ __('tracking.copy') }}</span>
           </button>
         </div>
         <h1 class="font-mono text-2xl sm:text-3xl font-bold tracking-wide text-cyan-glow tabular-nums break-all">
@@ -46,7 +46,7 @@
             title="Ask FastCargo WhatsApp Support Bot"
           >
             <i class="fab fa-whatsapp text-base" aria-hidden="true"></i>
-            <span>Ask Bot</span>
+            <span>{{ __('tracking.ask_bot') }}</span>
           </a>
         @endif
       </div>
@@ -57,7 +57,7 @@
         <div class="space-y-1 md:col-span-4 min-w-0">
           <div class="flex items-center gap-2">
             <x-ui.badge tone="emerald" size="xs">{{ $pubOriginHub?->country_code ?? 'ID' }}</x-ui.badge>
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Origin Hub</span>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{{ __('tracking.origin_hub') }}</span>
           </div>
           <h2 class="font-display text-base sm:text-lg font-bold text-ink-primary break-words">
             {{ $pubOriginHub?->name ?? $booking->origin_hub_id ?? $booking->route?->origin_port_id }}
@@ -81,12 +81,12 @@
               @endif
             </span>
           </div>
-          <span class="text-[11px] text-ink-muted">ASEAN Hub-and-Spoke Corridor</span>
+          <span class="text-[11px] text-ink-muted">{{ __('tracking.corridor_subtitle') }}</span>
         </div>
 
         <div class="space-y-1 md:col-span-4 md:text-right min-w-0">
           <div class="flex items-center gap-2 md:justify-end">
-            <span class="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Destination Hub</span>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{{ __('tracking.destination_hub') }}</span>
             <x-ui.badge tone="crimson" size="xs">{{ $pubDestHub?->country_code ?? 'SG' }}</x-ui.badge>
           </div>
           <h2 class="font-display text-base sm:text-lg font-bold text-ink-primary break-words">
@@ -106,25 +106,25 @@
     @endphp
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <div class="fc-surface-elevated p-3.5">
-        <span class="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Service Tier</span>
+        <span class="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{{ __('tracking.service_tier') }}</span>
         <span class="mt-1 block font-display text-sm font-semibold text-ink-primary">
           {{ $booking->service_tier ?: 'REGULAR' }} &middot; {{ $booking->cargo_type ?? 'GENERAL' }}
         </span>
       </div>
       <div class="fc-surface-elevated p-3.5">
-        <span class="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Total Weight</span>
+        <span class="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{{ __('tracking.total_weight') }}</span>
         <span class="mt-1 block font-mono text-base font-semibold text-ink-primary tabular-nums">
           {{ number_format((float) ($booking->total_weight_kg ?? 0), 0) }} kg
         </span>
       </div>
       <div class="fc-surface-elevated p-3.5">
-        <span class="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Total Volume</span>
+        <span class="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{{ __('tracking.total_volume') }}</span>
         <span class="mt-1 block font-mono text-base font-semibold text-ink-primary tabular-nums">
           {{ number_format((float) ($booking->total_volume_cbm ?? 0), 2) }} CBM
         </span>
       </div>
       <div class="fc-surface-elevated p-3.5">
-        <span class="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Customs Clearance</span>
+        <span class="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{{ __('tracking.customs_clearance') }}</span>
         <div class="mt-1">
           <x-ui.badge :tone="$channelTone" size="sm" dot>{{ $cleanChannel }} CHANNEL</x-ui.badge>
         </div>

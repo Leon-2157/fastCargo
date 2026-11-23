@@ -4,6 +4,7 @@ use App\Modules\Shared\Middleware\EnsureOperatorIpWhitelist;
 use App\Modules\Shared\Middleware\EnsureOperatorScope;
 use App\Modules\Shared\Middleware\EnsureTwoFactorVerified;
 use App\Modules\Shared\Middleware\ResolvePortalSessionCookie;
+use App\Modules\Shared\Middleware\SetApplicationLocale;
 use App\Modules\Shared\Middleware\VerifyInternalSecret;
 use App\Modules\Shared\Middleware\VerifyPayGSignature;
 use App\Modules\Shared\Middleware\VerifyWaWebhookSecret;
@@ -40,6 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Isolate session cookie per portal host before StartSession runs (works under config:cache and PHPUnit).
         $middleware->prependToGroup('web', ResolvePortalSessionCookie::class);
         $middleware->prependToPriorityList(StartSession::class, ResolvePortalSessionCookie::class);
+        $middleware->appendToGroup('web', SetApplicationLocale::class);
 
         $middleware->validateCsrfTokens(except: [
             'api/internal/*',

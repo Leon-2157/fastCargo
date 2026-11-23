@@ -1,11 +1,17 @@
 <!DOCTYPE html>
-<html lang="en" class="dark scroll-smooth">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="dark scroll-smooth">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>@yield('title', 'FastCargo — ASEAN Cross-Border Freight & Logistics Operating System')</title>
+  <title>@yield('title', __('landing.title'))</title>
   <meta name="description" content="FastCargo is the modern freight & multi-modal logistics operating system across 10 ASEAN countries. Multi-currency, escrow settlement, and real-time fleet telemetry.">
   <meta name="theme-color" content="#050811">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="/assets/icons/fastcargo-icon.svg">
+  <link rel="apple-touch-icon" href="/assets/icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FastCargo">
 
   @vite(['resources/css/app.css', 'resources/js/app.js'])
   <link rel="stylesheet" href="/assets/vendor/fontawesome/css/all.min.css">
@@ -32,10 +38,10 @@
 
       <nav id="primary-menu" aria-label="Primary" class="hidden [&.is-open]:flex fixed inset-0 z-50 overflow-y-auto md:overflow-visible flex-col justify-between bg-canvas/95 backdrop-blur-xl p-6 md:static md:inset-auto md:z-auto md:flex md:flex-row md:items-center md:gap-6 md:bg-transparent md:backdrop-blur-none md:p-0">
         <div class="flex items-center justify-between border-b border-border-hairline pb-4 md:hidden">
-          <span class="font-display text-base font-bold text-ink-primary">Navigation</span>
+          <span class="font-display text-base font-bold text-ink-primary">{{ __('nav.navigation') }}</span>
           <button
             type="button"
-            aria-label="Close menu"
+            aria-label="{{ __('nav.close_menu') }}"
             data-nav-close
             class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-border-hairline bg-surface-2 text-ink-primary hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
           >
@@ -46,47 +52,48 @@
         <ul class="flex flex-col gap-2 py-6 md:flex-row md:items-center md:gap-1 md:py-0" role="list">
           <li>
             <a href="/#track" class="min-h-[44px] inline-flex w-full items-center rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary hover:bg-surface-2 hover:text-ink-primary transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow">
-              Track Shipment
+              {{ __('nav.track_shipment') }}
             </a>
           </li>
           <li>
             <a href="/#services" class="min-h-[44px] inline-flex w-full items-center rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary hover:bg-surface-2 hover:text-ink-primary transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow">
-              ASEAN Routes
+              {{ __('nav.asean_routes') }}
             </a>
           </li>
           <li>
             <a href="/#operator-apply" class="min-h-[44px] inline-flex w-full items-center rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary hover:bg-surface-2 hover:text-ink-primary transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow">
-              Join as Operator
+              {{ __('nav.join_operator') }}
             </a>
           </li>
         </ul>
 
         <div class="flex flex-col gap-2.5 border-t border-border-hairline pt-4 md:flex-row md:items-center md:border-t-0 md:pt-0">
+          <x-ui.locale-switcher />
           <a
             href="{{ $customerPortalUrl }}/login"
             class="min-h-[44px] inline-flex items-center justify-center rounded-xl border border-border-hairline bg-surface-2 px-4 py-2 text-sm font-semibold text-ink-primary hover:border-border-strong hover:bg-surface-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
           >
-            Sign In
+            {{ __('nav.sign_in') }}
           </a>
           <a
             href="{{ $customerPortalUrl }}/register"
             class="fc-btn fc-btn-primary min-h-[44px] inline-flex items-center justify-center px-4 py-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
           >
-            Register Customer
+            {{ __('nav.register_customer') }}
           </a>
         </div>
       </nav>
 
       <button
         type="button"
-        aria-label="Open menu"
+        aria-label="{{ __('nav.open_menu') }}"
         aria-expanded="false"
         aria-controls="primary-menu"
         data-nav-toggle
         class="md:hidden min-h-[44px] min-w-[44px] inline-flex items-center gap-2 rounded-xl border border-border-hairline bg-surface-2 px-3 py-2 text-xs font-semibold text-ink-primary hover:border-border-strong transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
       >
         <x-icon name="menu" :size="18" />
-        <span>Menu</span>
+        <span>{{ __('nav.menu') }}</span>
       </button>
     </div>
   </header>

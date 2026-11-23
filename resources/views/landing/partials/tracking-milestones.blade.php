@@ -1,4 +1,4 @@
-<x-ui.card icon="radar" title="Flight Trajectory Timeline" telemetryCode="TELEMETRY // MILESTONES">
+<x-ui.card icon="radar" :title="__('tracking.milestones_title')" telemetryCode="TELEMETRY // MILESTONES">
   <x-slot:actions>
     <span class="fc-micro-label text-ink-muted">TZ // ASIA/JAKARTA (WIB)</span>
   </x-slot:actions>
@@ -59,8 +59,8 @@
   @else
     <x-ui.empty-state
       icon="clipboard"
-      title="Booking Confirmed"
-      description="Cargo booking logged. Awaiting container terminal gate-in and customs clearance."
+      :title="__('tracking.booking_confirmed')"
+      :description="__('tracking.awaiting_gate_in')"
     />
   @endif
 </x-ui.card>

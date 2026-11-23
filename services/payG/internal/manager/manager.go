@@ -6,10 +6,10 @@ import (
 	"sync"
 	"time"
 
-	"fastcargo/payg/internal/SGpay"
-	"fastcargo/payg/internal/SGpay/qris"
 	"fastcargo/payg/internal/config"
 	"fastcargo/payg/internal/core"
+	"fastcargo/payg/internal/directqris"
+	"fastcargo/payg/internal/directqris/qris"
 	"fastcargo/payg/internal/store"
 )
 
@@ -17,16 +17,20 @@ type Manager struct {
 	mu         sync.RWMutex
 	cfg        *config.Config
 	store      *store.Store
-	sgpay      *SGpay.Engine
+	directqris *directqris.Engine
 	dispatcher *WebhookDispatcher
 	stopChan   chan struct{}
 }
 
 func NewManager(cfg *config.Config, s *store.Store) *Manager {
-	sg := SGpay.NewEngine(s.GetSGPayStaticQR())
+	staticQR := s.GetQRISStaticPayload()
+	if staticQR == "" {
+		staticQR = cfg.QRISStaticPayload
+	}
+	dq := directqris.NewEngine(staticQR)
 	for _, tx := range s.ListRecentTransactions(150) {
-		if tx != nil && tx.Engine == core.EngineSGPay && tx.Status == core.StatusPending {
-			sg.RestorePendingOrder(tx)
+		if tx != nil && (tx.Engine == core.EngineDirectQRIS || tx.Engine == "sgpay") && tx.Status == core.StatusPending {
+			dq.RestorePendingOrder(tx)
 		}
 	}
 
@@ -39,7 +43,7 @@ func NewManager(cfg *config.Config, s *store.Store) *Manager {
 	return &Manager{
 		cfg:        cfg,
 		store:      s,
-		sgpay:      sg,
+		directqris: dq,
 		dispatcher: disp,
 		stopChan:   make(chan struct{}),
 	}
@@ -49,8 +53,8 @@ func (m *Manager) Store() *store.Store {
 	return m.store
 }
 
-func (m *Manager) SGPay() *SGpay.Engine {
-	return m.sgpay
+func (m *Manager) DirectQRIS() *directqris.Engine {
+	return m.directqris
 }
 
 func (m *Manager) Dispatcher() *WebhookDispatcher {
@@ -64,7 +68,7 @@ func (m *Manager) GetSystemStatus() core.SystemStatus {
 
 	activeMode := m.store.GetActiveMode()
 	engines := map[string]core.EngineStatus{
-		core.EngineSGPay: m.sgpay.Status(),
+		core.EngineDirectQRIS: m.directqris.Status(),
 	}
 
 	txs := m.store.ListRecentTransactions(150)
@@ -88,9 +92,9 @@ func (m *Manager) GetSystemStatus() core.SystemStatus {
 	}
 }
 
-// CreateCheckout routes payment creation to the SGpay engine
+// CreateCheckout routes payment creation to the directqris engine
 func (m *Manager) CreateCheckout(ctx context.Context, req core.CheckoutRequest) (*core.CheckoutResponse, error) {
-	res, err := m.sgpay.CreateCheckout(ctx, req)
+	res, err := m.directqris.CreateCheckout(ctx, req)
 	if err != nil {
 		return nil, err
 	}
@@ -150,9 +154,8 @@ func (m *Manager) SettleTransaction(ctx context.Context, ref string, rawDetails 
 		}
 	}
 
-	// Release SGpay unique amount slot
-	if tx.Engine == core.EngineSGPay {
-		m.sgpay.ReleaseUniqueAmount(tx.PayableAmount)
+	if tx.Engine == core.EngineDirectQRIS || tx.Engine == "sgpay" {
+		m.directqris.ReleaseUniqueAmount(tx.PayableAmount)
 	}
 
 	_ = m.store.RecordTransaction(tx)
@@ -207,8 +210,8 @@ func (m *Manager) FailTransaction(ctx context.Context, ref string, status string
 		}
 	}
 
-	if tx.Engine == core.EngineSGPay {
-		m.sgpay.ReleaseUniqueAmount(tx.PayableAmount)
+	if tx.Engine == core.EngineDirectQRIS || tx.Engine == "sgpay" {
+		m.directqris.ReleaseUniqueAmount(tx.PayableAmount)
 	}
 
 	_ = m.store.RecordTransaction(tx)
@@ -269,7 +272,7 @@ func (m *Manager) StartBackgroundPoller() {
 }
 
 func (m *Manager) pollTick() {
-	_ = m.sgpay.CleanExpiredOrders()
+	_ = m.directqris.CleanExpiredOrders()
 }
 
 func (m *Manager) Stop() {

@@ -1,4 +1,4 @@
-package SGpay
+package directqris
 
 import (
 	"context"
@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"fastcargo/payg/internal/SGpay/allocator"
-	"fastcargo/payg/internal/SGpay/qris"
 	"fastcargo/payg/internal/core"
+	"fastcargo/payg/internal/directqris/allocator"
+	"fastcargo/payg/internal/directqris/qris"
 )
 
 type Engine struct {
@@ -52,7 +52,7 @@ func (e *Engine) Status() core.EngineStatus {
 	}
 
 	return core.EngineStatus{
-		Engine:    core.EngineSGPay,
+		Engine:    core.EngineDirectQRIS,
 		Active:    true,
 		Connected: connected,
 		Details:   details,
@@ -71,7 +71,7 @@ func (e *Engine) CreateCheckout(ctx context.Context, req core.CheckoutRequest) (
 	}
 
 	payableAmount := baseAmount + offset
-	ref := fmt.Sprintf("SGPAY-%s-%03d", time.Now().Format("20060102150405"), offset)
+	ref := fmt.Sprintf("QRIS-%s-%03d", time.Now().Format("20060102150405"), offset)
 	merchantName := req.MerchantName
 	if merchantName == "" {
 		merchantName = "FASTCARGO ASEAN LOGISTICS"
@@ -102,7 +102,7 @@ func (e *Engine) CreateCheckout(ctx context.Context, req core.CheckoutRequest) (
 		ID:             ref,
 		TransactionRef: ref,
 		InvoiceNumber:  req.InvoiceNumber,
-		Engine:         core.EngineSGPay,
+		Engine:         core.EngineDirectQRIS,
 		Channel:        "QRIS_DYNAMIC",
 		BaseAmount:     float64(baseAmount),
 		UniqueCode:     offset,
@@ -130,7 +130,7 @@ func (e *Engine) CreateCheckout(ctx context.Context, req core.CheckoutRequest) (
 	return &core.CheckoutResponse{
 		TransactionRef: ref,
 		InvoiceNumber:  req.InvoiceNumber,
-		Engine:         core.EngineSGPay,
+		Engine:         core.EngineDirectQRIS,
 		Channel:        "QRIS",
 		Amount:         float64(baseAmount),
 		UniqueCode:     offset,
