@@ -141,7 +141,13 @@ class PaymentWebhookMatcher
     {
         return PaymentTransaction::query()
             ->where('payment_status', PaymentTransaction::STATUS_PENDING)
-            ->where('amount', (float) $amount)
+            ->where(function (Builder $q) use ($amount): void {
+                $q->where('payable_override_amount', (float) $amount)
+                    ->orWhere(function (Builder $q2) use ($amount): void {
+                        $q2->whereNull('payable_override_amount')
+                            ->where('amount', (float) $amount);
+                    });
+            })
             ->where('created_at', '>=', now()->subHours(24))
             ->whereHas('invoice', static function (Builder $query): void {
                 $query->whereNotIn('payment_status', [

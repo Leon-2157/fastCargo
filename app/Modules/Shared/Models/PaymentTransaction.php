@@ -19,8 +19,10 @@ class PaymentTransaction extends Model
         'payment_channel',
         'transaction_ref',
         'amount',
+        'payable_override_amount',
         'payment_status',
         'raw_gateway_payload',
+        'override_meta',
         'paid_at',
     ];
 
@@ -28,7 +30,9 @@ class PaymentTransaction extends Model
     {
         return [
             'amount' => 'decimal:2',
+            'payable_override_amount' => 'decimal:2',
             'raw_gateway_payload' => 'array',
+            'override_meta' => 'array',
             'paid_at' => 'datetime',
         ];
     }

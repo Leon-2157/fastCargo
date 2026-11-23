@@ -99,6 +99,14 @@ class InvoiceController extends Controller
             ? ($transactions->firstWhere('payment_status', PaymentTransaction::STATUS_SETTLEMENT) ?? $transactions->first())
             : ($transactions->firstWhere('payment_status', PaymentTransaction::STATUS_PENDING) ?? $transactions->first());
 
+        $qrString = (string) ($latestTx?->raw_gateway_payload['qr_string'] ?? '');
+        $payableAmount = $latestTx
+            ? (float) ($latestTx->payable_override_amount ?? $latestTx->amount)
+            : (float) $invoice->total_invoice_amount;
+        $qrSvg = ($invoice->payment_status !== AdmInvoice::STATUS_PAID_SETTLED && $qrString !== '')
+            ? $this->paygService->renderQrSvg($qrString)
+            : null;
+
         return response()->json([
             'success' => true,
             'invoice_id' => $invoice->id,
@@ -107,9 +115,17 @@ class InvoiceController extends Controller
             'is_paid' => $invoice->payment_status === AdmInvoice::STATUS_PAID_SETTLED,
             'paid_at' => $invoice->paid_at?->toIso8601String(),
             'transaction_ref' => $latestTx?->transaction_ref,
-            'amount' => $latestTx ? (float) $latestTx->amount : (float) $invoice->total_invoice_amount,
+            'amount' => $payableAmount,
+            'payable_amount' => $payableAmount,
+            'qris_payload' => $qrString,
+            'qris_hash' => $qrString !== '' ? md5($qrString) : null,
+            'qr_svg' => $qrSvg,
             'latest_transaction_ref' => $latestTx?->transaction_ref,
             'latest_transaction_status' => $latestTx?->payment_status,
+            'tracking_url' => $invoice->cargo_booking_id
+                ? route('customer.tracking.show', $invoice->cargo_booking_id, false)
+                : route('customer.tracking.index', [], false),
+            'pdf_url' => route('customer.invoices.pdf', $invoice->id, false),
         ]);
     }
 

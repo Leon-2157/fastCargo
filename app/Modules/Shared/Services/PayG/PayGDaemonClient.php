@@ -130,4 +130,19 @@ class PayGDaemonClient
 
         return ['success' => true, 'message' => 'Config saved locally.'];
     }
+
+    public function syncCheckoutOverride(string $transactionRef, float $payableAmount, string $qrString): void
+    {
+        $url = $this->getServiceUrl();
+
+        try {
+            Http::timeout(2)->post("{$url}/api/checkout/override", [
+                'transaction_ref' => $transactionRef,
+                'payable_amount' => $payableAmount,
+                'qr_string' => $qrString,
+            ]);
+        } catch (Throwable) {
+            // Local database override remains authoritative when daemon endpoint is absent.
+        }
+    }
 }

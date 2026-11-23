@@ -140,8 +140,8 @@ class QrisCheckoutBuilder
 
             if ($expiresAt !== null && $expiresAt->isPast()) {
                 $existingTx->update(['payment_status' => PaymentTransaction::STATUS_EXPIRED]);
-            } elseif ($storedQrString !== '' && (string) ($payload['static_qr_hash'] ?? '') === $currentStaticHash && $expiresAt?->isFuture() && $expiresAt->gt(now()->addMinute())) {
-                $payableAmount = (float) $existingTx->amount;
+            } elseif ($storedQrString !== '' && ((string) ($payload['static_qr_hash'] ?? '') === $currentStaticHash || $existingTx->payable_override_amount !== null) && ($expiresAt === null || ($expiresAt->isFuture() && $expiresAt->gt(now()->addMinute())))) {
+                $payableAmount = (float) ($existingTx->payable_override_amount ?? $existingTx->amount);
                 $baseAmount = (float) $invoice->total_invoice_amount;
 
                 return [

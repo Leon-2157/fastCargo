@@ -116,11 +116,13 @@
       $payableInteger = (int) round($payableAmount);
       $expiresTs = isset($qrisData['expires_at']) ? $qrisData['expires_at']->timestamp : (now()->timestamp + 900);
       $qrPayloadText = $qrisData['qris_payload'] ?? $qrisData['qr_string'] ?? '';
+      $qrisHash = $qrPayloadText !== '' ? md5($qrPayloadText) : '';
+      $paymentCode = $qrisData['transaction_ref'] ?? $invoice->invoice_number;
     @endphp
 
-    <div class="space-y-4">
+    <div id="qrisLiveCheckoutPanel" class="space-y-4" data-qris-hash="{{ $qrisHash }}">
       <div class="rounded-2xl border border-border-hairline bg-surface-0/80 p-3 text-center">
-        <div class="fc-qris-frame min-h-[240px] [&_svg]:w-full [&_svg]:h-auto [&_svg]:block">
+        <div id="qrisQrContainer" class="fc-qris-frame min-h-[240px] [&_svg]:w-full [&_svg]:h-auto [&_svg]:block">
           @if(! empty($qrisData['qr_svg']))
             {!! $qrisData['qr_svg'] !!}
           @else
@@ -155,7 +157,7 @@
         <div class="flex items-center justify-between gap-2 pt-2 border-t border-border-subtle">
           <span class="font-semibold text-ink-primary">Exact Payable Amount:</span>
           <div class="flex items-center gap-2">
-            <span class="font-mono text-sm font-semibold text-cyan-glow tabular-nums">
+            <span id="qrisPayableAmount" class="font-mono text-sm font-semibold text-cyan-glow tabular-nums">
               IDR {{ number_format($payableAmount, 0, ',', '.') }}
             </span>
             <button
@@ -169,6 +171,23 @@
             </button>
           </div>
         </div>
+      </div>
+
+      <div class="fc-surface-elevated p-3 flex items-center justify-between gap-2 text-xs">
+        <div class="min-w-0">
+          <div class="text-[11px] uppercase tracking-wider text-ink-muted">Payment Code</div>
+          <code id="qrisPaymentCode" class="font-mono font-semibold text-cyan-glow break-all">{{ $paymentCode }}</code>
+        </div>
+        <button
+          type="button"
+          id="btn-copy-payment-code"
+          data-copy-value="{{ $paymentCode }}"
+          data-copied-text="Copied"
+          class="min-h-[44px] shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-border-hairline bg-surface-2 px-3 py-2 text-xs font-semibold text-ink-primary hover:border-border-strong hover:text-cyan-glow transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
+        >
+          <i class="fas fa-copy" aria-hidden="true"></i>
+          <span>Copy Payment Code</span>
+        </button>
       </div>
 
       <div class="flex items-center justify-between gap-2 text-xs">
@@ -195,7 +214,7 @@
         role="status"
       >
         <span class="h-2.5 w-2.5 rounded-full bg-cyan-glow animate-pulse shrink-0" aria-hidden="true"></span>
-        <span>Awaiting payment confirmation &hellip; <span class="text-ink-muted">(auto-checking every 4s)</span></span>
+        <span>Awaiting payment confirmation &hellip; <span class="text-ink-muted">(auto-checking every 2s)</span></span>
       </div>
 
       <div class="fc-surface-elevated p-3 text-xs space-y-2">
