@@ -11,6 +11,7 @@ use App\Modules\Shared\Models\OpsOperatorProfile;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Services\EscrowSettlementService;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
+use App\Notifications\ShipmentStatusNotification;
 use Illuminate\Support\Facades\DB;
 
 class LegExecutionService
@@ -43,6 +44,7 @@ class LegExecutionService
         $this->coordinator->broadcastInitialTelemetry($freshLeg ?? $leg, $booking, $steps);
         $this->coordinator->queueStep($leg->id, 1, $steps, true, $delayMs);
         WaNotificationService::notifyBookingStatusUpdated($booking, "Leg #{$leg->sequence_order} ({$leg->leg_type}) Dispatched");
+        $this->notifyShipper($booking, (string) $booking->cargo_status, 'Shipment Leg Dispatched', "Leg #{$leg->sequence_order} ({$leg->leg_type}) departed {$leg->from_hub_id}.");
 
         return $leg->fresh();
     }
@@ -190,6 +192,7 @@ class LegExecutionService
         });
 
         WaNotificationService::notifyBookingStatusUpdated($booking, 'Handover Confirmed at '.($leg->toHub?->id ?? 'Station'));
+        $this->notifyShipper($booking, (string) $booking->cargo_status, 'Hub Handover Confirmed', "Leg #{$leg->sequence_order} handed over at ".($leg->toHub?->id ?? 'Station').'.');
 
         return $leg->fresh();
     }
@@ -202,6 +205,23 @@ class LegExecutionService
     public function canHandoverLeg(OpsShipmentLeg $leg, OpsOperatorProfile $actor): bool
     {
         return $this->guard->canHandoverLeg($leg, $actor);
+    }
+
+    private function notifyShipper(OpsCargoBooking $booking, string $status, string $title, string $message): void
+    {
+        try {
+            $booking->loadMissing('shipper');
+            if ($booking->shipper) {
+                $booking->shipper->notify(new ShipmentStatusNotification(
+                    $booking->tracking_number,
+                    $status,
+                    $title,
+                    $message,
+                    route('customer.bookings.show', $booking->id, false)
+                ));
+            }
+        } catch (\Throwable) {
+        }
     }
 
     private function dispatchFirstUnfinishedLeg(OpsCargoBooking $booking, string $verb): ?OpsShipmentLeg

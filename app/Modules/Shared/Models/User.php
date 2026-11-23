@@ -33,6 +33,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'ktp_verified_at',
         'timezone',
         'locale',
+        'notification_preferences',
     ];
 
     protected $hidden = [
@@ -48,7 +49,20 @@ class User extends Authenticatable implements MustVerifyEmail
             'two_factor_enabled_at' => 'datetime',
             'ktp_verified_at' => 'datetime',
             'password' => 'hashed',
+            'notification_preferences' => 'array',
         ];
+    }
+
+    public function notificationChannelEnabled(string $channel): bool
+    {
+        $prefs = is_array($this->notification_preferences) ? $this->notification_preferences : [];
+
+        return (bool) ($prefs[$channel] ?? true);
+    }
+
+    public function receivesBroadcastNotificationsOn(): string
+    {
+        return 'App.User.'.$this->id;
     }
 
     protected static function newFactory(): UserFactory

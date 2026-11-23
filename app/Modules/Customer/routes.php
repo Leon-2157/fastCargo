@@ -10,6 +10,7 @@ use App\Modules\Customer\Controllers\DashboardController;
 use App\Modules\Customer\Controllers\InvoiceController;
 use App\Modules\Customer\Controllers\ProfileController;
 use App\Modules\Customer\Controllers\TrackingController;
+use App\Modules\Shared\Controllers\NotificationController;
 use App\Modules\Shared\Controllers\TwoFactorResetController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -87,5 +88,12 @@ Route::middleware(['auth:customer', 'customer.2fa.verified'])->group(function ()
     Route::prefix('profile')->name('customer.profile.')->group(function () {
         Route::get('/', [ProfileController::class, 'show'])->name('show');
         Route::put('/', [ProfileController::class, 'update'])->name('update');
+    });
+
+    Route::prefix('notifications')->name('customer.notifications.')->group(function () {
+        Route::get('/', [NotificationController::class, 'index'])->name('index');
+        Route::post('/read-all', [NotificationController::class, 'markAllRead'])->name('read-all');
+        Route::post('/{id}/read', [NotificationController::class, 'markRead'])->name('read');
+        Route::put('/preferences', [NotificationController::class, 'updatePreferences'])->name('preferences');
     });
 });

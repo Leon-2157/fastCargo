@@ -46,6 +46,7 @@
     <div class="flex items-center gap-2 shrink-0">
       <x-ui.currency-switcher />
       <x-ui.locale-switcher />
+      <x-ui.notification-bell :role="$safeRole" :user="$resolvedUser" />
 
       <div class="relative flex items-center gap-2 shrink-0" data-fc-dropdown>
         <button

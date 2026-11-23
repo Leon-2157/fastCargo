@@ -64,6 +64,11 @@ class DashboardController extends Controller
             ->take(5)
             ->get();
 
+        $preparingManifests = OpsManifest::forOperatorHub($profile)
+            ->where('status', OpsManifest::STATUS_PREPARING)
+            ->orderByDesc('created_at')
+            ->get(['id', 'manifest_number', 'origin_port_id', 'destination_port_id']);
+
         $mapPayload = $this->cockpitMapService->buildOperatorPayload($user);
 
         $stationLegs = OpsShipmentLeg::with(['cargoBooking.invoices', 'cargoBooking.shipper:id,name', 'fromHub', 'toHub'])
@@ -106,6 +111,7 @@ class DashboardController extends Controller
             'pendingApprovalsCount',
             'openIncidentsCount',
             'recentManifests',
+            'preparingManifests',
             'stationLegs',
             'completedLegReports',
             'mapPayload',

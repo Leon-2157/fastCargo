@@ -31,6 +31,10 @@
             @include('admin.system_settings.partials.payment-card')
             @include('admin.system_settings.partials.mail-card')
         </div>
+
+        <div class="max-w-xl">
+            <x-ui.notification-preferences-card role="admin" :user="auth('admin')->user()" />
+        </div>
     </div>
 
     @include('admin.system_settings.partials.modals')

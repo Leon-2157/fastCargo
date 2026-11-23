@@ -13,6 +13,7 @@ use App\Modules\Shared\Services\EscrowSettlementService;
 use App\Modules\Shared\Services\PayGPaymentGatewayService;
 use App\Modules\Shared\Services\UnpaidBookingExpirationService;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
+use App\Notifications\ShipmentStatusNotification;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
@@ -92,7 +93,24 @@ class PaymentWebhookMatcher
                 }
 
                 $payer = User::find($transaction->payer_user_id);
-                if ($payer && ! empty($payer->phone)) {
+                if ($payer) {
+                    $trackingNo = $invoice->booking?->tracking_number ?? $invoice->invoice_number;
+                    $trackUrl = $invoice->booking
+                        ? route('customer.bookings.show', $invoice->booking->id, false)
+                        : route('customer.invoices.show', $invoice->id, false);
+
+                    try {
+                        $payer->notify(new ShipmentStatusNotification(
+                            $trackingNo,
+                            'PAID_SETTLED',
+                            'Payment Confirmed & Escrow Active',
+                            "Invoice {$invoice->invoice_number} settled.",
+                            $trackUrl
+                        ));
+                    } catch (\Throwable) {
+                    }
+                }
+                if ($payer && ! empty($payer->phone) && $payer->notificationChannelEnabled('whatsapp')) {
                     $channelLabel = $transaction->payment_channel ?? 'QRIS';
                     $waMsg = "*[FastCargo Payment Settlement]*\n\n"
                         ."Hello {$payer->name},\n"

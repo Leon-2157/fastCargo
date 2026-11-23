@@ -75,7 +75,7 @@
       </x-ui.card>
     </div>
 
-    <div class="lg:col-span-4 min-w-0">
+    <div class="lg:col-span-4 space-y-5 min-w-0">
       <x-ui.card title="Security & Access" icon="shield">
         <div class="space-y-3 text-xs">
           <div class="fc-surface-elevated p-3.5 flex items-center justify-between gap-2">
@@ -92,6 +92,8 @@
           </div>
         </div>
       </x-ui.card>
+
+      <x-ui.notification-preferences-card role="customer" :user="$user" />
     </div>
   </div>
 @endsection

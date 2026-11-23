@@ -14,6 +14,7 @@ use App\Modules\Admin\Controllers\ReportExportController;
 use App\Modules\Admin\Controllers\SystemSettingsController;
 use App\Modules\Admin\Controllers\UserManagementController;
 use App\Modules\Admin\Controllers\WaGatewayController;
+use App\Modules\Shared\Controllers\NotificationController;
 use App\Modules\Shared\Controllers\TwoFactorResetController;
 use Illuminate\Support\Facades\Route;
 
@@ -119,5 +120,12 @@ Route::middleware(['auth:admin', 'admin.2fa.verified'])->group(function () {
         Route::get('/status', [WaGatewayController::class, 'status'])->name('status');
         Route::get('/qr', [WaGatewayController::class, 'getQr'])->name('qr');
         Route::post('/reset', [WaGatewayController::class, 'resetSession'])->name('reset');
+    });
+
+    Route::prefix('notifications')->name('admin.notifications.')->group(function () {
+        Route::get('/', [NotificationController::class, 'index'])->name('index');
+        Route::post('/read-all', [NotificationController::class, 'markAllRead'])->name('read-all');
+        Route::post('/{id}/read', [NotificationController::class, 'markRead'])->name('read');
+        Route::put('/preferences', [NotificationController::class, 'updatePreferences'])->name('preferences');
     });
 });

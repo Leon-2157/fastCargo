@@ -2,6 +2,9 @@ import { initGlobalStarfield } from './ui/global-starfield.js';
 import { initModalController, Modal, Dropdown } from './ui/modal-controller.js';
 import { initDropdownCollapse, Collapse } from './ui/dropdown-collapse.js';
 import { initClipboard, copyToClipboard } from './ui/clipboard.js';
+import { initNotificationCenter } from './ui/notifications.js';
+import { initOperatorQrScanner } from './operator/qr-scanner.js';
+import { initBulkLegActions } from './operator/bulk-leg-actions.js';
 import * as FastCargoQris from './qris/decoder.js';
 import { initAdminSettings, focusTestButton } from './settings/index.js';
 
@@ -142,6 +145,9 @@ export function initFastCargoApp() {
     initModalController();
     initDropdownCollapse();
     initClipboard();
+    initNotificationCenter();
+    initOperatorQrScanner();
+    initBulkLegActions();
     initAdminSettings();
     detectAndBootMaps();
     registerServiceWorker();

@@ -37,6 +37,7 @@
             </x-ui.button>
           </form>
           <x-ui.button :href="route('operator.manifests.create')" variant="amber" size="sm" icon="plus">New Manifest</x-ui.button>
+          <x-ui.button type="button" variant="secondary" size="sm" icon="search" data-bs-toggle="modal" data-bs-target="#operatorQrScannerModal">Scan QR Waybill</x-ui.button>
           <x-ui.button :href="route('operator.fleet.index')" variant="primary" size="sm" icon="radar">Live Fleet</x-ui.button>
         </div>
       </header>
@@ -68,7 +69,13 @@
       <div data-op-panel="legs">
         <x-ui.table dense card-mobile>
           <x-slot:head>
-            <tr><th>Waybill &amp; Leg</th><th>Segment</th><th>Payment &amp; Status</th><th class="text-right">Action</th></tr>
+            <tr>
+              <th class="w-10"><input id="bulkSelectAllLegs" type="checkbox" aria-label="Select all legs" class="h-4 w-4 rounded border-border-strong bg-surface-0 text-cyan-glow focus:ring-cyan-glow"></th>
+              <th>Waybill &amp; Leg</th>
+              <th>Segment</th>
+              <th>Payment &amp; Status</th>
+              <th class="text-right">Action</th>
+            </tr>
           </x-slot:head>
           @forelse ($stationLegs as $leg)
             @php
@@ -78,6 +85,9 @@
               $isDestHub = $leg->to_hub_id === ($profile?->assigned_hub_id);
             @endphp
             <tr>
+              <td>
+                <input type="checkbox" value="{{ $leg->id }}" data-bulk-leg-checkbox aria-label="Select leg {{ $booking?->tracking_number }}" class="h-4 w-4 rounded border-border-strong bg-surface-0 text-cyan-glow focus:ring-cyan-glow">
+              </td>
               <td class="min-w-0">
                 <button type="button" class="font-mono font-semibold text-cyan-glow hover:underline cursor-pointer" data-cockpit-focus-map="operatorCockpitMap" data-cockpit-layer="cargo" data-cockpit-item-id="{{ $booking?->id }}">
                   {{ $booking?->tracking_number ?? '-' }}
@@ -119,7 +129,7 @@
               </td>
             </tr>
           @empty
-            <tr><td colspan="4" class="py-5"><x-ui.empty-state icon="route" title="No pending multi-leg dispatches" description="Station leg dispatch and handover tasks appear here once paid consignments enter your hub." /></td></tr>
+            <tr><td colspan="5" class="py-5"><x-ui.empty-state icon="route" title="No pending multi-leg dispatches" description="Station leg dispatch and handover tasks appear here once paid consignments enter your hub." /></td></tr>
           @endforelse
         </x-ui.table>
       </div>
@@ -151,7 +161,33 @@
         @include('operator.shipment_legs.completion-reports', ['completedLegReports' => $completedLegReports, 'detailRouteName' => 'operator.bookings.show'])
       </div>
     </section>
+
+    <div id="bulkLegActionBar" class="hidden pointer-events-auto fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[min(92vw,760px)] fc-glass-panel fc-spacex-frame rounded-2xl border border-cyan-glow/50 bg-surface-0/95 px-4 py-3 shadow-glow-cyan backdrop-blur-xl">
+      <form id="bulkLegActionForm" method="POST" action="{{ route('operator.legs.bulk-action', [], false) }}" class="flex flex-wrap items-center justify-between gap-2.5">
+        @csrf
+        <input type="hidden" name="action" id="bulkActionInput" value="mark_received">
+        <div id="bulkLegHiddenInputs"></div>
+
+        <div class="flex items-center gap-2 text-xs font-semibold text-ink-primary">
+          <span class="fc-badge fc-badge-cyan font-mono tabular-nums"><span id="bulkSelectedCount">0</span> selected</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="bulkManifestSelect" name="manifest_id" aria-label="Target preparing manifest" class="fc-select min-h-[40px] w-48 text-xs">
+            <option value="">-- Manifest --</option>
+            @foreach ($preparingManifests ?? [] as $pm)
+              <option value="{{ $pm->id }}">{{ $pm->manifest_number }} ({{ $pm->origin_port_id }}&rarr;{{ $pm->destination_port_id }})</option>
+            @endforeach
+          </select>
+          <x-ui.button type="button" variant="secondary" size="sm" data-bulk-submit-action="assign_manifest">Assign Manifest</x-ui.button>
+          <x-ui.button type="button" variant="emerald" size="sm" data-bulk-submit-action="mark_received">Mark Received</x-ui.button>
+          <x-ui.button type="button" variant="primary" size="sm" data-bulk-submit-action="dispatch_batch">Dispatch Batch</x-ui.button>
+        </div>
+      </form>
+    </div>
   </div>
+
+  @include('operator.partials.qr-scanner-modal')
 @endsection
 
 @push('scripts')

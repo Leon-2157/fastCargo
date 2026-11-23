@@ -5,6 +5,7 @@ use App\Modules\Operator\Controllers\Auth\LoginController;
 use App\Modules\Operator\Controllers\Auth\ResetPasswordController;
 use App\Modules\Operator\Controllers\Auth\TwoFactorController;
 use App\Modules\Operator\Controllers\BookingOpsController;
+use App\Modules\Operator\Controllers\BulkLegActionController;
 use App\Modules\Operator\Controllers\CountryBookingController;
 use App\Modules\Operator\Controllers\CountryDashboardController;
 use App\Modules\Operator\Controllers\CountryFallbackController;
@@ -16,7 +17,9 @@ use App\Modules\Operator\Controllers\IncidentController;
 use App\Modules\Operator\Controllers\LegDispatchController;
 use App\Modules\Operator\Controllers\ManifestController;
 use App\Modules\Operator\Controllers\ProfileController;
+use App\Modules\Operator\Controllers\ScannerLookupController;
 use App\Modules\Operator\Controllers\TrackingOpsController;
+use App\Modules\Shared\Controllers\NotificationController;
 use App\Modules\Shared\Controllers\TwoFactorResetController;
 use Illuminate\Support\Facades\Route;
 
@@ -66,9 +69,12 @@ Route::middleware(['auth:operator', 'operator.2fa.verified'])->group(function ()
         });
 
         Route::prefix('legs')->name('operator.legs.')->group(function () {
+            Route::post('/bulk-action', [BulkLegActionController::class, 'handle'])->name('bulk-action');
             Route::post('/{leg}/dispatch', [LegDispatchController::class, 'dispatch'])->name('dispatch');
             Route::post('/{leg}/handover', [LegDispatchController::class, 'handover'])->name('handover');
         });
+
+        Route::get('/scanner/lookup', [ScannerLookupController::class, 'lookup'])->name('operator.scanner.lookup');
 
         Route::prefix('bookings')->name('operator.bookings.')->group(function () {
             Route::get('/', [BookingOpsController::class, 'index'])->name('index');
@@ -142,5 +148,12 @@ Route::middleware(['auth:operator', 'operator.2fa.verified'])->group(function ()
             Route::put('/', [CountryDashboardController::class, 'updateProfile'])->name('update');
             Route::post('/duty', [CountryDashboardController::class, 'toggleDuty'])->name('duty');
         });
+    });
+
+    Route::prefix('notifications')->name('operator.notifications.')->group(function () {
+        Route::get('/', [NotificationController::class, 'index'])->name('index');
+        Route::post('/read-all', [NotificationController::class, 'markAllRead'])->name('read-all');
+        Route::post('/{id}/read', [NotificationController::class, 'markRead'])->name('read');
+        Route::put('/preferences', [NotificationController::class, 'updatePreferences'])->name('preferences');
     });
 });

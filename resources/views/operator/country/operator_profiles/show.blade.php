@@ -97,6 +97,10 @@
           </x-ui.button>
         </form>
       </x-ui.card>
+
+      <div class="mt-5">
+        <x-ui.notification-preferences-card role="operator" :user="$user" />
+      </div>
     </div>
   </div>
 </div>
