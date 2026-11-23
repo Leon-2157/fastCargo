@@ -9,10 +9,12 @@ use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Services\PayGPaymentGatewayService;
+use App\Modules\Shared\Services\RoutingEngineService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Throwable;
 
 class BookingWizard extends Component
 {
@@ -170,12 +172,14 @@ class BookingWizard extends Component
             && $this->originLat !== null
             && $this->destinationLat !== null;
         $resolvedScope = $addressesReady ? $this->resolveCurrentScope() : 'CROSS_BORDER';
+        $tierComparisons = $this->buildTierComparisons($addressesReady);
 
         return view('livewire.booking-wizard', [
             'serviceableHubCount' => Port::serviceable()->count(),
             'addressesReady' => $addressesReady,
             'regularEtaDays' => $addressesReady ? self::estimateTransitDays($resolvedScope, OpsCargoBooking::SERVICE_TIER_REGULAR) : null,
             'expressEtaDays' => $addressesReady ? self::estimateTransitDays($resolvedScope, OpsCargoBooking::SERVICE_TIER_EXPRESS) : null,
+            'tierComparisons' => $tierComparisons,
             'hsCodes' => DB::table('hs_codes')->get(),
             'previewPayload' => $this->buildPreviewPayload(),
             'hasDangerousGoods' => $this->hasDangerousGoods(),
@@ -183,5 +187,39 @@ class BookingWizard extends Component
             'step3Invoice' => $step3Invoice,
             'qrisData' => $qrisData,
         ]);
+    }
+
+    /**
+     * @return array<string, array{chain: list<array{hub: string, mode: string}>, total_idr: float}|null>
+     */
+    private function buildTierComparisons(bool $addressesReady): array
+    {
+        if (! $addressesReady) {
+            return ['REGULAR' => null, 'EXPRESS' => null];
+        }
+        $orig = Port::find($this->originPortId);
+        $dest = Port::find($this->destinationPortId);
+        if (! $orig || ! $dest) {
+            return ['REGULAR' => null, 'EXPRESS' => null];
+        }
+        $engine = app(RoutingEngineService::class);
+        $weight = max(10.0, $this->totalWeight);
+        $vol = max(0.1, $this->totalVolume);
+        $out = ['REGULAR' => null, 'EXPRESS' => null];
+
+        foreach ([OpsCargoBooking::SERVICE_TIER_REGULAR, OpsCargoBooking::SERVICE_TIER_EXPRESS] as $tier) {
+            try {
+                $plan = $engine->planRoute($orig, $dest, $tier, $tier === 'EXPRESS' ? 'GENERAL_CARGO' : ($this->cargoType ?: 'GENERAL_CARGO'), $weight, $vol, $this->originHubDistanceKm, $this->destinationHubDistanceKm, (float) ($this->declaredValue ?: 0));
+                $chain = [];
+                foreach ($plan['legs'] as $leg) {
+                    $chain[] = ['hub' => $leg['from_hub_id'].'->'.$leg['to_hub_id'], 'mode' => $leg['transport_mode']];
+                }
+                $out[$tier] = ['chain' => $chain, 'total_idr' => (float) $plan['total_fee_idr']];
+            } catch (Throwable) {
+                $out[$tier] = null;
+            }
+        }
+
+        return $out;
     }
 }

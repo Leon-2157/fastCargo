@@ -6,6 +6,8 @@ use App\Modules\Shared\Models\AdmEscrowLedger;
 use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\AdmOperatorInvitation;
 use App\Modules\Shared\Models\OpsCargoBooking;
+use App\Modules\Shared\Models\OpsIncidentEscalation;
+use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Services\CockpitMapService;
 use Illuminate\Contracts\View\View;
@@ -36,6 +38,12 @@ class DashboardController extends Controller
             ->take(5)
             ->get();
 
+        $activeShipmentsCount = OpsCargoBooking::whereNotIn('cargo_status', ['DELIVERED', 'CANCELLED'])->count();
+        $openIncidentsCount = OpsIncidentEscalation::where('approval_status', 'PENDING_REVIEW')->count();
+        $pendingHubsCount = Port::where('approval_status', Port::APPROVAL_PENDING)->count();
+        $pendingInvitations = AdmOperatorInvitation::where('status', 'PENDING_REVIEW')->latest()->take(4)->get();
+        $openIncidents = OpsIncidentEscalation::with('cargoBooking')->where('approval_status', 'PENDING_REVIEW')->latest()->take(4)->get();
+
         $mapPayload = $this->cockpitMapService->buildAdminPayload();
 
         $pageContext = [
@@ -59,6 +67,11 @@ class DashboardController extends Controller
             'pendingOperatorApplications',
             'totalEscrowLocked',
             'totalRevenueInvoiced',
+            'activeShipmentsCount',
+            'openIncidentsCount',
+            'pendingHubsCount',
+            'pendingInvitations',
+            'openIncidents',
             'recentBookings',
             'mapPayload',
             'pageContext'

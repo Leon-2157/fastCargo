@@ -178,6 +178,40 @@
       </aside>
     </div>
 
+    <div class="pointer-events-auto grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0">
+      <x-ui.card title="Hub Quality Scorecard ({{ $countryCode }})" icon="shield" padding="p-0" class="bg-surface-1/85 backdrop-blur-xl">
+        <x-ui.table dense card-mobile>
+          <x-slot:head><tr><th>Hub Station</th><th>Tier</th><th>Officers</th><th>Status</th></tr></x-slot:head>
+          @forelse($countryHubs ?? [] as $hub)
+            @php $onDuty = $hub->operatorProfiles->where('is_on_duty', true)->count(); @endphp
+            <tr>
+              <td class="font-mono text-xs font-semibold text-cyan-glow">{{ $hub->id }} &middot; {{ $hub->city }}</td>
+              <td class="text-xs text-ink-secondary">{{ str_replace('_', ' ', $hub->hub_tier) }}</td>
+              <td class="font-mono text-xs tabular-nums">{{ $onDuty }} / {{ $hub->operatorProfiles->count() }} On Duty</td>
+              <td><x-ui.badge :tone="$onDuty > 0 ? 'emerald' : 'amber'" size="xs">{{ $onDuty > 0 ? 'STAFFED' : 'ON FALLBACK' }}</x-ui.badge></td>
+            </tr>
+          @empty
+            <tr><td colspan="4" class="py-4 text-center text-xs text-ink-muted">No hubs registered in {{ $countryCode }}.</td></tr>
+          @endforelse
+        </x-ui.table>
+      </x-ui.card>
+
+      <x-ui.card title="SLA &amp; Incident Escalation Queue" icon="alert" padding="p-0" class="bg-surface-1/85 backdrop-blur-xl">
+        <x-ui.table dense card-mobile>
+          <x-slot:head><tr><th>Waybill</th><th>Type</th><th>Approval</th></tr></x-slot:head>
+          @forelse($countryIncidents ?? [] as $inc)
+            <tr>
+              <td class="font-mono text-xs font-semibold text-cyan-glow">{{ $inc->cargoBooking?->tracking_number ?? '-' }}</td>
+              <td class="text-xs text-ink-secondary">{{ str_replace('_', ' ', $inc->incident_type) }}</td>
+              <td><x-ui.badge :status="$inc->approval_status" size="xs">{{ str_replace('_', ' ', $inc->approval_status) }}</x-ui.badge></td>
+            </tr>
+          @empty
+            <tr><td colspan="3" class="py-4 text-center text-xs text-ink-muted">No SLA or incident escalations open in {{ $countryCode }}.</td></tr>
+          @endforelse
+        </x-ui.table>
+      </x-ui.card>
+    </div>
+
     <div class="pointer-events-auto min-w-0">
       @include('operator.shipment_legs.completion-reports', [
         'completedLegReports' => $completedLegReports,

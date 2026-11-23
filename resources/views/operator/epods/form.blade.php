@@ -34,7 +34,7 @@
                 <form method="POST" action="{{ route('operator.epod.store', $booking->id) }}" id="epodForm" class="space-y-5">
                     @csrf
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <x-ui.input
                             name="recipient_name"
                             label="Authorized Recipient Name"
@@ -42,6 +42,12 @@
                             placeholder="Full name of receiver"
                             :error="$errors->first('recipient_name')"
                             required
+                        />
+                        <x-ui.select
+                            name="recipient_relation"
+                            label="Recipient Relationship"
+                            :options="['CONSIGNEE' => 'Receiver / Consignee', 'WAREHOUSE' => 'Warehouse Staff', 'FAMILY' => 'Family / Representative', 'SECURITY' => 'Security Desk']"
+                            :selected="old('recipient_relation', 'CONSIGNEE')"
                         />
                         <x-ui.input
                             name="recipient_phone"
@@ -121,6 +127,17 @@
                         </div>
                         <input type="hidden" name="signature_data" id="signatureData">
                         <p class="text-xs text-ink-muted">Sign with finger or stylus on touchscreen devices, or mouse pointer on desktop.</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center rounded-xl border border-border-subtle bg-surface-0/60 p-3 text-xs">
+                        <div>
+                            <label for="epodPhotoInput" class="fc-label mb-1">Optional Handover Photo</label>
+                            <input id="epodPhotoInput" type="file" name="photo" accept="image/*" class="fc-input min-h-[44px] text-xs" />
+                        </div>
+                        <div class="font-mono text-ink-muted">
+                            <div>Timestamp: <span class="text-ink-primary">{{ now()->format('d M Y H:i T') }}</span></div>
+                            <div>Waybill: <span class="text-cyan-glow">{{ $booking->tracking_number }}</span> ({{ number_format((float) $booking->total_weight_kg, 1) }} kg)</div>
+                        </div>
                     </div>
 
                     <x-ui.button type="submit" variant="emerald" size="lg" icon="check">

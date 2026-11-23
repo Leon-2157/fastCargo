@@ -5,6 +5,7 @@ namespace App\Modules\Operator\Controllers;
 use App\Modules\Operator\Services\OperatorMapService;
 use App\Modules\Shared\Models\AdmOperatorInvitation;
 use App\Modules\Shared\Models\OpsCargoBooking;
+use App\Modules\Shared\Models\OpsIncidentEscalation;
 use App\Modules\Shared\Models\OpsOperatorProfile;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\Port;
@@ -73,6 +74,19 @@ class CountryDashboardController extends Controller
             'fallback_queue' => $fallbackQueueCount,
         ];
 
+        $countryHubs = Port::with(['operatorProfiles' => fn ($q) => $q->where('scope_level', OpsOperatorProfile::SCOPE_HUB_OPERATOR)->with('user:id,name')])
+            ->where('country_code', $countryCode)
+            ->activeApproved()
+            ->orderBy('hub_tier')
+            ->take(8)
+            ->get();
+
+        $countryIncidents = OpsIncidentEscalation::with(['cargoBooking', 'reporterOperator.user:id,name'])
+            ->whereHas('cargoBooking', fn ($q) => $q->forOperatorCountry($profile))
+            ->latest()
+            ->take(8)
+            ->get();
+
         return view('operator.country.dashboard', [
             'role' => 'operator',
             'user' => $user,
@@ -85,6 +99,8 @@ class CountryDashboardController extends Controller
             'fallbackQueueCount' => $fallbackQueueCount,
             'countryActiveShipments' => $countryActiveShipments,
             'completedLegReports' => $completedLegReports,
+            'countryHubs' => $countryHubs,
+            'countryIncidents' => $countryIncidents,
             'mapPayload' => $mapPayload,
             'pageContext' => $pageContext,
         ]);

@@ -64,19 +64,34 @@
                         <input type="radio" class="peer sr-only" name="serviceTier" id="tierRegular"
                             value="REGULAR" wire:model.live="serviceTier" @disabled(!$addressesReady)>
                         <label for="tierRegular"
-                            class="flex min-h-[56px] w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface-0/80 px-4 py-3 text-left transition hover:border-cyan-glow/50 hover:bg-surface-2/80 peer-checked:border-cyan-glow peer-checked:bg-cyan-glow/12 peer-checked:shadow-glow-cyan peer-focus-visible:ring-2 peer-focus-visible:ring-cyan-glow peer-disabled:cursor-not-allowed peer-disabled:opacity-50">
-                            <div class="min-w-0">
-                                <div class="flex items-center gap-2 font-display text-sm font-semibold text-ink-primary">
-                                    <x-icon name="ship" :size="16" class="text-cyan-glow" />
-                                    <span>REGULAR</span>
+                            class="flex flex-col gap-2 w-full cursor-pointer rounded-xl border border-border-subtle bg-surface-0/80 px-4 py-3 text-left transition hover:border-cyan-glow/50 hover:bg-surface-2/80 peer-checked:border-cyan-glow peer-checked:bg-cyan-glow/12 peer-checked:shadow-glow-cyan peer-focus-visible:ring-2 peer-focus-visible:ring-cyan-glow peer-disabled:cursor-not-allowed peer-disabled:opacity-50">
+                            <div class="flex w-full items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-2 font-display text-sm font-semibold text-ink-primary">
+                                        <x-icon name="ship" :size="16" class="text-cyan-glow" />
+                                        <span>REGULAR</span>
+                                    </div>
+                                    <p class="mt-0.5 text-xs text-ink-muted">Land &amp; Sea Consolidation (General, Reefer &amp; DG)</p>
                                 </div>
-                                <p class="mt-0.5 text-xs text-ink-muted">
-                                    Land &amp; Sea Consolidation (General, Reefer &amp; DG)
-                                </p>
+                                <div class="text-right shrink-0">
+                                    <div class="font-mono tabular-nums text-xs font-semibold text-cyan-glow">
+                                        {{ $regularEtaDays !== null ? 'Est. ~' . $regularEtaDays . ' ' . ($regularEtaDays === 1 ? 'Day' : 'Days') : 'Est. -- Days' }}
+                                    </div>
+                                    @if(!empty($tierComparisons['REGULAR']))
+                                        <div class="font-mono tabular-nums text-[11px] text-ink-secondary">
+                                            Est. IDR {{ number_format($tierComparisons['REGULAR']['total_idr'], 0, ',', '.') }}
+                                        </div>
+                                    @endif
+                                </div>
                             </div>
-                            <span class="shrink-0 font-mono tabular-nums text-xs font-semibold text-cyan-glow whitespace-nowrap">
-                                {{ $regularEtaDays !== null ? 'Est. ~' . $regularEtaDays . ' ' . ($regularEtaDays === 1 ? 'Day' : 'Days') : 'Est. -- Days' }}
-                            </span>
+                            @if(!empty($tierComparisons['REGULAR']['chain']))
+                                <div class="flex flex-wrap items-center gap-1 pt-1 border-t border-border-subtle text-[10px] font-mono text-ink-secondary">
+                                    @foreach($tierComparisons['REGULAR']['chain'] as $step)
+                                        <span class="rounded bg-surface-2 px-1.5 py-0.5 text-cyan-glow">{{ $step['mode'] }}: {{ $step['hub'] }}</span>
+                                        @if(!$loop->last)<span aria-hidden="true">&rarr;</span>@endif
+                                    @endforeach
+                                </div>
+                            @endif
                         </label>
                     </div>
 
@@ -84,24 +99,37 @@
                         <input type="radio" class="peer sr-only" name="serviceTier" id="tierExpress"
                             value="EXPRESS" wire:model.live="serviceTier" @disabled(!$addressesReady || $hasDangerousGoods)>
                         <label for="tierExpress"
-                            class="flex min-h-[56px] w-full cursor-pointer items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface-0/80 px-4 py-3 text-left transition hover:border-indigo-glow/50 hover:bg-surface-2/80 peer-checked:border-indigo-glow peer-checked:bg-indigo-glow/12 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-glow peer-disabled:cursor-not-allowed peer-disabled:opacity-50">
-                            <div class="min-w-0">
-                                <div class="flex items-center gap-2 font-display text-sm font-semibold text-ink-primary">
-                                    <x-icon name="plane" :size="16" class="text-indigo-glow" />
-                                    <span>EXPRESS</span>
+                            class="flex flex-col gap-2 w-full cursor-pointer rounded-xl border border-border-subtle bg-surface-0/80 px-4 py-3 text-left transition hover:border-indigo-glow/50 hover:bg-surface-2/80 peer-checked:border-indigo-glow peer-checked:bg-indigo-glow/12 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-glow peer-disabled:cursor-not-allowed peer-disabled:opacity-50">
+                            <div class="flex w-full items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-2 font-display text-sm font-semibold text-ink-primary">
+                                        <x-icon name="plane" :size="16" class="text-indigo-glow" />
+                                        <span>EXPRESS</span>
+                                    </div>
+                                    <p class="mt-0.5 text-xs text-ink-muted">Air Priority Corridor (Max 2,000 kg, Non-DG)</p>
+                                    @if ($hasDangerousGoods)
+                                        <p class="mt-1 text-xs font-semibold text-crimson-glow">Locked: Dangerous Goods require REGULAR sea/land linehaul.</p>
+                                    @endif
                                 </div>
-                                <p class="mt-0.5 text-xs text-ink-muted">
-                                    Air Priority Corridor (Max 2,000 kg, Non-DG)
-                                </p>
-                                @if ($hasDangerousGoods)
-                                    <p class="mt-1 text-xs font-semibold text-crimson-glow">
-                                        Locked: Dangerous Goods require REGULAR sea/land linehaul.
-                                    </p>
-                                @endif
+                                <div class="text-right shrink-0">
+                                    <div class="font-mono tabular-nums text-xs font-semibold text-indigo-glow">
+                                        {{ $expressEtaDays !== null ? 'Est. ~' . $expressEtaDays . ' ' . ($expressEtaDays === 1 ? 'Day' : 'Days') : 'Est. -- Days' }}
+                                    </div>
+                                    @if(!empty($tierComparisons['EXPRESS']))
+                                        <div class="font-mono tabular-nums text-[11px] text-ink-secondary">
+                                            Est. IDR {{ number_format($tierComparisons['EXPRESS']['total_idr'], 0, ',', '.') }}
+                                        </div>
+                                    @endif
+                                </div>
                             </div>
-                            <span class="shrink-0 font-mono tabular-nums text-xs font-semibold text-indigo-glow whitespace-nowrap">
-                                {{ $expressEtaDays !== null ? 'Est. ~' . $expressEtaDays . ' ' . ($expressEtaDays === 1 ? 'Day' : 'Days') : 'Est. -- Days' }}
-                            </span>
+                            @if(!empty($tierComparisons['EXPRESS']['chain']))
+                                <div class="flex flex-wrap items-center gap-1 pt-1 border-t border-border-subtle text-[10px] font-mono text-ink-secondary">
+                                    @foreach($tierComparisons['EXPRESS']['chain'] as $step)
+                                        <span class="rounded bg-surface-2 px-1.5 py-0.5 text-indigo-glow">{{ $step['mode'] }}: {{ $step['hub'] }}</span>
+                                        @if(!$loop->last)<span aria-hidden="true">&rarr;</span>@endif
+                                    @endforeach
+                                </div>
+                            @endif
                         </label>
                     </div>
                 </div>

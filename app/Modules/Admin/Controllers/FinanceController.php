@@ -4,6 +4,8 @@ namespace App\Modules\Admin\Controllers;
 
 use App\Modules\Shared\Models\AdmEscrowLedger;
 use App\Modules\Shared\Models\AdmInvoice;
+use App\Modules\Shared\Models\AdmLegPayout;
+use App\Modules\Shared\Models\AdmRevenueSplit;
 use App\Modules\Shared\Models\PaymentTransaction;
 use App\Modules\Shared\Services\AuditLogService;
 use App\Modules\Shared\Services\EscrowSettlementService;
@@ -42,6 +44,10 @@ class FinanceController extends Controller
             ->take(10)
             ->get();
 
+        $escrowLedgers = AdmEscrowLedger::with(['cargoBooking.shipper'])->latest()->take(15)->get();
+        $legPayouts = AdmLegPayout::with(['cargoBooking', 'shipmentLeg', 'operatorProfile.user'])->latest()->take(15)->get();
+        $revenueSplits = AdmRevenueSplit::with(['cargoBooking'])->latest()->take(15)->get();
+
         return view('admin.escrow_ledgers.index', [
             'role' => 'admin',
             'totalPaid' => $totalPaid,
@@ -53,6 +59,9 @@ class FinanceController extends Controller
             'operatorPool' => $operatorPool,
             'portDues' => $portDues,
             'recentTransactions' => $recentTransactions,
+            'escrowLedgers' => $escrowLedgers,
+            'legPayouts' => $legPayouts,
+            'revenueSplits' => $revenueSplits,
         ]);
     }
 

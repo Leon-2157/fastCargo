@@ -1,17 +1,24 @@
 @extends('layouts.dashboard')
 
-@section('title', 'My Cargo Bookings')
+@section('title', 'My Shipments')
 
 @section('content')
 @php
-    $activeStatus = request('status');
-    $isAllActive = !$activeStatus || $activeStatus === 'ALL';
+    $activeStatus = strtoupper((string) request('status', 'ALL'));
+    $pills = [
+        ['key' => 'ALL', 'label' => 'All', 'count' => $counts['total']],
+        ['key' => 'UNPAID', 'label' => 'Unpaid', 'count' => $counts['unpaid']],
+        ['key' => 'ACTIVE_TRANSIT', 'label' => 'Active Transit', 'count' => $counts['in_transit']],
+        ['key' => 'CUSTOMS_HOLD', 'label' => 'Customs Hold', 'count' => $counts['customs_hold']],
+        ['key' => 'DELIVERED', 'label' => 'Delivered', 'count' => $counts['delivered']],
+        ['key' => 'CANCELLED', 'label' => 'Cancelled', 'count' => $counts['cancelled']],
+    ];
 @endphp
 
 <div class="space-y-5 min-w-0">
     <x-layout.page-header
-        title="My Cargo Bookings"
-        subtitle="Manage registered ASEAN consignments, multi-leg corridors, and active shipping status."
+        title="My Shipments"
+        subtitle="Filter ASEAN consignments, inspect multi-leg progress, and jump to payment or live telemetry."
         :badge="$counts['total'] . ' Total'"
         badge-tone="cyan"
     >
@@ -22,80 +29,46 @@
         </x-slot:actions>
     </x-layout.page-header>
 
-    {{-- Quick Metric Filters --}}
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <x-ui.kpi
-            label="Total Bookings"
-            :value="$counts['total']"
-            icon="box"
-            tone="cyan"
-            :href="route('customer.bookings.index')"
-            class="{{ $isAllActive ? 'ring-1 ring-cyan-glow/60 border-cyan-glow/50 bg-surface-2/85' : '' }}"
-        />
-        <x-ui.kpi
-            label="Booked / Ready"
-            :value="$counts['booked']"
-            icon="clipboard"
-            tone="indigo"
-            :href="route('customer.bookings.index', ['status' => 'BOOKED'])"
-            class="{{ $activeStatus === 'BOOKED' ? 'ring-1 ring-indigo-glow/60 border-indigo-glow/50 bg-surface-2/85' : '' }}"
-        />
-        <x-ui.kpi
-            label="In Transit / Sailing"
-            :value="$counts['in_transit']"
-            icon="ship"
-            tone="amber"
-            :href="route('customer.bookings.index', ['status' => 'SAILING'])"
-            class="{{ $activeStatus === 'SAILING' ? 'ring-1 ring-amber-glow/60 border-amber-glow/50 bg-surface-2/85' : '' }}"
-        />
-        <x-ui.kpi
-            label="Delivered"
-            :value="$counts['delivered']"
-            icon="check"
-            tone="emerald"
-            :href="route('customer.bookings.index', ['status' => 'DELIVERED'])"
-            class="{{ $activeStatus === 'DELIVERED' ? 'ring-1 ring-emerald-glow/60 border-emerald-glow/50 bg-surface-2/85' : '' }}"
-        />
+    <div class="flex flex-wrap items-center gap-2" role="navigation" aria-label="Filter shipments by status">
+        @foreach ($pills as $pill)
+            @php $isActive = $activeStatus === $pill['key']; @endphp
+            <a href="{{ route('customer.bookings.index', array_filter(['status' => $pill['key'] === 'ALL' ? null : $pill['key'], 'search' => request('search')])) }}"
+                class="min-h-[44px] inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition {{ $isActive ? 'border-cyan-glow bg-cyan-glow/15 text-cyan-glow shadow-glow-cyan' : 'border-border-hairline bg-surface-1 text-ink-secondary hover:text-ink-primary' }}">
+                <span>{{ $pill['label'] }}</span>
+                <span class="rounded-full bg-surface-0/80 px-2 py-0.5 font-mono text-[11px] tabular-nums">{{ $pill['count'] }}</span>
+            </a>
+        @endforeach
     </div>
 
-    {{-- Consignment Table Card --}}
     <x-ui.card title="All Registered Consignments" icon="route" padding="p-4 sm:p-5">
         <x-slot:actions>
             <form method="GET" action="{{ route('customer.bookings.index') }}" class="flex items-center gap-2 w-full sm:max-w-xs">
-                @if ($activeStatus && $activeStatus !== 'ALL')
+                @if ($activeStatus !== 'ALL')
                     <input type="hidden" name="status" value="{{ $activeStatus }}">
                 @endif
                 <label for="bookingSearchInput" class="sr-only">Search tracking number</label>
                 <input id="bookingSearchInput" type="text" name="search" value="{{ request('search') }}"
-                    class="fc-input min-h-[44px] font-mono text-xs"
-                    placeholder="Search tracking #...">
+                    class="fc-input min-h-[44px] font-mono text-xs" placeholder="Search waybill #...">
                 <x-ui.button type="submit" variant="secondary" size="sm" icon="search" aria-label="Search bookings" />
             </form>
         </x-slot:actions>
 
         @if ($bookings->isEmpty())
-            <x-ui.empty-state
-                icon="box"
-                title="No cargo bookings found"
-                description="No cargo bookings found for the selected filter."
-            >
+            <x-ui.empty-state icon="box" title="No cargo bookings found" description="No consignments match the active filter.">
                 <x-slot:actions>
-                    <x-ui.button :href="route('customer.bookings.create')" variant="primary" size="sm" icon="plus">
-                        Create First Consignment
-                    </x-ui.button>
+                    <x-ui.button :href="route('customer.bookings.create')" variant="primary" size="sm" icon="plus">Create First Consignment</x-ui.button>
                 </x-slot:actions>
             </x-ui.empty-state>
         @else
             <x-ui.table :card-mobile="true">
                 <x-slot:head>
                     <tr>
-                        <th>Tracking Resi</th>
-                        <th>Corridor (Route)</th>
-                        <th>Type</th>
-                        <th>Total Load</th>
-                        <th>Declared Value</th>
-                        <th>Status</th>
-                        <th class="text-right">Action</th>
+                        <th>Waybill &amp; Date</th>
+                        <th>Route</th>
+                        <th>Tier / Mode</th>
+                        <th>Status &amp; Leg</th>
+                        <th>Total</th>
+                        <th class="text-right">Quick Actions</th>
                     </tr>
                 </x-slot:head>
 
@@ -103,70 +76,52 @@
                     @php
                         $originHubId = $booking->route?->origin_port_id ?? $booking->origin_hub_id ?? '-';
                         $destHubId = $booking->route?->destination_port_id ?? $booking->destination_hub_id ?? '-';
-                        $originCity = $booking->route?->originPort?->city ?? $booking->originHub?->city ?? 'Origin Hub';
-                        $destCity = $booking->route?->destinationPort?->city ?? $booking->destinationHub?->city ?? 'Destination Hub';
-                        $corridorMode = $booking->route?->transport_mode ?? ($booking->service_tier === 'EXPRESS' ? 'AIR / EXPRESS' : 'MULTI-LEG');
-                        $statusTone = match ($booking->cargo_status) {
-                            'BOOKED', 'SAILING', 'IN_TRANSIT' => 'cyan',
-                            'GATE_IN' => 'indigo',
-                            'CUSTOMS_INSPECTION' => 'amber',
-                            'DELIVERED' => 'emerald',
-                            'CANCELLED' => 'crimson',
-                            default => 'slate',
-                        };
+                        $totalLegs = $booking->shipmentLegs->count();
+                        $doneLegs = $booking->shipmentLegs->where('status', 'COMPLETED')->count();
+                        $inv = $booking->invoices->first();
                     @endphp
                     <tr>
                         <td>
-                            <a href="{{ route('customer.bookings.show', $booking->id) }}"
-                                class="inline-flex min-h-[44px] sm:min-h-0 items-center font-mono text-sm font-bold text-cyan-glow hover:underline tabular-nums">
+                            <a href="{{ route('customer.bookings.show', $booking->id) }}" class="inline-flex min-h-[44px] sm:min-h-0 items-center font-mono text-sm font-bold text-cyan-glow hover:underline tabular-nums">
                                 {{ $booking->tracking_number }}
                             </a>
                             <div class="text-xs text-ink-muted font-mono">{{ $booking->created_at->format('d M Y, H:i') }}</div>
                         </td>
                         <td>
-                            <div class="flex flex-wrap items-center gap-1.5 font-mono text-xs">
+                            <div class="flex items-center gap-1.5 font-mono text-xs">
                                 <x-ui.badge tone="slate" size="xs">{{ $originHubId }}</x-ui.badge>
-                                <i class="fas fa-arrow-right text-ink-muted text-[10px]" aria-hidden="true"></i>
+                                <span aria-hidden="true">&rarr;</span>
                                 <x-ui.badge tone="cyan" size="xs">{{ $destHubId }}</x-ui.badge>
                             </div>
-                            <div class="mt-0.5 text-xs text-ink-muted">
-                                {{ $originCity }} to {{ $destCity }} ({{ $corridorMode }})
-                            </div>
                         </td>
                         <td>
-                            <x-ui.badge tone="slate" size="xs">
-                                {{ str_replace('_', ' ', $booking->booking_type ?? $booking->service_tier ?? 'STANDARD') }}
+                            <x-ui.badge :tone="$booking->service_tier === 'EXPRESS' ? 'indigo' : 'cyan'" size="xs">
+                                {{ $booking->service_tier ?: 'REGULAR' }}
                             </x-ui.badge>
                         </td>
                         <td>
-                            <div class="font-mono tabular-nums font-semibold text-ink-primary">
-                                {{ number_format($booking->total_weight_kg, 1) }} kg
-                            </div>
-                            <div class="font-mono tabular-nums text-xs text-ink-muted">
-                                {{ number_format($booking->total_volume_cbm, 3) }} cbm
-                            </div>
+                            <x-ui.badge :status="$booking->cargo_status" size="xs" dot>{{ str_replace('_', ' ', $booking->cargo_status) }}</x-ui.badge>
+                            @if ($totalLegs > 0)
+                                <div class="mt-1 font-mono text-[11px] text-ink-muted tabular-nums">Leg {{ min($totalLegs, $doneLegs + 1) }}/{{ $totalLegs }}</div>
+                            @endif
                         </td>
                         <td class="font-mono tabular-nums font-semibold text-ink-primary whitespace-nowrap">
-                            IDR {{ number_format($booking->declared_goods_value, 0, ',', '.') }}
-                        </td>
-                        <td>
-                            <x-ui.badge :tone="$statusTone" size="sm" :dot="true">
-                                {{ str_replace('_', ' ', $booking->cargo_status) }}
-                            </x-ui.badge>
+                            IDR {{ number_format((float) ($inv?->total_invoice_amount ?? $booking->declared_goods_value), 0, ',', '.') }}
                         </td>
                         <td class="text-right">
-                            <x-ui.button :href="route('customer.bookings.show', $booking->id)" variant="secondary" size="sm">
-                                <i class="fas fa-eye text-xs" aria-hidden="true"></i>
-                                <span>Inspect</span>
-                            </x-ui.button>
+                            <div class="inline-flex items-center justify-end gap-1.5">
+                                @if ($inv && $inv->payment_status !== 'PAID_SETTLED' && $booking->cargo_status !== 'CANCELLED')
+                                    <x-ui.button :href="route('customer.invoices.show', $inv->id)" variant="primary" size="sm">Pay</x-ui.button>
+                                @endif
+                                <x-ui.button :href="route('customer.tracking.show', $booking->id)" variant="secondary" size="sm" icon="map">Track</x-ui.button>
+                                <x-ui.button :href="route('customer.bookings.show', $booking->id)" variant="secondary" size="sm">Detail</x-ui.button>
+                            </div>
                         </td>
                     </tr>
                 @endforeach
 
                 @if ($bookings->hasPages())
-                    <x-slot:pagination>
-                        {{ $bookings->links() }}
-                    </x-slot:pagination>
+                    <x-slot:pagination>{{ $bookings->links() }}</x-slot:pagination>
                 @endif
             </x-ui.table>
         @endif

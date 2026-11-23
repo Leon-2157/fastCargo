@@ -19,28 +19,27 @@
   <x-ui.card title="All Registered Users" icon="users" padding="p-4 sm:p-5">
     <x-slot:actions>
       <div class="flex flex-wrap items-center gap-2">
-        <form method="GET" action="{{ route('admin.users.index') }}" class="flex items-center gap-2">
+        <form method="GET" action="{{ route('admin.users.index') }}" class="flex flex-wrap items-center gap-2">
           @if($activeRole)
             <input type="hidden" name="role" value="{{ $activeRole }}">
           @endif
           <label for="user_search" class="sr-only">Search users by name, email, or phone</label>
-          <input
-            type="text"
-            id="user_search"
-            name="search"
-            value="{{ request('search') }}"
-            class="fc-input min-h-[44px] w-48 sm:w-60 text-xs"
-            placeholder="Search name, email, phone..."
-          >
+          <input type="text" id="user_search" name="search" value="{{ request('search') }}"
+            class="fc-input min-h-[44px] w-44 sm:w-52 text-xs" placeholder="Search name, email, phone...">
+          <select name="status" class="fc-select min-h-[44px] w-auto text-xs" aria-label="Filter by status">
+            <option value="ALL">All Status</option>
+            @foreach(['ACTIVE', 'SUSPENDED', 'BLACKLISTED'] as $st)
+              <option value="{{ $st }}" @selected(request('status') === $st)>{{ $st }}</option>
+            @endforeach
+          </select>
+          <select name="two_factor" class="fc-select min-h-[44px] w-auto text-xs" aria-label="Filter by 2FA">
+            <option value="">All 2FA</option>
+            <option value="enabled" @selected(request('two_factor') === 'enabled')>2FA Active</option>
+            <option value="disabled" @selected(request('two_factor') === 'disabled')>2FA Disabled</option>
+          </select>
           <x-ui.button type="submit" variant="primary" size="sm" icon="search" aria-label="Search users" />
-          @if(request('search'))
-            <x-ui.button
-              :href="route('admin.users.index', ['role' => $activeRole])"
-              variant="secondary"
-              size="sm"
-              icon="close"
-              aria-label="Clear search"
-            />
+          @if(request('search') || request('status') || request('two_factor'))
+            <x-ui.button :href="route('admin.users.index', ['role' => $activeRole])" variant="secondary" size="sm" icon="close" aria-label="Clear search" />
           @endif
         </form>
 

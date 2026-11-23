@@ -1,115 +1,121 @@
 @extends('layouts.dashboard')
 
-@section('title', 'Financial Cockpit & Revenue Splits')
+@section('title', 'Financial Command Center')
 
 @section('content')
 <div class="space-y-5 min-w-0">
   <x-layout.page-header
-    title="Financial Cockpit &amp; Settlement Pools"
-    subtitle="Platform take rates, operator disbursements, and QRIS settlement volume."
+    title="Financial Command Center"
+    subtitle="Escrow ledgers, operator leg payouts, and revenue split settlement pools."
   >
     <x-slot:actions>
       <x-ui.button :href="route('admin.finance.escrow')" variant="primary" size="sm" icon="shield">
-        Inspect Escrow Ledger
+        Full Escrow Console
       </x-ui.button>
     </x-slot:actions>
   </x-layout.page-header>
 
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-    <x-ui.kpi
-      label="Gross Freight Invoiced"
-      :value="'IDR ' . number_format($totalPaid + $totalUnpaid, 0, ',', '.')"
-      icon="file"
-      tone="cyan"
-    />
-    <x-ui.kpi
-      label="Settled Net Profit (12%)"
-      :value="'IDR ' . number_format($platformCut, 0, ',', '.')"
-      icon="check"
-      tone="emerald"
-    />
-    <x-ui.kpi
-      label="Operator Haulage Pool (78%)"
-      :value="'IDR ' . number_format($operatorPool, 0, ',', '.')"
-      icon="ship"
-      tone="amber"
-    />
-    <x-ui.kpi
-      label="Tax &amp; Port Dues (10%)"
-      :value="'IDR ' . number_format($portDues, 0, ',', '.')"
-      icon="globe"
-      tone="indigo"
-    />
+    <x-ui.kpi label="Gross Freight Invoiced" :value="'IDR ' . number_format($totalPaid + $totalUnpaid, 0, ',', '.')" icon="file" tone="cyan" />
+    <x-ui.kpi label="Settled Net Profit (12%)" :value="'IDR ' . number_format($platformCut, 0, ',', '.')" icon="check" tone="emerald" />
+    <x-ui.kpi label="Operator Haulage Pool (78%)" :value="'IDR ' . number_format($operatorPool, 0, ',', '.')" icon="ship" tone="amber" />
+    <x-ui.kpi label="Tax &amp; Port Dues (10%)" :value="'IDR ' . number_format($portDues, 0, ',', '.')" icon="globe" tone="indigo" />
   </div>
 
   @if(($totalRefunded ?? 0) > 0 || ($totalDemurrage ?? 0) > 0)
     <x-ui.alert type="info" title="Dispute Refunds &amp; Demurrage" :dismissible="false">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <span class="tabular-nums">
-          Customer Refunds Issued:
-          <strong class="font-mono text-ink-primary">IDR {{ number_format((float) $totalRefunded, 0, ',', '.') }}</strong>
-          &bull; Authorized Hub Demurrage:
-          <strong class="font-mono text-ink-primary">IDR {{ number_format((float) $totalDemurrage, 0, ',', '.') }}</strong>
-        </span>
-        <x-ui.button :href="route('admin.finance.escrow')" variant="secondary" size="sm">
-          Inspect Ledger
-        </x-ui.button>
-      </div>
+      <span class="tabular-nums">
+        Refunds Issued: <strong class="font-mono text-ink-primary">IDR {{ number_format((float) $totalRefunded, 0, ',', '.') }}</strong>
+        &bull; Hub Demurrage: <strong class="font-mono text-ink-primary">IDR {{ number_format((float) $totalDemurrage, 0, ',', '.') }}</strong>
+      </span>
     </x-ui.alert>
   @endif
 
-  <x-ui.card title="Recent Gateway Transactions" icon="clipboard" padding="p-0">
-    @if($recentTransactions->isEmpty())
-      <div class="p-6">
-        <x-ui.empty-state
-          icon="file"
-          title="No recent payment transactions"
-          description="No recent payment transactions recorded."
-        />
-      </div>
-    @else
-      <x-ui.table card-mobile>
-        <x-slot:head>
-          <tr>
-            <th>Transaction Ref</th>
-            <th>Gateway</th>
-            <th>Channel</th>
-            <th>Settled Amount</th>
-            <th>Status</th>
-            <th>Paid Timestamp</th>
-          </tr>
-        </x-slot:head>
+  <div class="flex flex-wrap gap-2 border-b border-border-subtle pb-3" role="tablist" aria-label="Financial Command Tabs">
+    @foreach (['escrow' => 'Escrow Ledger', 'payouts' => 'Leg Payouts & Disbursement', 'splits' => 'Revenue Split & Credit Wallet'] as $k => $lbl)
+      <button type="button" role="tab" data-fin-tab="{{ $k }}" aria-selected="{{ $k === 'escrow' ? 'true' : 'false' }}"
+        class="min-h-[44px] rounded-xl border px-4 py-2 text-xs font-semibold cursor-pointer transition {{ $k === 'escrow' ? 'border-cyan-glow bg-cyan-glow/15 text-cyan-glow' : 'border-border-hairline bg-surface-1 text-ink-secondary hover:text-ink-primary' }}">
+        {{ $lbl }}
+      </button>
+    @endforeach
+  </div>
 
-        @foreach($recentTransactions as $tx)
-          @php
-            $txTone = match(true) {
-              in_array($tx->payment_status, ['SETTLEMENT', 'SETTLED', 'PAID_SETTLED'], true) => 'emerald',
-              $tx->payment_status === 'REFUNDED' => 'cyan',
-              $tx->payment_status === 'PENDING' => 'amber',
-              default => 'slate',
-            };
-          @endphp
+  <div data-fin-panel="escrow">
+    <x-ui.card title="Escrow Ledgers &amp; Gateway Transactions" icon="shield" padding="p-0">
+      <x-ui.table card-mobile>
+        <x-slot:head><tr><th>Waybill</th><th>Shipper</th><th>Total Held</th><th>Milestones</th><th>Status</th></tr></x-slot:head>
+        @forelse($escrowLedgers ?? [] as $el)
           <tr>
-            <td class="font-mono text-xs font-semibold text-cyan-glow">{{ $tx->transaction_ref }}</td>
-            <td>
-              <x-ui.badge tone="slate" size="xs">{{ $tx->payment_gateway }}</x-ui.badge>
-            </td>
-            <td>
-              <x-ui.badge tone="indigo" size="xs">{{ $tx->payment_channel }}</x-ui.badge>
-            </td>
-            <td class="font-mono font-semibold text-ink-primary tabular-nums whitespace-nowrap">
-              IDR {{ number_format($tx->amount, 0, ',', '.') }}
-            </td>
-            <td>
-              <x-ui.badge :tone="$txTone" size="xs" dot>{{ $tx->payment_status }}</x-ui.badge>
-            </td>
-            <td class="font-mono text-xs text-ink-muted tabular-nums">
-              {{ $tx->paid_at ? \Carbon\Carbon::parse($tx->paid_at)->format('d M Y, H:i T') : '—' }}
-            </td>
+            <td class="font-mono text-xs font-semibold text-cyan-glow">{{ $el->cargoBooking?->tracking_number ?? '-' }}</td>
+            <td class="text-xs">{{ $el->cargoBooking?->shipper?->name ?? 'Shipper' }}</td>
+            <td class="font-mono tabular-nums font-semibold">IDR {{ number_format((float) $el->total_paid_amount, 0, ',', '.') }}</td>
+            <td class="text-xs font-mono">{{ ($el->milestone_1_released_at ? 'M1 ' : '') . ($el->milestone_2_released_at ? 'M2 ' : '') . ($el->milestone_3_released_at ? 'M3' : '') ?: 'HELD' }}</td>
+            <td><x-ui.badge :status="$el->escrow_status" size="xs">{{ str_replace('_', ' ', $el->escrow_status) }}</x-ui.badge></td>
           </tr>
-        @endforeach
+        @empty
+          <tr><td colspan="5" class="py-5 text-center text-xs text-ink-muted">No escrow ledgers recorded yet.</td></tr>
+        @endforelse
       </x-ui.table>
-    @endif
-  </x-ui.card>
+    </x-ui.card>
+  </div>
+
+  <div data-fin-panel="payouts" class="hidden">
+    <x-ui.card title="Leg Payouts &amp; Operator Disbursements" icon="ship" padding="p-0">
+      <x-ui.table card-mobile>
+        <x-slot:head><tr><th>Waybill</th><th>Leg</th><th>Operator</th><th>Payout (IDR)</th><th>Status</th></tr></x-slot:head>
+        @forelse($legPayouts ?? [] as $lp)
+          <tr>
+            <td class="font-mono text-xs font-semibold text-cyan-glow">{{ $lp->cargoBooking?->tracking_number ?? '-' }}</td>
+            <td class="text-xs font-mono">Leg #{{ $lp->shipmentLeg?->sequence_order ?? '-' }} ({{ $lp->shipmentLeg?->transport_mode ?? '-' }})</td>
+            <td class="text-xs">{{ $lp->operatorProfile?->user?->name ?? 'Assigned Officer' }}</td>
+            <td class="font-mono tabular-nums font-semibold">IDR {{ number_format((float) $lp->payout_amount_idr, 0, ',', '.') }}</td>
+            <td><x-ui.badge :status="$lp->payout_status ?? 'PENDING'" size="xs">{{ $lp->payout_status ?? 'PENDING' }}</x-ui.badge></td>
+          </tr>
+        @empty
+          <tr><td colspan="5" class="py-5 text-center text-xs text-ink-muted">No leg payouts allocated yet.</td></tr>
+        @endforelse
+      </x-ui.table>
+    </x-ui.card>
+  </div>
+
+  <div data-fin-panel="splits" class="hidden space-y-5">
+    <x-ui.card title="Revenue Split Ledger (78% / 12% / 10%)" icon="clipboard" padding="p-0">
+      <x-ui.table card-mobile>
+        <x-slot:head><tr><th>Waybill</th><th>Gross (IDR)</th><th>Operator (78%)</th><th>Platform (12%)</th><th>Tax/Port (10%)</th></tr></x-slot:head>
+        @forelse($revenueSplits ?? [] as $rs)
+          <tr>
+            <td class="font-mono text-xs font-semibold text-cyan-glow">{{ $rs->cargoBooking?->tracking_number ?? '-' }}</td>
+            <td class="font-mono tabular-nums">IDR {{ number_format((float) $rs->gross_amount, 0, ',', '.') }}</td>
+            <td class="font-mono tabular-nums text-amber-glow">IDR {{ number_format((float) $rs->operator_share_amount, 0, ',', '.') }}</td>
+            <td class="font-mono tabular-nums text-emerald-glow">IDR {{ number_format((float) $rs->platform_fee_amount, 0, ',', '.') }}</td>
+            <td class="font-mono tabular-nums text-indigo-glow">IDR {{ number_format((float) ($rs->tax_port_dues_amount ?? 0), 0, ',', '.') }}</td>
+          </tr>
+        @empty
+          <tr><td colspan="5" class="py-5 text-center text-xs text-ink-muted">No settled revenue splits yet.</td></tr>
+        @endforelse
+      </x-ui.table>
+    </x-ui.card>
+  </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+  (function () {
+    const tabs = document.querySelectorAll('[data-fin-tab]');
+    const panels = document.querySelectorAll('[data-fin-panel]');
+    tabs.forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        const key = tab.getAttribute('data-fin-tab');
+        tabs.forEach(function (t) {
+          const on = t.getAttribute('data-fin-tab') === key;
+          t.setAttribute('aria-selected', String(on));
+          t.className = 'min-h-[44px] rounded-xl border px-4 py-2 text-xs font-semibold cursor-pointer transition ' +
+            (on ? 'border-cyan-glow bg-cyan-glow/15 text-cyan-glow' : 'border-border-hairline bg-surface-1 text-ink-secondary hover:text-ink-primary');
+        });
+        panels.forEach(function (p) { p.classList.toggle('hidden', p.getAttribute('data-fin-panel') !== key); });
+      });
+    });
+  })();
+</script>
+@endpush

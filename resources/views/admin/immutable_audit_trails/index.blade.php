@@ -81,34 +81,26 @@
             </td>
             <td>
               @if(!empty($log->before) || !empty($log->after))
+                @php
+                  $beforeJson = is_string($log->before) ? $log->before : json_encode($log->before, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+                  $afterJson = is_string($log->after) ? $log->after : json_encode($log->after, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+                @endphp
                 <x-ui.button
                   type="button"
                   variant="secondary"
                   size="sm"
-                  data-fc-toggle="collapse"
-                  data-fc-target="#auditDiff{{ $log->id }}"
-                  aria-expanded="false"
-                  aria-controls="auditDiff{{ $log->id }}"
+                  data-audit-inspect
+                  data-fc-toggle="modal"
+                  data-fc-target="#auditDiffModal"
+                  data-audit-action="{{ $log->action }}"
+                  data-audit-actor="{{ $log->actor_name ?? 'System Automated' }} ({{ $log->actor_email ?? 'system.internal' }})"
+                  data-audit-ip="{{ $log->ip_address ?? '127.0.0.1' }}"
+                  data-audit-time="{{ \Carbon\Carbon::parse($log->created_at)->format('d M Y, H:i:s T') }}"
+                  data-audit-before="{{ $beforeJson }}"
+                  data-audit-after="{{ $afterJson }}"
                 >
                   Inspect Diff
                 </x-ui.button>
-
-                <div class="collapse mt-2" id="auditDiff{{ $log->id }}">
-                  <div class="rounded-xl border border-border-hairline bg-surface-0/90 p-3 font-mono text-[11px] max-w-[420px] whitespace-pre-wrap break-words space-y-2">
-                    @if(!empty($log->before))
-                      <div>
-                        <div class="font-semibold text-[#FDA4AF] mb-0.5">Before:</div>
-                        <div class="text-ink-muted">{{ is_string($log->before) ? $log->before : json_encode($log->before, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</div>
-                      </div>
-                    @endif
-                    @if(!empty($log->after))
-                      <div>
-                        <div class="font-semibold text-[#6EE7B7] mb-0.5">After:</div>
-                        <div class="text-ink-primary">{{ is_string($log->after) ? $log->after : json_encode($log->after, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</div>
-                      </div>
-                    @endif
-                  </div>
-                </div>
               @else
                 <span class="text-ink-muted">—</span>
               @endif
@@ -129,4 +121,40 @@
     @endif
   </x-ui.card>
 </div>
+
+<x-ui.modal id="auditDiffModal" title="Audit State Diff Inspector" subtitle="Immutable before &rarr; after payload &amp; source telemetry" size="lg">
+  <div class="space-y-4 text-xs">
+    <div class="fc-surface-elevated p-3 grid grid-cols-1 sm:grid-cols-3 gap-2 font-mono">
+      <div><span class="text-ink-muted">Action:</span> <span id="adModalAction" class="text-cyan-glow font-semibold">—</span></div>
+      <div><span class="text-ink-muted">IP:</span> <span id="adModalIp" class="text-ink-primary">—</span></div>
+      <div><span class="text-ink-muted">Time:</span> <span id="adModalTime" class="text-ink-secondary">—</span></div>
+      <div class="sm:col-span-3"><span class="text-ink-muted">Actor:</span> <span id="adModalActor" class="text-ink-primary">—</span></div>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 font-mono text-[11px]">
+      <div class="rounded-xl border border-crimson-glow/30 bg-surface-0/90 p-3">
+        <div class="font-semibold text-[#FDA4AF] mb-1.5">Before State</div>
+        <pre id="adModalBefore" class="whitespace-pre-wrap break-words text-ink-muted">—</pre>
+      </div>
+      <div class="rounded-xl border border-emerald-glow/30 bg-surface-0/90 p-3">
+        <div class="font-semibold text-[#6EE7B7] mb-1.5">After State</div>
+        <pre id="adModalAfter" class="whitespace-pre-wrap break-words text-ink-primary">—</pre>
+      </div>
+    </div>
+  </div>
+</x-ui.modal>
 @endsection
+
+@push('scripts')
+<script>
+  document.addEventListener('click', function (ev) {
+    const btn = ev.target.closest('[data-audit-inspect]');
+    if (!btn) return;
+    document.getElementById('adModalAction').textContent = btn.dataset.auditAction || '—';
+    document.getElementById('adModalActor').textContent = btn.dataset.auditActor || '—';
+    document.getElementById('adModalIp').textContent = btn.dataset.auditIp || '—';
+    document.getElementById('adModalTime').textContent = btn.dataset.auditTime || '—';
+    document.getElementById('adModalBefore').textContent = btn.dataset.auditBefore || 'null';
+    document.getElementById('adModalAfter').textContent = btn.dataset.auditAfter || 'null';
+  });
+</script>
+@endpush

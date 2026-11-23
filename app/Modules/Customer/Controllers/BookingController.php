@@ -4,6 +4,8 @@ namespace App\Modules\Customer\Controllers;
 
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsTrackingEvent;
+use App\Modules\Shared\Services\LiveTelemetryCacheService;
+use App\Modules\Shared\Services\Maps\RouteGeometryService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
@@ -18,11 +20,18 @@ class BookingController extends Controller
         $user = Auth::guard('customer')->user();
 
         $query = OpsCargoBooking::where('shipper_id', $user->id)
-            ->with(['originHub', 'destinationHub', 'route.originPort', 'route.destinationPort', 'items'])
+            ->with(['originHub', 'destinationHub', 'route.originPort', 'route.destinationPort', 'items', 'shipmentLegs', 'invoices'])
             ->latest();
 
-        if ($request->filled('status') && $request->status !== 'ALL') {
-            $query->where('cargo_status', $request->status);
+        $statusFilter = strtoupper((string) $request->input('status', 'ALL'));
+        if ($statusFilter === 'UNPAID') {
+            $query->whereHas('invoices', fn ($q) => $q->whereIn('payment_status', ['UNPAID', 'PENDING', 'OVERDUE']));
+        } elseif ($statusFilter === 'ACTIVE_TRANSIT') {
+            $query->whereIn('cargo_status', ['BOOKED', 'GATE_IN', 'IN_TRANSIT', 'SAILING', 'OUT_FOR_DELIVERY']);
+        } elseif ($statusFilter === 'CUSTOMS_HOLD') {
+            $query->whereIn('cargo_status', ['CUSTOMS_INSPECTION', 'WEATHER_HOLD', 'CLAIM_HOLD']);
+        } elseif ($statusFilter !== '' && $statusFilter !== 'ALL') {
+            $query->where('cargo_status', $statusFilter);
         }
 
         if ($request->filled('search')) {
@@ -34,9 +43,12 @@ class BookingController extends Controller
 
         $counts = [
             'total' => OpsCargoBooking::where('shipper_id', $user->id)->count(),
+            'unpaid' => OpsCargoBooking::where('shipper_id', $user->id)->whereHas('invoices', fn ($q) => $q->whereIn('payment_status', ['UNPAID', 'PENDING', 'OVERDUE']))->count(),
             'booked' => OpsCargoBooking::where('shipper_id', $user->id)->where('cargo_status', 'BOOKED')->count(),
-            'in_transit' => OpsCargoBooking::where('shipper_id', $user->id)->whereIn('cargo_status', ['GATE_IN', 'CUSTOMS_INSPECTION', 'SAILING'])->count(),
+            'in_transit' => OpsCargoBooking::where('shipper_id', $user->id)->whereIn('cargo_status', ['BOOKED', 'GATE_IN', 'IN_TRANSIT', 'SAILING', 'OUT_FOR_DELIVERY'])->count(),
+            'customs_hold' => OpsCargoBooking::where('shipper_id', $user->id)->whereIn('cargo_status', ['CUSTOMS_INSPECTION', 'WEATHER_HOLD', 'CLAIM_HOLD'])->count(),
             'delivered' => OpsCargoBooking::where('shipper_id', $user->id)->where('cargo_status', 'DELIVERED')->count(),
+            'cancelled' => OpsCargoBooking::where('shipper_id', $user->id)->where('cargo_status', 'CANCELLED')->count(),
         ];
 
         return view('customer.cargo_bookings.index', [
@@ -78,12 +90,15 @@ class BookingController extends Controller
                 'manifests.originPort',
                 'manifests.destinationPort',
                 'assignedOperator.user',
+                'epod',
             ])
             ->firstOrFail();
 
         return view('customer.cargo_bookings.show', [
             'role' => 'customer',
             'booking' => $booking,
+            'routeGeometry' => app(RouteGeometryService::class)->buildBookingGeometryPayload($booking, 'detailed'),
+            'liveSnapshot' => app(LiveTelemetryCacheService::class)->buildBookingSnapshot($booking),
         ]);
     }
 

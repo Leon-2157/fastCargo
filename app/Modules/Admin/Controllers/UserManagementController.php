@@ -25,6 +25,18 @@ class UserManagementController extends Controller
             $query->where('user_type', $request->role);
         }
 
+        if ($request->filled('status') && $request->status !== 'ALL') {
+            $query->where('status', $request->status);
+        }
+
+        if ($request->filled('two_factor')) {
+            if ($request->two_factor === 'enabled') {
+                $query->whereNotNull('two_factor_enabled_at');
+            } elseif ($request->two_factor === 'disabled') {
+                $query->whereNull('two_factor_enabled_at');
+            }
+        }
+
         if ($request->filled('search')) {
             $term = trim((string) $request->search);
             $query->where(function ($q) use ($term) {
