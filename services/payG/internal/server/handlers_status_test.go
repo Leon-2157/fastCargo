@@ -65,3 +65,4 @@ func TestUpdateConfigSupportsPrimaryAndLegacyPayloadKeys(t *testing.T) {
 		t.Fatalf("expected cleared payload, got %q", got)
 	}
 }
+

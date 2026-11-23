@@ -45,5 +45,9 @@
       @include('admin.incident_escalations.partials.notes-adjudication')
     </div>
   </div>
+
+  @if ($incident->cargoBooking)
+    <x-ui.photo-gallery :photos="$incident->cargoBooking->inspectionPhotos" role="admin" />
+  @endif
 </div>
 @endsection

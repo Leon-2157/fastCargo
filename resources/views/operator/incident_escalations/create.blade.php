@@ -30,7 +30,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">
         <div class="lg:col-span-8 min-w-0">
             <x-ui.card title="Incident Report Ticket" icon="alert">
-                <form method="POST" action="{{ route('operator.incidents.store') }}" class="space-y-4">
+                <form method="POST" action="{{ route('operator.incidents.store') }}" enctype="multipart/form-data" class="space-y-4">
                     @csrf
                     <input type="hidden" name="cargo_booking_id" value="{{ $booking->id }}">
 
@@ -73,6 +73,12 @@
                         :error="$errors->first('description')"
                         required
                     />
+
+                    <div>
+                        <label for="incidentPhotoInput" class="fc-label">Optional Cargo Damage / Condition Photo (JPEG/PNG/WebP, max 2MB)</label>
+                        <input id="incidentPhotoInput" type="file" name="photo" accept="image/jpeg,image/png,image/webp" class="fc-input min-h-[44px] text-xs">
+                        @error('photo')<p role="alert" class="mt-1 text-xs text-crimson-glow">{{ $message }}</p>@enderror
+                    </div>
 
                     <x-ui.button type="submit" variant="danger" size="md" icon="send">
                         Submit Escalation to Admin Governance

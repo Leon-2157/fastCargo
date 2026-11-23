@@ -64,6 +64,9 @@ class OpsShipmentLeg extends Model
         'telemetry_duration_ms',
         'arrived_at',
         'handed_over_at',
+        'sla_due_at',
+        'sla_status',
+        'sla_escalated_at',
     ];
 
     protected function casts(): array
@@ -77,6 +80,8 @@ class OpsShipmentLeg extends Model
             'telemetry_duration_ms' => 'integer',
             'arrived_at' => 'datetime',
             'handed_over_at' => 'datetime',
+            'sla_due_at' => 'datetime',
+            'sla_escalated_at' => 'datetime',
         ];
     }
 

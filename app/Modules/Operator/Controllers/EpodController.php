@@ -2,10 +2,12 @@
 
 namespace App\Modules\Operator\Controllers;
 
+use App\Modules\Shared\Models\CargoInspectionPhoto;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsEpod;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\OpsTrackingEvent;
+use App\Modules\Shared\Services\CargoPhotoService;
 use App\Modules\Shared\Services\EscrowSettlementService;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
 use Illuminate\Http\Request;
@@ -47,6 +49,7 @@ class EpodController extends Controller
             'latitude' => 'required|numeric',
             'longitude' => 'required|numeric',
             'signature_data' => 'nullable|string',
+            'photo' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
         $operatorProfile = Auth::guard('operator')->user()->operatorProfile;
@@ -86,6 +89,20 @@ class EpodController extends Controller
                 'confirmed_at' => now(),
             ]
         );
+
+        if ($request->hasFile('photo')) {
+            $user = Auth::guard('operator')->user();
+            if ($user) {
+                app(CargoPhotoService::class)->storeCompressedPhoto(
+                    $request->file('photo'),
+                    $booking,
+                    $user,
+                    CargoInspectionPhoto::STAGE_EPOD,
+                    $booking->shipmentLegs->sortByDesc('sequence_order')->first()?->id,
+                    "e-POD handover photo ({$validated['recipient_name']})"
+                );
+            }
+        }
 
         // 2. Mark booking and any open final delivery leg as DELIVERED / COMPLETED
         $now = now();

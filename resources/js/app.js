@@ -5,6 +5,7 @@ import { initClipboard, copyToClipboard } from './ui/clipboard.js';
 import { initNotificationCenter } from './ui/notifications.js';
 import { initOperatorQrScanner } from './operator/qr-scanner.js';
 import { initBulkLegActions } from './operator/bulk-leg-actions.js';
+import { initLiveGpsPush } from './operator/live-gps-push.js';
 import * as FastCargoQris from './qris/decoder.js';
 import { initAdminSettings, focusTestButton } from './settings/index.js';
 
@@ -148,6 +149,7 @@ export function initFastCargoApp() {
     initNotificationCenter();
     initOperatorQrScanner();
     initBulkLegActions();
+    initLiveGpsPush();
     initAdminSettings();
     detectAndBootMaps();
     registerServiceWorker();

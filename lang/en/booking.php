@@ -41,3 +41,4 @@ return [
     'regenerate_qris' => 'Regenerate QR Code',
     'consignment_created' => 'Consignment Created Successfully!',
 ];
+

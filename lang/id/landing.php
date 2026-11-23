@@ -45,3 +45,4 @@ return [
     'tab_track' => 'Lacak Pengiriman',
     'tab_estimate' => 'Estimasi Tarif',
 ];
+

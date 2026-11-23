@@ -14,6 +14,7 @@ use App\Modules\Admin\Controllers\ReportExportController;
 use App\Modules\Admin\Controllers\SystemSettingsController;
 use App\Modules\Admin\Controllers\UserManagementController;
 use App\Modules\Admin\Controllers\WaGatewayController;
+use App\Modules\Shared\Controllers\CargoPhotoController;
 use App\Modules\Shared\Controllers\NotificationController;
 use App\Modules\Shared\Controllers\TwoFactorResetController;
 use Illuminate\Support\Facades\Route;
@@ -128,4 +129,6 @@ Route::middleware(['auth:admin', 'admin.2fa.verified'])->group(function () {
         Route::post('/{id}/read', [NotificationController::class, 'markRead'])->name('read');
         Route::put('/preferences', [NotificationController::class, 'updatePreferences'])->name('preferences');
     });
+
+    Route::get('/photos/{photo}', [CargoPhotoController::class, 'stream'])->name('admin.photos.show');
 });

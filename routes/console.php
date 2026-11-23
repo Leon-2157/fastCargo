@@ -10,3 +10,4 @@ Artisan::command('inspire', function () {
 
 Schedule::command('bookings:cancel-expired-unpaid')->everyFiveMinutes();
 Schedule::command('fx:sync-rates')->daily();
+Schedule::command('ops:check-sla-breaches')->everyThirtyMinutes();

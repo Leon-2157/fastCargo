@@ -45,3 +45,4 @@ return [
     'tab_track' => 'Track Shipment',
     'tab_estimate' => 'Estimate Rate',
 ];
+

@@ -15,3 +15,4 @@ return [
     'epod_completed' => 'Shipment :tracking delivered and signed via e-POD',
     'sla_escalated' => 'SLA Watchdog alert for :tracking (:status)',
 ];
+

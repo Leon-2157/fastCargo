@@ -204,3 +204,4 @@ export function initOperatorQrScanner() {
         if (code) runLookup(code);
     });
 }
+

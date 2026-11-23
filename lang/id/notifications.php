@@ -15,3 +15,4 @@ return [
     'epod_completed' => 'Pengiriman :tracking telah diterima dan ditandatangani melalui e-POD',
     'sla_escalated' => 'Peringatan SLA Watchdog untuk :tracking (:status)',
 ];
+

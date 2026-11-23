@@ -30,12 +30,18 @@ class LegTransitionCoordinator
         $now = now();
         $mode = strtoupper((string) ($leg->transport_mode ?: OpsShipmentLeg::MODE_SEA));
         $durationMs = (int) config("telemetry.mode_duration_ms.{$mode}", 10000);
+        $slaHours = match ($mode) {
+            OpsShipmentLeg::MODE_AIR => 24,
+            OpsShipmentLeg::MODE_TRUCK => 48,
+            default => 96,
+        };
 
         $leg->update([
             'status' => OpsShipmentLeg::STATUS_IN_TRANSIT,
             'departed_at' => $leg->departed_at ?? $now,
             'telemetry_started_at' => $now,
             'telemetry_duration_ms' => $durationMs,
+            'sla_due_at' => $leg->sla_due_at ?? $now->copy()->addHours($slaHours),
             'assigned_operator_id' => $leg->assigned_operator_id ?: $actor?->id,
             'customs_cleared_at' => $leg->customs_type === 'EXPORT' ? ($leg->customs_cleared_at ?? $now) : $leg->customs_cleared_at,
         ]);

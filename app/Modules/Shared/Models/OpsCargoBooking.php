@@ -142,6 +142,11 @@ class OpsCargoBooking extends Model
         return $this->hasOne(OpsEpod::class, 'cargo_booking_id');
     }
 
+    public function inspectionPhotos(): HasMany
+    {
+        return $this->hasMany(CargoInspectionPhoto::class, 'cargo_booking_id')->latest();
+    }
+
     public function invoice(): HasOne
     {
         return $this->hasOne(AdmInvoice::class, 'cargo_booking_id');

@@ -99,10 +99,23 @@
                 <div class="flex flex-wrap items-center gap-1.5">
                   <x-ui.badge :tone="$isPaid ? 'emerald' : 'slate'" size="xs">{{ $isPaid ? 'PAID_SETTLED' : 'UNPAID' }}</x-ui.badge>
                   <x-ui.badge :status="$leg->status" size="xs">{{ str_replace('_', ' ', $leg->status) }}</x-ui.badge>
+                  @if (($leg->sla_status ?? 'ON_TRACK') === 'BREACHED')
+                    <x-ui.badge tone="crimson" size="xs" dot pulse>SLA BREACHED</x-ui.badge>
+                  @elseif (($leg->sla_status ?? 'ON_TRACK') === 'WARNING')
+                    <x-ui.badge tone="amber" size="xs" dot>SLA {{ $leg->sla_due_at?->diffForHumans(short: true) ?? 'WARNING' }}</x-ui.badge>
+                  @endif
                 </div>
               </td>
               <td class="text-right">
-                <div class="inline-flex items-center justify-end gap-1.5">
+                <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                  @if ($leg->status === 'IN_TRANSIT')
+                    <span class="inline-flex items-center gap-1.5">
+                      <span data-gps-live-indicator class="hidden h-2 w-2 rounded-full bg-emerald-glow ais-live-dot" aria-hidden="true"></span>
+                      <x-ui.button type="button" variant="secondary" size="sm" icon="crosshair" data-gps-push-url="{{ route('operator.legs.gps-push', $leg->id, false) }}" aria-pressed="false">
+                        <span data-gps-btn-label>Broadcast My GPS</span>
+                      </x-ui.button>
+                    </span>
+                  @endif
                   <button type="button" class="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg border border-border-hairline bg-surface-2 text-cyan-glow cursor-pointer" data-cockpit-focus-map="operatorCockpitMap" data-cockpit-layer="cargo" data-cockpit-item-id="{{ $booking?->id }}" aria-label="Focus {{ $booking?->tracking_number }}">
                     <x-icon name="crosshair" :size="15" />
                   </button>

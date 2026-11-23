@@ -25,3 +25,4 @@ return [
     'commercial_docs_desc' => 'Masuk ke akun pelanggan Anda untuk mengunduh faktur komersial PDF, tanda tangan e-POD elektronik, dan telemetri kontainer ISO.',
     'sign_in_customer' => 'Masuk ke Portal Pelanggan',
 ];
+

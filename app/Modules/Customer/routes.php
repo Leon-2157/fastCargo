@@ -10,6 +10,7 @@ use App\Modules\Customer\Controllers\DashboardController;
 use App\Modules\Customer\Controllers\InvoiceController;
 use App\Modules\Customer\Controllers\ProfileController;
 use App\Modules\Customer\Controllers\TrackingController;
+use App\Modules\Shared\Controllers\CargoPhotoController;
 use App\Modules\Shared\Controllers\NotificationController;
 use App\Modules\Shared\Controllers\TwoFactorResetController;
 use Illuminate\Http\Request;
@@ -70,6 +71,8 @@ Route::middleware(['auth:customer', 'customer.2fa.verified'])->group(function ()
         Route::get('/{booking}/label', [BookingController::class, 'downloadLabel'])->name('label');
         Route::delete('/{booking}', [BookingController::class, 'cancel'])->name('cancel');
     });
+
+    Route::get('/photos/{photo}', [CargoPhotoController::class, 'stream'])->name('customer.photos.show');
 
     Route::prefix('tracking')->name('customer.tracking.')->group(function () {
         Route::get('/', [TrackingController::class, 'index'])->name('index');

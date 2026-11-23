@@ -46,3 +46,4 @@ return [
     'audit_trail' => 'Immutable Audit Trail',
     'system_settings' => 'System & AI Settings',
 ];
+

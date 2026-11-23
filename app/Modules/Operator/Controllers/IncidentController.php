@@ -2,9 +2,11 @@
 
 namespace App\Modules\Operator\Controllers;
 
+use App\Modules\Shared\Models\CargoInspectionPhoto;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsIncidentEscalation;
 use App\Modules\Shared\Models\OpsTrackingEvent;
+use App\Modules\Shared\Services\CargoPhotoService;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -72,6 +74,7 @@ class IncidentController extends Controller
             'incident_type' => 'required|in:FIELD_COST,DAMAGE_CLAIM,SLA_BREACH,WEATHER_HOLD',
             'requested_amount' => 'nullable|numeric|min:0',
             'description' => 'required|string',
+            'photo' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
         $operatorProfile = Auth::guard('operator')->user()->operatorProfile;
@@ -100,6 +103,20 @@ class IncidentController extends Controller
             'approval_status' => 'PENDING_REVIEW',
             'admin_notes' => $validated['description'],
         ]);
+
+        if ($request->hasFile('photo')) {
+            $user = Auth::guard('operator')->user();
+            if ($user) {
+                app(CargoPhotoService::class)->storeCompressedPhoto(
+                    $request->file('photo'),
+                    $booking,
+                    $user,
+                    CargoInspectionPhoto::STAGE_INCIDENT,
+                    null,
+                    "Incident {$ticketNo}: {$validated['incident_type']}"
+                );
+            }
+        }
 
         // Update booking status when incident triggers a cargo hold.
         if (in_array($validated['incident_type'], ['WEATHER_HOLD', 'DAMAGE_CLAIM'])) {

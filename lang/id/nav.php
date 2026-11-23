@@ -46,3 +46,4 @@ return [
     'audit_trail' => 'Jejak Audit Imutabel',
     'system_settings' => 'Pengaturan Sistem & AI',
 ];
+

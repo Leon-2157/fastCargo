@@ -134,9 +134,19 @@
                             </td>
                             <td class="text-xs text-ink-secondary">{{ $item->cargoBooking?->shipper?->name ?? 'Shipper' }}</td>
                             <td>
-                                <x-ui.badge :status="$item->cargoBooking?->cargo_status ?? 'N/A'" size="xs">
-                                    {{ $item->cargoBooking?->cargo_status ?? 'N/A' }}
-                                </x-ui.badge>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <x-ui.badge :status="$item->cargoBooking?->cargo_status ?? 'N/A'" size="xs">
+                                        {{ $item->cargoBooking?->cargo_status ?? 'N/A' }}
+                                    </x-ui.badge>
+                                    @if ($item->shipmentLeg?->status === 'IN_TRANSIT')
+                                        <span class="inline-flex items-center gap-1">
+                                            <span data-gps-live-indicator class="hidden h-2 w-2 rounded-full bg-emerald-glow ais-live-dot" aria-hidden="true"></span>
+                                            <x-ui.button type="button" variant="secondary" size="sm" icon="crosshair" data-gps-push-url="{{ route('operator.legs.gps-push', $item->shipmentLeg->id, false) }}" aria-pressed="false">
+                                                <span data-gps-btn-label>Broadcast My GPS</span>
+                                            </x-ui.button>
+                                        </span>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @empty

@@ -35,12 +35,29 @@
                     <td><x-ui.badge tone="slate" size="xs">{{ str_replace('_', ' ', $leg->leg_type) }}</x-ui.badge></td>
                     <td class="font-mono text-xs text-cyan-glow">{{ $leg->transport_mode }}</td>
                     <td class="font-mono text-xs text-ink-primary whitespace-nowrap">{{ $leg->from_hub_id ?? 'ORIGIN PIN' }} &rarr; {{ $leg->to_hub_id ?? 'DEST PIN' }}</td>
-                    <td><x-ui.badge :status="$leg->status" size="xs">{{ $leg->status }}</x-ui.badge></td>
+                    <td>
+                        <div class="flex flex-wrap items-center gap-1">
+                            <x-ui.badge :status="$leg->status" size="xs">{{ $leg->status }}</x-ui.badge>
+                            @if (($leg->sla_status ?? 'ON_TRACK') === 'BREACHED')
+                                <x-ui.badge tone="crimson" size="xs" dot pulse>SLA BREACHED</x-ui.badge>
+                            @elseif (($leg->sla_status ?? 'ON_TRACK') === 'WARNING')
+                                <x-ui.badge tone="amber" size="xs" dot>SLA WARNING</x-ui.badge>
+                            @endif
+                        </div>
+                    </td>
                     <td class="text-right">
                         @if ($leg->status === 'FAILED')
                             <span class="text-xs font-semibold text-[#FDA4AF]">Exception Halted</span>
                         @elseif ($canOperateLeg)
                             <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+                                @if ($leg->status === 'IN_TRANSIT')
+                                    <span class="inline-flex items-center gap-1.5">
+                                        <span data-gps-live-indicator class="hidden h-2 w-2 rounded-full bg-emerald-glow ais-live-dot" aria-hidden="true"></span>
+                                        <x-ui.button type="button" variant="secondary" size="sm" icon="crosshair" data-gps-push-url="{{ route('operator.legs.gps-push', $leg->id, false) }}" aria-pressed="false">
+                                            <span data-gps-btn-label>Broadcast My GPS</span>
+                                        </x-ui.button>
+                                    </span>
+                                @endif
                                 @if (in_array($leg->status, ['PENDING', 'ASSIGNED'], true))
                                     <form method="POST" action="{{ route('operator.legs.dispatch', $leg->id) }}" class="inline-block">
                                         @csrf
@@ -69,6 +86,25 @@
         </x-ui.table>
     </x-ui.card>
 @endif
+
+<x-ui.card title="Upload Receive / Condition Photo Proof" icon="radar">
+    <form method="POST" action="{{ route('operator.bookings.photos.store', $booking->id) }}" enctype="multipart/form-data" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+        @csrf
+        <input type="hidden" name="stage" value="RECEIVE_HUB">
+        <div class="sm:col-span-5">
+            <label for="receiveHubPhotoInput" class="fc-label text-xs">Inspection Photo (JPEG/PNG/WebP, max 2MB)</label>
+            <input id="receiveHubPhotoInput" type="file" name="photo" accept="image/jpeg,image/png,image/webp" class="fc-input min-h-[44px] text-xs" required>
+        </div>
+        <div class="sm:col-span-5">
+            <x-ui.input name="caption" label="Condition Note (optional)" placeholder="e.g. Container seal intact at receiving bay" />
+        </div>
+        <div class="sm:col-span-2">
+            <x-ui.button type="submit" variant="secondary" size="sm" class="w-full">Upload</x-ui.button>
+        </div>
+    </form>
+</x-ui.card>
+
+<x-ui.photo-gallery :photos="$booking->inspectionPhotos" role="operator" />
 
 <x-ui.card title="Append Milestone Event" icon="radar">
     @if ($hubOperationalHalted)

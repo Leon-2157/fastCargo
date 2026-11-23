@@ -100,6 +100,8 @@
                 <p class="text-xs text-ink-muted">e-POD signature and inspection proof will appear upon final-mile delivery completion.</p>
             @endif
         </x-ui.card>
+
+        <x-ui.photo-gallery :photos="$booking->inspectionPhotos" role="customer" />
     </div>
 </div>
 @endsection

@@ -41,3 +41,4 @@ return [
     'regenerate_qris' => 'Buat Ulang Kode QR',
     'consignment_created' => 'Pengiriman Berhasil Dibuat!',
 ];
+

@@ -138,6 +138,11 @@
                     @if($booking->assigned_operator_id === $profile?->id)
                       <x-ui.badge tone="amber" size="xs">FALLBACK</x-ui.badge>
                     @endif
+                    @if($booking->shipmentLegs->contains('sla_status', 'BREACHED'))
+                      <x-ui.badge tone="crimson" size="xs" dot pulse>SLA BREACHED</x-ui.badge>
+                    @elseif($booking->shipmentLegs->contains('sla_status', 'WARNING'))
+                      <x-ui.badge tone="amber" size="xs" dot>SLA WARNING</x-ui.badge>
+                    @endif
                   </div>
                 </td>
                 <td class="text-right">

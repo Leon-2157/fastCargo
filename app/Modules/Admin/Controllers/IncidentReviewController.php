@@ -85,6 +85,7 @@ class IncidentReviewController extends Controller
             'cargoBooking.shipper',
             'cargoBooking.escrowLedger',
             'cargoBooking.invoices' => fn ($q) => $q->latest(),
+            'cargoBooking.inspectionPhotos',
             'reporter.user',
         ])->findOrFail($id);
 

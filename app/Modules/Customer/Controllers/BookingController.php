@@ -94,6 +94,7 @@ class BookingController extends Controller
                 'manifests.destinationPort',
                 'assignedOperator.user',
                 'epod',
+                'inspectionPhotos',
             ])
             ->firstOrFail();
 
