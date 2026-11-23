@@ -24,9 +24,11 @@ class AdminMapController extends Controller
         ]);
     }
 
-    public function routesData(): JsonResponse
+    public function routesData(Request $request): JsonResponse
     {
-        return response()->json($this->adminMapService->buildRoutesCargoPayload());
+        $focusId = $request->query('focus_booking_id');
+
+        return response()->json($this->adminMapService->buildRoutesCargoPayload(is_string($focusId) && $focusId !== '' ? $focusId : null));
     }
 
     public function network(Request $request): View

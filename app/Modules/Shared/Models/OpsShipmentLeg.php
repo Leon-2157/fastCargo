@@ -60,6 +60,8 @@ class OpsShipmentLeg extends Model
         'customs_cleared_at',
         'status',
         'departed_at',
+        'telemetry_started_at',
+        'telemetry_duration_ms',
         'arrived_at',
         'handed_over_at',
     ];
@@ -71,6 +73,8 @@ class OpsShipmentLeg extends Model
             'leg_fee_idr' => 'decimal:2',
             'customs_cleared_at' => 'datetime',
             'departed_at' => 'datetime',
+            'telemetry_started_at' => 'datetime',
+            'telemetry_duration_ms' => 'integer',
             'arrived_at' => 'datetime',
             'handed_over_at' => 'datetime',
         ];

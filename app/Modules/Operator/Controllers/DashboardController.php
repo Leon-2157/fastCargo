@@ -113,10 +113,11 @@ class DashboardController extends Controller
         ))->with('role', 'operator');
     }
 
-    public function mapData(): JsonResponse
+    public function mapData(Request $request): JsonResponse
     {
         $user = Auth::guard('operator')->user();
+        $focusId = $request->query('focus_booking_id');
 
-        return response()->json($this->cockpitMapService->buildOperatorPayload($user));
+        return response()->json($this->cockpitMapService->buildOperatorPayload($user, is_string($focusId) && $focusId !== '' ? $focusId : null));
     }
 }

@@ -8,6 +8,7 @@ use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Services\LiveTelemetryCacheService;
 use App\Modules\Shared\Services\Maps\BaseMapBuilder;
+use App\Modules\Shared\Services\Maps\RouteGeometryService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -157,6 +158,7 @@ class CountryBookingController extends Controller
             'canDispatchMap' => $canDispatchMap,
             'canHandoverMap' => $canHandoverMap,
             'priorPendingMap' => $priorPendingMap,
+            'routeGeometry' => app(RouteGeometryService::class)->buildBookingGeometryPayload($booking, 'detailed'),
             'liveSnapshot' => $this->telemetryCache->buildBookingSnapshot($booking),
             'isTerminal' => in_array($booking->cargo_status, BaseMapBuilder::TERMINAL_BOOKING_STATUSES, true),
         ]);

@@ -23,9 +23,14 @@ class LegTransitionCoordinator
         string $verb
     ): OpsShipmentLeg {
         $now = now();
+        $mode = strtoupper((string) ($leg->transport_mode ?: OpsShipmentLeg::MODE_SEA));
+        $durationMs = (int) config("telemetry.mode_duration_ms.{$mode}", 10000);
+
         $leg->update([
             'status' => OpsShipmentLeg::STATUS_IN_TRANSIT,
             'departed_at' => $leg->departed_at ?? $now,
+            'telemetry_started_at' => $now,
+            'telemetry_duration_ms' => $durationMs,
             'assigned_operator_id' => $leg->assigned_operator_id ?: $actor?->id,
             'customs_cleared_at' => $leg->customs_type === 'EXPORT' ? ($leg->customs_cleared_at ?? $now) : $leg->customs_cleared_at,
         ]);
@@ -73,7 +78,7 @@ class LegTransitionCoordinator
         };
     }
 
-    public function queueStep(string $legId, int $step, int $totalSteps, bool $delayed): void
+    public function queueStep(string $legId, int $step, int $totalSteps, bool $delayed, int $delayMs = 1000): void
     {
         // Avoid synchronous 30+ step cascades in non-faked unit/feature tests while preserving QueueFake & Redis behavior.
         $isFakeQueue = Queue::getFacadeRoot() instanceof QueueFake;
@@ -83,7 +88,7 @@ class LegTransitionCoordinator
 
         $pending = DispatchLegTelemetryJob::dispatch($legId, $step, $totalSteps);
         if ($delayed) {
-            $pending->delay(now()->addSecond());
+            $pending->delay(now()->addMilliseconds(max(250, $delayMs)));
         }
     }
 

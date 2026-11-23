@@ -103,11 +103,12 @@ class CountryDashboardController extends Controller
         ]);
     }
 
-    public function routesMapData(): JsonResponse
+    public function routesMapData(Request $request): JsonResponse
     {
         $user = Auth::guard('operator')->user();
+        $focusId = $request->query('focus_booking_id');
 
-        return response()->json($this->operatorMapService->buildCountryRoutesPayload($user));
+        return response()->json($this->operatorMapService->buildCountryRoutesPayload($user, is_string($focusId) && $focusId !== '' ? $focusId : null));
     }
 
     public function hubsMap(): View

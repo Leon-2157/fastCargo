@@ -37,7 +37,9 @@ class LegExecutionService
             $this->coordinator->startLegInternal($leg, $booking, $actor, 'dispatched');
         });
 
-        DispatchLegTelemetryJob::dispatch($leg->id, 1, $leg->isLocalDeliveryStep() ? 5 : 10);
+        $mode = strtoupper((string) ($leg->transport_mode ?: OpsShipmentLeg::MODE_SEA));
+        $steps = (int) config("telemetry.mode_steps.{$mode}", 10);
+        DispatchLegTelemetryJob::dispatch($leg->id, 1, $steps);
         WaNotificationService::notifyBookingStatusUpdated($booking, "Leg #{$leg->sequence_order} ({$leg->leg_type}) Dispatched");
 
         return $leg->fresh();
@@ -80,7 +82,9 @@ class LegExecutionService
                 $activeLeg->assigned_operator_id
             );
 
-            $this->coordinator->queueStep($activeLeg->id, 1, $activeLeg->isLocalDeliveryStep() ? 5 : 10, false);
+            $mode = strtoupper((string) ($activeLeg->transport_mode ?: OpsShipmentLeg::MODE_SEA));
+            $steps = (int) config("telemetry.mode_steps.{$mode}", 10);
+            $this->coordinator->queueStep($activeLeg->id, 1, $steps, false);
             WaNotificationService::notifyBookingStatusUpdated($booking, "Hold Released — Leg #{$activeLeg->sequence_order} Transit Resumed");
 
             return $activeLeg->fresh();
@@ -107,7 +111,11 @@ class LegExecutionService
 
             $now = now();
             $targetOperator = $this->assignmentService->resolveAssigneeForHub($lockedLeg->to_hub_id ?? $lockedLeg->from_hub_id ?? '');
-            $this->coordinator->markLegCompleted($lockedLeg, $now, $targetOperator?->id);
+            $lockedLeg->update([
+                'status' => OpsShipmentLeg::STATUS_ARRIVED_HUB,
+                'arrived_at' => $lockedLeg->arrived_at ?? $now,
+                'assigned_operator_id' => $lockedLeg->assigned_operator_id ?: $targetOperator?->id,
+            ]);
 
             if ($lockedLeg->manifest && $lockedLeg->manifest->status !== OpsManifest::STATUS_ARRIVED) {
                 $lockedLeg->manifest->update(['status' => OpsManifest::STATUS_ARRIVED]);
@@ -119,34 +127,17 @@ class LegExecutionService
             $targetName = $lockedLeg->toHub?->name ?? ($lockedLeg->to_hub_id ?? 'Destination');
             $coords = $this->coordinator->resolveDestinationCoordinates($lockedLeg, $booking);
 
-            $this->coordinator->recordTrackingEvent($booking, "Leg #{$lockedLeg->sequence_order} ({$lockedLeg->leg_type}) completed at {$targetName} — Auto-reported to Operator", OpsShipmentLeg::STATUS_ARRIVED_HUB, $coords['lat'], $coords['lng'], $targetOperator?->id ?? $lockedLeg->assigned_operator_id, $now);
+            $this->coordinator->recordTrackingEvent(
+                $booking,
+                "Leg #{$lockedLeg->sequence_order} ({$lockedLeg->leg_type}) arrived at {$targetName} — Awaiting manual hub handover",
+                OpsShipmentLeg::STATUS_ARRIVED_HUB,
+                $coords['lat'],
+                $coords['lng'],
+                $targetOperator?->id ?? $lockedLeg->assigned_operator_id,
+                $now
+            );
             $this->escrowService->syncFromLegProgress($booking, $lockedLeg->fresh());
             WaNotificationService::notifyLegCompletedReport($booking, $lockedLeg, $targetOperator);
-
-            $booking->load('shipmentLegs.fromHub', 'shipmentLegs.toHub');
-            $nextSequentialLeg = $booking->shipmentLegs->sortBy('sequence_order')->first(fn (OpsShipmentLeg $item): bool => $item->sequence_order > $lockedLeg->sequence_order);
-
-            if ($nextSequentialLeg) {
-                if (in_array($nextSequentialLeg->status, [OpsShipmentLeg::STATUS_PENDING, OpsShipmentLeg::STATUS_ASSIGNED], true)) {
-                    $nextActor = $this->assignmentService->resolveAssigneeForHub($nextSequentialLeg->from_hub_id ?? $nextSequentialLeg->to_hub_id ?? '');
-                    $this->coordinator->startLegInternal($nextSequentialLeg, $booking, $nextActor, 'auto-dispatched');
-                    $nextSteps = $nextSequentialLeg->isLocalDeliveryStep() ? 5 : 10;
-                    DB::afterCommit(function () use ($nextSequentialLeg, $nextSteps): void {
-                        $this->coordinator->queueStep($nextSequentialLeg->id, 1, $nextSteps, true);
-                    });
-                }
-
-                return $lockedLeg->fresh();
-            }
-
-            if ($booking->shipmentLegs->contains(fn (OpsShipmentLeg $item): bool => $item->status !== OpsShipmentLeg::STATUS_COMPLETED)) {
-                return $lockedLeg->fresh();
-            }
-
-            $booking->update(['cargo_status' => OpsCargoBooking::STATUS_DELIVERED]);
-            $this->coordinator->recordTrackingEvent($booking, "Consignment delivered cleanly at {$targetName} (Auto-Completed)", OpsCargoBooking::STATUS_DELIVERED, $coords['lat'], $coords['lng'], $targetOperator?->id ?? $lockedLeg->assigned_operator_id, $now);
-            $this->escrowService->checkAndReleaseMilestone($booking, OpsCargoBooking::STATUS_DELIVERED);
-            WaNotificationService::notifyDelivered($booking, $booking->shipper?->name ?? 'Recipient', $booking->shipper?->phone);
 
             return $lockedLeg->fresh();
         });
@@ -154,7 +145,7 @@ class LegExecutionService
 
     public function confirmHandover(OpsShipmentLeg $leg, OpsOperatorProfile $actor): OpsShipmentLeg
     {
-        $leg->loadMissing(['cargoBooking.escrowLedger', 'cargoBooking.shipmentLegs', 'fromHub', 'toHub']);
+        $leg->loadMissing(['cargoBooking.shipper', 'cargoBooking.escrowLedger', 'cargoBooking.shipmentLegs', 'fromHub', 'toHub']);
         $booking = $leg->cargoBooking;
         if (! $booking) {
             abort(404, 'Booking not found for leg.');
@@ -187,6 +178,11 @@ class LegExecutionService
 
             $this->coordinator->recordTrackingEvent($booking, $eventLabel, $nextBookingStatus, (float) ($leg->toHub?->latitude ?? $booking->destination_lat ?? -6.1050), (float) ($leg->toHub?->longitude ?? $booking->destination_lng ?? 106.8847), $actor->id, $now);
             $this->escrowService->syncFromLegProgress($booking, $leg);
+
+            if (! $nextLeg && $nextBookingStatus === OpsCargoBooking::STATUS_DELIVERED) {
+                $this->escrowService->checkAndReleaseMilestone($booking, OpsCargoBooking::STATUS_DELIVERED);
+                WaNotificationService::notifyDelivered($booking, $booking->shipper?->name ?? 'Recipient', $booking->shipper?->phone);
+            }
         });
 
         WaNotificationService::notifyBookingStatusUpdated($booking, 'Handover Confirmed at '.($leg->toHub?->id ?? 'Station'));
@@ -216,7 +212,9 @@ class LegExecutionService
             $this->coordinator->startLegInternal($firstUnfinished, $booking, $actor, $verb);
         });
 
-        $this->coordinator->queueStep($firstUnfinished->id, 1, $firstUnfinished->isLocalDeliveryStep() ? 5 : 10, false);
+        $mode = strtoupper((string) ($firstUnfinished->transport_mode ?: OpsShipmentLeg::MODE_SEA));
+        $steps = (int) config("telemetry.mode_steps.{$mode}", 10);
+        $this->coordinator->queueStep($firstUnfinished->id, 1, $steps, false);
 
         return $firstUnfinished->fresh();
     }

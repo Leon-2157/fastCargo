@@ -6,6 +6,7 @@ use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsOperatorProfile;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Services\Maps\BaseMapBuilder;
+use App\Modules\Shared\Services\Maps\RouteGeometryService;
 
 class AdminMapService
 {
@@ -16,9 +17,9 @@ class AdminMapService
      *
      * @return array<string, mixed>
      */
-    public function buildCockpitSummaryPayload(): array
+    public function buildCockpitSummaryPayload(?string $focusBookingId = null): array
     {
-        return $this->buildRoutesCargoPayload();
+        return $this->buildRoutesCargoPayload($focusBookingId);
     }
 
     /**
@@ -26,7 +27,7 @@ class AdminMapService
      *
      * @return array<string, mixed>
      */
-    public function buildRoutesCargoPayload(): array
+    public function buildRoutesCargoPayload(?string $focusBookingId = null): array
     {
         $activeBookings = OpsCargoBooking::with([
             'shipper:id,name',
@@ -34,7 +35,8 @@ class AdminMapService
             'destinationHub',
             'route.originPort',
             'route.destinationPort',
-            'shipmentLegs',
+            'shipmentLegs.fromHub',
+            'shipmentLegs.toHub',
             'trackingEvents' => fn ($q) => $q->latest('event_timestamp')->limit(1),
         ])
             ->paidSettled()
@@ -48,6 +50,15 @@ class AdminMapService
             fn (OpsCargoBooking $b): string => route('tracking.public', ['trackingNumber' => $b->tracking_number], false),
             'Open Public Tracking'
         );
+        $cargoItems = $this->builder->attachGeometryToItems($cargoItems, $activeBookings, 'origin_dest_straight');
+
+        $focused = $focusBookingId ? $activeBookings->firstWhere('id', $focusBookingId) : null;
+        $focusedPayload = $focused ? [
+            'id' => $focused->id,
+            'tracking_number' => $focused->tracking_number,
+            'detail_level' => 'hub_straight',
+            'geometry' => app(RouteGeometryService::class)->buildBookingGeometryPayload($focused, 'hub_straight'),
+        ] : null;
 
         $operators = OpsOperatorProfile::with(['user:id,name,email,status', 'hub'])
             ->where('scope_level', OpsOperatorProfile::SCOPE_HUB_OPERATOR)
@@ -59,7 +70,9 @@ class AdminMapService
         return [
             'role' => 'admin',
             'mode' => 'routes_cargo',
+            'detail_level' => 'origin_dest_straight',
             'default_layer' => 'cargo',
+            'focused_booking' => $focusedPayload,
             'generated_at' => now()->format('H:i:s'),
             'hub_anchor' => null,
             'layers' => [

@@ -18,28 +18,28 @@ class CockpitMapService
     /**
      * @return array<string, mixed>
      */
-    public function buildAdminPayload(): array
+    public function buildAdminPayload(?string $focusBookingId = null): array
     {
-        return $this->adminMapService->buildCockpitSummaryPayload();
+        return $this->adminMapService->buildCockpitSummaryPayload($focusBookingId);
     }
 
     /**
      * @return array<string, mixed>
      */
-    public function buildOperatorPayload(User $user): array
+    public function buildOperatorPayload(User $user, ?string $focusBookingId = null): array
     {
         if ($user->operatorProfile?->isCountryOperator()) {
-            return $this->operatorMapService->buildCountryRoutesPayload($user);
+            return $this->operatorMapService->buildCountryRoutesPayload($user, $focusBookingId);
         }
 
-        return $this->operatorMapService->buildHubOperatorPayload($user);
+        return $this->operatorMapService->buildHubOperatorPayload($user, $focusBookingId);
     }
 
     /**
      * @return array<string, mixed>
      */
-    public function buildCustomerPayload(User $user): array
+    public function buildCustomerPayload(User $user, ?string $focusBookingId = null): array
     {
-        return $this->customerMapService->buildCustomerPayload($user);
+        return $this->customerMapService->buildCustomerPayload($user, $focusBookingId);
     }
 }

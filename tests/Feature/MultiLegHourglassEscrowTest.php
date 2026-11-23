@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Jobs\DispatchLegTelemetryJob;
 use App\Jobs\SendWhatsAppNotification;
+use App\Modules\Operator\Services\LegExecutionService;
 use App\Modules\Shared\Models\AdmEscrowLedger;
 use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\AdmLegPayout;
@@ -273,26 +274,42 @@ class MultiLegHourglassEscrowTest extends TestCase
         Queue::assertPushed(SendWhatsAppNotification::class, fn ($job): bool => $job->contextTag === 'country_pre_alert' && $job->phone === '668111000002');
         Queue::assertNotPushed(SendWhatsAppNotification::class, fn ($job): bool => $job->contextTag === 'country_pre_alert' && $job->phone === '608111000003');
 
-        // Payment settlement automatically starts Leg 1 (FIRST_MILE, 5 steps) without manual Dispatch click
+        // Payment settlement automatically starts Leg 1 (FIRST_MILE, TRUCK = 6 steps / 7.5s)
         $this->assertSame(OpsShipmentLeg::STATUS_IN_TRANSIT, $leg1->fresh()->status);
-        Queue::assertPushed(DispatchLegTelemetryJob::class, fn (DispatchLegTelemetryJob $j): bool => $j->legId === $leg1->id && $j->totalSteps === 5);
+        Queue::assertPushed(DispatchLegTelemetryJob::class, fn (DispatchLegTelemetryJob $j): bool => $j->legId === $leg1->id && $j->totalSteps === 6);
 
-        // Step 5 of Leg 1 completes Leg 1, sends operator leg completion report, releases Milestone 1, and auto-chains Leg 2 (10 steps)
-        (new DispatchLegTelemetryJob($leg1->id, 5, 5))->handle();
+        // Final step of Leg 1 stops at ARRIVED_HUB (Strict Manual Handover) without auto-starting Leg 2
+        (new DispatchLegTelemetryJob($leg1->id, 6, 6))->handle();
+        $this->assertSame(OpsShipmentLeg::STATUS_ARRIVED_HUB, $leg1->fresh()->status);
+        $this->assertSame(OpsShipmentLeg::STATUS_ASSIGNED, $leg2->fresh()->status);
+
+        // Destination operator confirms handover -> completes Leg 1 & releases Milestone 1, then dispatches Leg 2 (SEA = 10 steps)
+        $legService = app(LegExecutionService::class);
+        $legService->confirmHandover($leg1->fresh(), $idOn);
         $this->assertSame(OpsShipmentLeg::STATUS_COMPLETED, $leg1->fresh()->status);
-        $this->assertSame(OpsShipmentLeg::STATUS_IN_TRANSIT, $leg2->fresh()->status);
 
         $escrow = AdmEscrowLedger::where('cargo_booking_id', $booking->id)->firstOrFail();
         $this->assertNotNull($escrow->milestone_1_released_at);
+
+        $legService->dispatchLeg($leg2->fresh(), $idOn);
+        $this->assertSame(OpsShipmentLeg::STATUS_IN_TRANSIT, $leg2->fresh()->status);
         $this->assertNotNull($escrow->fresh()->milestone_2_released_at);
 
         Queue::assertPushed(SendWhatsAppNotification::class, fn ($job): bool => $job->contextTag === 'leg_completion_report');
         Queue::assertPushed(DispatchLegTelemetryJob::class, fn (DispatchLegTelemetryJob $j): bool => $j->legId === $leg2->id && $j->totalSteps === 10);
 
-        // Complete all remaining legs through the automated chain until final delivery
-        foreach ($legs->skip(1) as $remainingLeg) {
-            $steps = $remainingLeg->isLocalDeliveryStep() ? 5 : 10;
-            (new DispatchLegTelemetryJob($remainingLeg->id, $steps, $steps))->handle();
+        // Complete all remaining legs through Strict Manual Handover until final delivery
+        foreach ($legs->skip(1) as $idx => $remainingLeg) {
+            $freshLeg = $remainingLeg->fresh();
+            if ($freshLeg->status === OpsShipmentLeg::STATUS_ASSIGNED) {
+                $actor = $freshLeg->fromHub?->country_code === 'TH' ? $thOn : $idOn;
+                $legService->dispatchLeg($freshLeg, $actor);
+            }
+            $mode = strtoupper((string) $freshLeg->transport_mode);
+            $steps = (int) config("telemetry.mode_steps.{$mode}", 10);
+            (new DispatchLegTelemetryJob($freshLeg->id, $steps, $steps))->handle();
+            $handoverActor = $freshLeg->toHub?->country_code === 'TH' ? $thOn : $idOn;
+            $legService->confirmHandover($freshLeg->fresh(), $handoverActor);
         }
 
         $this->assertSame(OpsCargoBooking::STATUS_DELIVERED, $booking->fresh()->cargo_status);
@@ -505,16 +522,16 @@ class MultiLegHourglassEscrowTest extends TestCase
             ->get("http://operator.fastcargo.local/country/bookings/{$unpaidBooking->id}")
             ->assertStatus(404);
 
-        // Dispatch Leg #1 via Country Bookings route -> queues 5s job & streams cached live coordinates.
+        // Dispatch Leg #1 via Country Bookings route -> queues 6-step TRUCK job (7.5s) & streams cached live coordinates.
         $this->actingAs($idOn->user, 'operator')
             ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/country/bookings/legs/{$firstLeg->id}/dispatch")
             ->assertRedirect();
 
-        Queue::assertPushed(DispatchLegTelemetryJob::class, fn (DispatchLegTelemetryJob $j): bool => $j->legId === $firstLeg->id && $j->totalSteps === 5);
+        Queue::assertPushed(DispatchLegTelemetryJob::class, fn (DispatchLegTelemetryJob $j): bool => $j->legId === $firstLeg->id && $j->totalSteps === 6);
 
-        (new DispatchLegTelemetryJob($firstLeg->id, 2, 5))->handle();
+        (new DispatchLegTelemetryJob($firstLeg->id, 2, 6))->handle();
 
         // Operator & authenticated customer endpoints see exact mid-route step + TRUCK mode.
         $this->actingAs($idOn->user, 'operator')
@@ -522,7 +539,7 @@ class MultiLegHourglassEscrowTest extends TestCase
             ->getJson("http://operator.fastcargo.local/country/bookings/{$paidBooking->id}/live")
             ->assertStatus(200)
             ->assertJsonPath('live.step', 2)
-            ->assertJsonPath('live.total_steps', 5)
+            ->assertJsonPath('live.total_steps', 6)
             ->assertJsonPath('live.transport_mode', OpsShipmentLeg::MODE_TRUCK);
 
         $this->actingAs($customer, 'customer')

@@ -64,6 +64,23 @@
         <button
           type="button"
           class="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-border-hairline bg-surface-2 px-3 py-2 text-xs font-semibold text-ink-secondary hover:text-ink-primary hover:border-border-strong transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
+          data-map-fit-route
+          title="Fit full route"
+        >
+          <span>Fit Full Route</span>
+        </button>
+        <button
+          type="button"
+          class="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-border-hairline bg-surface-2 px-3 py-2 text-xs font-semibold text-ink-secondary hover:text-ink-primary hover:border-border-strong [&.is-active]:border-cyan-glow [&.is-active]:bg-cyan-glow/15 [&.is-active]:text-cyan-glow transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
+          data-map-lock-follow
+          aria-pressed="false"
+          title="Lock camera on active vehicle"
+        >
+          <span>Lock Follow</span>
+        </button>
+        <button
+          type="button"
+          class="min-h-[44px] inline-flex items-center gap-1.5 rounded-xl border border-border-hairline bg-surface-2 px-3 py-2 text-xs font-semibold text-ink-secondary hover:text-ink-primary hover:border-border-strong transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
           data-map-refresh
           aria-label="Refresh map data"
           title="Refresh map telemetry"
@@ -73,6 +90,17 @@
         </button>
       @endif
     </div>
+  </div>
+
+  <div class="d-none px-4 py-2 border-b border-cyan-glow/30 bg-cyan-glow/10 flex flex-wrap items-center justify-between gap-2 text-xs" data-map-focus-pill role="status" aria-live="polite">
+    <span class="font-mono font-semibold text-cyan-glow" data-map-focus-label>Focused: —</span>
+    <button
+      type="button"
+      class="min-h-[36px] inline-flex items-center rounded-lg border border-cyan-glow/40 bg-surface-0/80 px-2.5 py-1 text-[11px] font-semibold text-ink-primary hover:bg-surface-2 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
+      data-map-exit-focus
+    >
+      Exit Focus
+    </button>
   </div>
 
   <div class="relative flex-1 flex flex-col min-w-0 min-h-0">

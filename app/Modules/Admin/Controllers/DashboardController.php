@@ -65,8 +65,10 @@ class DashboardController extends Controller
         ))->with('role', 'admin');
     }
 
-    public function mapData(): JsonResponse
+    public function mapData(Request $request): JsonResponse
     {
-        return response()->json($this->cockpitMapService->buildAdminPayload());
+        $focusId = $request->query('focus_booking_id');
+
+        return response()->json($this->cockpitMapService->buildAdminPayload(is_string($focusId) && $focusId !== '' ? $focusId : null));
     }
 }

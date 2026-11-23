@@ -5,6 +5,7 @@ namespace App\Modules\Customer\Services;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Services\Maps\BaseMapBuilder;
+use App\Modules\Shared\Services\Maps\RouteGeometryService;
 
 class CustomerMapService
 {
@@ -15,7 +16,7 @@ class CustomerMapService
      *
      * @return array<string, mixed>
      */
-    public function buildCustomerPayload(User $user): array
+    public function buildCustomerPayload(User $user, ?string $focusBookingId = null): array
     {
         $allBookings = OpsCargoBooking::where('shipper_id', $user->id)
             ->paidSettled()
@@ -25,7 +26,8 @@ class CustomerMapService
                 'destinationHub',
                 'route.originPort',
                 'route.destinationPort',
-                'shipmentLegs',
+                'shipmentLegs.fromHub',
+                'shipmentLegs.toHub',
                 'trackingEvents' => fn ($q) => $q->latest('event_timestamp')->limit(1),
             ])
             ->latest()
@@ -41,17 +43,29 @@ class CustomerMapService
             fn (OpsCargoBooking $b): string => route('customer.tracking.show', ['booking' => $b->id], false),
             'Open Telemetry'
         );
+        $activeItems = $this->builder->attachGeometryToItems($activeItems, $activeBookings, 'detailed');
 
         [$allItems, $allUnmapped] = $this->builder->mapBookingsToMarkers(
             $allBookings,
             fn (OpsCargoBooking $b): string => route('customer.tracking.show', ['booking' => $b->id], false),
             'Open Telemetry'
         );
+        $allItems = $this->builder->attachGeometryToItems($allItems, $allBookings->take(15), 'detailed');
+
+        $focused = $focusBookingId ? $allBookings->firstWhere('id', $focusBookingId) : null;
+        $focusedPayload = $focused ? [
+            'id' => $focused->id,
+            'tracking_number' => $focused->tracking_number,
+            'detail_level' => 'detailed',
+            'geometry' => app(RouteGeometryService::class)->buildBookingGeometryPayload($focused, 'detailed'),
+        ] : null;
 
         return [
             'role' => 'customer',
             'mode' => 'customer_tracking',
+            'detail_level' => 'detailed',
             'default_layer' => 'active',
+            'focused_booking' => $focusedPayload,
             'generated_at' => now()->format('H:i:s'),
             'hub_anchor' => null,
             'layers' => [

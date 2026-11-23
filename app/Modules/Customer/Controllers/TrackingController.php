@@ -5,6 +5,7 @@ namespace App\Modules\Customer\Controllers;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Services\LiveTelemetryCacheService;
+use App\Modules\Shared\Services\Maps\RouteGeometryService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -127,6 +128,7 @@ class TrackingController extends Controller
         return view('customer.tracking_events.show', [
             'role' => 'customer',
             'booking' => $booking,
+            'routeGeometry' => app(RouteGeometryService::class)->buildBookingGeometryPayload($booking, 'detailed'),
             'liveSnapshot' => $this->telemetryCache->buildBookingSnapshot($booking),
         ]);
     }

@@ -26,6 +26,21 @@
     </div>
 
     <div class="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        class="min-h-[36px] inline-flex items-center rounded-lg border border-border-hairline bg-surface-2 px-2.5 py-1 text-xs font-semibold text-ink-secondary hover:text-ink-primary [&.is-active]:border-cyan-glow [&.is-active]:bg-cyan-glow/15 [&.is-active]:text-cyan-glow transition cursor-pointer"
+        data-corridor-lock-follow="{{ $mapId }}"
+        aria-pressed="false"
+      >
+        Lock Follow
+      </button>
+      <button
+        type="button"
+        class="min-h-[36px] inline-flex items-center rounded-lg border border-border-hairline bg-surface-2 px-2.5 py-1 text-xs font-semibold text-ink-secondary hover:text-ink-primary transition cursor-pointer"
+        data-corridor-fit-route="{{ $mapId }}"
+      >
+        Fit Full Route
+      </button>
       <x-ui.badge tone="emerald" size="xs" dot pulse>SAT-LINK // ONLINE</x-ui.badge>
       <x-ui.badge id="liveBookingStatusBadge" :status="$initialStatus" size="sm" dot>
         {{ $statusLabel }}

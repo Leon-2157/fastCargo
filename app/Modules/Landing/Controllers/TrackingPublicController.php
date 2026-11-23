@@ -4,6 +4,7 @@ namespace App\Modules\Landing\Controllers;
 
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Services\LiveTelemetryCacheService;
+use App\Modules\Shared\Services\Maps\RouteGeometryService;
 use App\Modules\Shared\Services\PublicPortalContextService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -47,6 +48,7 @@ class TrackingPublicController extends Controller
 
         return view('landing.tracking', [
             'booking' => $booking,
+            'routeGeometry' => app(RouteGeometryService::class)->buildBookingGeometryPayload($booking, 'detailed', true),
             'liveSnapshot' => $this->telemetryCache->buildBookingSnapshot($booking, true),
             'waSupportPhone' => $waSupportPhone,
             'demoTrackingNumber' => $demoTrackingNumber,

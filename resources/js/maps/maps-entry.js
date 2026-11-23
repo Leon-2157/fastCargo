@@ -12,7 +12,8 @@ import { initLiveCorridorMap } from './corridor-tracker.js';
 import { initWizardRoutePlanner, updateQrisCountdown } from './wizard-route-planner.js';
 import { initCoordinatePicker, initCoordinatePickers } from './coordinate-picker.js';
 import { FastCargoFleetSimulator } from './fleet-simulator.js';
-import { ASEAN_CORRIDORS, initLandingGlobe } from './landing-globe.js';
+import { initLandingGlobe, ASEAN_CORRIDORS } from './landing-globe.js';
+import * as FastCargoRouteAnimator from './route-animator.js';
 
 const geocoderApi = {
     searchPlaces,
@@ -49,6 +50,7 @@ export function exposeMapGlobals() {
     window.FastCargoFleetSimulator = FastCargoFleetSimulator;
     window.FastCargoMaritimeCruise = FastCargoFleetSimulator;
     window.FastCargoLandingGlobe = { init: initLandingGlobe, ASEAN_CORRIDORS };
+    window.FastCargoRouteAnimator = FastCargoRouteAnimator;
 
     if (window.FastCargo) {
         window.FastCargo.maps = {
@@ -62,6 +64,7 @@ export function exposeMapGlobals() {
             initCoordinatePickers,
             FastCargoFleetSimulator,
             initLandingGlobe,
+            routeAnimator: window.FastCargoRouteAnimator,
         };
     }
 

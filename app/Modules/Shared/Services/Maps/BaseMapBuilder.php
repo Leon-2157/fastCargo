@@ -228,6 +228,28 @@ class BaseMapBuilder
         return $this->formatter()->applyOverlapOffsets($items);
     }
 
+    /**
+     * Attach role-scoped route geometry payloads to booking marker items.
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @param  Collection<int, OpsCargoBooking>  $bookings
+     * @return list<array<string, mixed>>
+     */
+    public function attachGeometryToItems(array $items, Collection $bookings, string $detailLevel): array
+    {
+        $byId = $bookings->keyBy('id');
+        $geom = app(RouteGeometryService::class);
+
+        return array_map(function (array $item) use ($byId, $geom, $detailLevel): array {
+            $booking = $byId->get($item['id'] ?? '');
+            if ($booking instanceof OpsCargoBooking) {
+                $item['route_geometry'] = $geom->buildBookingGeometryPayload($booking, $detailLevel);
+            }
+
+            return $item;
+        }, $items);
+    }
+
     private function formatter(): MapMarkerFormatter
     {
         return $this->formatter ??= new MapMarkerFormatter;

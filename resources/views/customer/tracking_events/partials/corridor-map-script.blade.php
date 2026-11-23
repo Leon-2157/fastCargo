@@ -51,6 +51,7 @@
           originLabel: @json('Origin: ' . ($originHub?->id ?? '') . ' - ' . ($booking->origin_address ?: $originHub?->name)),
           destinationLabel: @json('Destination: ' . ($destHub?->id ?? '') . ' - ' . ($booking->destination_address ?: $destHub?->name)),
           legSegments: @json($legSegments),
+          routeGeometry: @json($routeGeometry ?? null),
           defaultMovingMode: @json($defaultMovingMode),
           initialSnapshot: @json($liveSnapshot),
           maskLocalCoords: false,

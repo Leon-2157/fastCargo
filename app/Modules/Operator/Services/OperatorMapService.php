@@ -8,6 +8,7 @@ use App\Modules\Shared\Models\OpsOperatorProfile;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Services\Maps\BaseMapBuilder;
+use App\Modules\Shared\Services\Maps\RouteGeometryService;
 
 class OperatorMapService
 {
@@ -18,7 +19,7 @@ class OperatorMapService
      *
      * @return array<string, mixed>
      */
-    public function buildHubOperatorPayload(User $user): array
+    public function buildHubOperatorPayload(User $user, ?string $focusBookingId = null): array
     {
         $profile = $user->operatorProfile()->with('hub')->first();
         $hubAnchor = null;
@@ -58,7 +59,8 @@ class OperatorMapService
             'destinationHub',
             'route.originPort',
             'route.destinationPort',
-            'shipmentLegs',
+            'shipmentLegs.fromHub',
+            'shipmentLegs.toHub',
             'trackingEvents' => fn ($q) => $q->latest('event_timestamp')->limit(1),
         ])
             ->forOperatorHub($profile)
@@ -73,11 +75,22 @@ class OperatorMapService
             fn (OpsCargoBooking $b): string => route('operator.bookings.show', ['booking' => $b->id], false),
             'Review Booking'
         );
+        $cargoItems = $this->builder->attachGeometryToItems($cargoItems, $activeBookings, 'hub_straight');
+
+        $focused = $focusBookingId ? $activeBookings->firstWhere('id', $focusBookingId) : null;
+        $focusedPayload = $focused ? [
+            'id' => $focused->id,
+            'tracking_number' => $focused->tracking_number,
+            'detail_level' => 'detailed',
+            'geometry' => app(RouteGeometryService::class)->buildBookingGeometryPayload($focused, 'detailed'),
+        ] : null;
 
         return [
             'role' => 'operator',
             'mode' => 'single_hub',
+            'detail_level' => 'hub_straight',
             'default_layer' => 'manifest',
+            'focused_booking' => $focusedPayload,
             'generated_at' => now()->format('H:i:s'),
             'hub_anchor' => $hubAnchor,
             'layers' => [
@@ -104,7 +117,7 @@ class OperatorMapService
      *
      * @return array<string, mixed>
      */
-    public function buildCountryRoutesPayload(User $user): array
+    public function buildCountryRoutesPayload(User $user, ?string $focusBookingId = null): array
     {
         $profile = $user->operatorProfile;
         $countryCode = strtoupper((string) ($profile?->country_code ?? 'ID'));
@@ -116,7 +129,8 @@ class OperatorMapService
             'destinationHub',
             'route.originPort',
             'route.destinationPort',
-            'shipmentLegs',
+            'shipmentLegs.fromHub',
+            'shipmentLegs.toHub',
             'trackingEvents' => fn ($q) => $q->latest('event_timestamp')->limit(1),
         ])
             ->forOperatorCountry($profile)
@@ -135,19 +149,31 @@ class OperatorMapService
             fn (OpsCargoBooking $b): string => route('operator.country.bookings.show', ['booking' => $b->id], false),
             'Manage Booking'
         );
+        $cargoItems = $this->builder->attachGeometryToItems($cargoItems, $countryBookings, 'hub_straight');
 
         [$fallbackItems, $fallbackUnmapped] = $this->builder->mapBookingsToMarkers(
             $fallbackBookings,
             fn (): string => route('operator.country.fallback.index', [], false),
             'Handle Fallback'
         );
+        $fallbackItems = $this->builder->attachGeometryToItems($fallbackItems, $fallbackBookings, 'hub_straight');
+
+        $focused = $focusBookingId ? $countryBookings->firstWhere('id', $focusBookingId) : null;
+        $focusedPayload = $focused ? [
+            'id' => $focused->id,
+            'tracking_number' => $focused->tracking_number,
+            'detail_level' => 'detailed',
+            'geometry' => app(RouteGeometryService::class)->buildBookingGeometryPayload($focused, 'detailed'),
+        ] : null;
 
         return [
             'role' => 'operator_country',
             'mode' => 'country_routes',
+            'detail_level' => 'hub_straight',
             'focus_country' => $countryCode,
             'country_center' => $center,
             'default_layer' => 'cargo',
+            'focused_booking' => $focusedPayload,
             'generated_at' => now()->format('H:i:s'),
             'hub_anchor' => null,
             'layers' => [

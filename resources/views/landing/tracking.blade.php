@@ -94,6 +94,7 @@
         originLabel: @json('Origin Hub: ' . ($pubOriginHub?->id ?? '') . ' - ' . ($pubOriginHub?->name ?? '')),
         destinationLabel: @json('Destination Hub: ' . ($pubDestHub?->id ?? '') . ' - ' . ($pubDestHub?->name ?? '')),
         legSegments: @json($publicSegments),
+        routeGeometry: @json($routeGeometry ?? null),
         defaultMovingMode: @json($pubDefaultMode),
         initialSnapshot: @json($liveSnapshot),
         maskLocalCoords: true,

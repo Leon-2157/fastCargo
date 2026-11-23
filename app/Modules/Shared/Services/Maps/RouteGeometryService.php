@@ -83,16 +83,16 @@ class RouteGeometryService
     /**
      * @return array<string, mixed>
      */
-    public function buildBookingGeometryPayload(OpsCargoBooking $booking, string $detailLevel = 'detailed'): array
+    public function buildBookingGeometryPayload(OpsCargoBooking $booking, string $detailLevel = 'detailed', bool $maskLocalCoords = false): array
     {
         $booking->loadMissing(['originHub', 'destinationHub', 'route.originPort', 'route.destinationPort', 'shipmentLegs.fromHub', 'shipmentLegs.toHub']);
         $level = in_array($detailLevel, ['detailed', 'hub_straight', 'origin_dest_straight'], true) ? $detailLevel : 'detailed';
         $origHub = $booking->originHub ?? $booking->route?->originPort;
         $destHub = $booking->destinationHub ?? $booking->route?->destinationPort;
-        $origLat = $booking->origin_lat !== null ? (float) $booking->origin_lat : (float) ($origHub?->latitude ?? 0.0);
-        $origLng = $booking->origin_lng !== null ? (float) $booking->origin_lng : (float) ($origHub?->longitude ?? 0.0);
-        $destLat = $booking->destination_lat !== null ? (float) $booking->destination_lat : (float) ($destHub?->latitude ?? 0.0);
-        $destLng = $booking->destination_lng !== null ? (float) $booking->destination_lng : (float) ($destHub?->longitude ?? 0.0);
+        $origLat = ! $maskLocalCoords && $booking->origin_lat !== null ? (float) $booking->origin_lat : (float) ($origHub?->latitude ?? 0.0);
+        $origLng = ! $maskLocalCoords && $booking->origin_lng !== null ? (float) $booking->origin_lng : (float) ($origHub?->longitude ?? 0.0);
+        $destLat = ! $maskLocalCoords && $booking->destination_lat !== null ? (float) $booking->destination_lat : (float) ($destHub?->latitude ?? 0.0);
+        $destLng = ! $maskLocalCoords && $booking->destination_lng !== null ? (float) $booking->destination_lng : (float) ($destHub?->longitude ?? 0.0);
         $hubs = $this->extractBookingHubs($booking);
 
         if ($level === 'origin_dest_straight') {
@@ -120,7 +120,7 @@ class RouteGeometryService
             if (! $leg->fromHub || ! $leg->toHub) {
                 continue;
             }
-            [$sLat, $sLng, $eLat, $eLng] = $this->resolveLegEndpoints($leg, $origLat, $origLng, $destLat, $destLng);
+            [$sLat, $sLng, $eLat, $eLng] = $this->resolveLegEndpoints($leg, $origLat, $origLng, $destLat, $destLng, $maskLocalCoords);
             $seg = $level === 'hub_straight'
                 ? ['coordinates' => [[$sLng, $sLat], [$eLng, $eLat]], 'distance_km' => BaseMapBuilder::haversineKm($sLat, $sLng, $eLat, $eLng), 'provider' => 'FALLBACK']
                 : $this->resolveSegment((string) $leg->transport_mode, $sLat, $sLng, $eLat, $eLng);
@@ -163,12 +163,16 @@ class RouteGeometryService
     /**
      * @return array{0: float, 1: float, 2: float, 3: float}
      */
-    private function resolveLegEndpoints(OpsShipmentLeg $leg, float $origLat, float $origLng, float $destLat, float $destLng): array
+    private function resolveLegEndpoints(OpsShipmentLeg $leg, float $origLat, float $origLng, float $destLat, float $destLng, bool $maskLocalCoords = false): array
     {
         $fLat = (float) $leg->fromHub->latitude;
         $fLng = (float) $leg->fromHub->longitude;
         $tLat = (float) $leg->toHub->latitude;
         $tLng = (float) $leg->toHub->longitude;
+
+        if ($maskLocalCoords) {
+            return [$fLat, $fLng, $tLat, $tLng];
+        }
 
         if ($leg->leg_type === OpsShipmentLeg::TYPE_FIRST_MILE && ($origLat !== 0.0 || $origLng !== 0.0)) {
             return [$origLat, $origLng, $tLat, $tLng];

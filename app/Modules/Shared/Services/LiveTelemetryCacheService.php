@@ -96,6 +96,8 @@ class LiveTelemetryCacheService
                 'leg_type' => $leg->leg_type,
                 'transport_mode' => $leg->transport_mode,
                 'status' => $leg->status,
+                'telemetry_started_at' => $leg->telemetry_started_at?->toIso8601String(),
+                'telemetry_duration_ms' => $leg->telemetry_duration_ms,
             ])->values()->all(),
         ];
     }

@@ -7,6 +7,8 @@ use App\Modules\Operator\Services\LegExecutionService;
 use App\Modules\Shared\Models\OpsFleetTelemetry;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Services\LiveTelemetryCacheService;
+use App\Modules\Shared\Services\Maps\BaseMapBuilder;
+use App\Modules\Shared\Services\Maps\RouteGeometryService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -29,7 +31,8 @@ class DispatchLegTelemetryJob implements ShouldQueue
     ) {
         if ($this->totalSteps === null) {
             $leg = OpsShipmentLeg::find($this->legId);
-            $this->totalSteps = ($leg && $leg->isLocalDeliveryStep()) ? 5 : 10;
+            $mode = strtoupper((string) ($leg?->transport_mode ?: OpsShipmentLeg::MODE_SEA));
+            $this->totalSteps = (int) config("telemetry.mode_steps.{$mode}", ($leg && $leg->isLocalDeliveryStep()) ? 6 : 10);
         }
     }
 
@@ -43,26 +46,29 @@ class DispatchLegTelemetryJob implements ShouldQueue
         }
 
         $booking = $leg->cargoBooking;
-        if (! $booking || $booking->isExecutionHalted()) {
+        if (! $booking || $booking->isExecutionHalted() || $booking->escrowLedger?->isFrozenOrRefunded() || $booking->shipmentLegs->contains('status', OpsShipmentLeg::STATUS_FAILED)) {
             return;
         }
 
-        if ($booking->escrowLedger && $booking->escrowLedger->isFrozenOrRefunded()) {
-            return;
+        $mode = strtoupper((string) ($leg->transport_mode ?: OpsShipmentLeg::MODE_SEA));
+        $totalSteps = max(1, (int) ($this->totalSteps ?? config("telemetry.mode_steps.{$mode}", 10)));
+        $durationMs = (int) ($leg->telemetry_duration_ms ?: config("telemetry.mode_duration_ms.{$mode}", 10000));
+        $delayMs = (int) config("telemetry.mode_step_delay_ms.{$mode}", 1000);
+
+        if (! $leg->telemetry_started_at || ! $leg->telemetry_duration_ms) {
+            $leg->update([
+                'telemetry_started_at' => $leg->telemetry_started_at ?? now(),
+                'telemetry_duration_ms' => $durationMs,
+            ]);
         }
 
-        if ($booking->shipmentLegs->contains('status', OpsShipmentLeg::STATUS_FAILED)) {
-            return;
-        }
-
-        $totalSteps = max(1, (int) ($this->totalSteps ?? ($leg->isLocalDeliveryStep() ? 5 : 10)));
         [$startLat, $startLng, $endLat, $endLng] = $this->resolveEndpoints($leg);
+        $segment = app(RouteGeometryService::class)->resolveSegment($mode, $startLat, $startLng, $endLat, $endLng);
+        $geometry = $segment['coordinates'] ?? [[$startLng, $startLat], [$endLng, $endLat]];
+        $fraction = min(1.0, max(0.0, $this->step / $totalSteps));
+        [$currLat, $currLng, $heading] = $this->interpolateAlongPolyline($geometry, $fraction, $startLat, $startLng, $endLat, $endLng);
 
-        $fraction = min(1.0, max(0.1, $this->step / $totalSteps));
-        $currLat = round($startLat + (($endLat - $startLat) * $fraction), 7);
-        $currLng = round($startLng + (($endLng - $startLng) * $fraction), 7);
-        $heading = $this->computeBearing($startLat, $startLng, $endLat, $endLng);
-        $speed = match ($leg->transport_mode) {
+        $speed = match ($mode) {
             OpsShipmentLeg::MODE_AIR => 420.0,
             OpsShipmentLeg::MODE_SEA => 18.5,
             default => 42.0,
@@ -83,19 +89,20 @@ class DispatchLegTelemetryJob implements ShouldQueue
         }
 
         $legStatus = $this->step >= $totalSteps ? OpsShipmentLeg::STATUS_ARRIVED_HUB : OpsShipmentLeg::STATUS_IN_TRANSIT;
-        $carrierName = $leg->manifest?->vessel_or_vehicle_name ?? "FastCargo {$leg->transport_mode}";
+        $carrierName = $leg->manifest?->vessel_or_vehicle_name ?? "FastCargo {$mode}";
         $corridor = ($leg->from_hub_id ?? 'PIN').' -> '.($leg->to_hub_id ?? 'PIN');
         $isLocal = $leg->isLocalDeliveryStep();
         $maskedLat = (float) ($leg->fromHub?->latitude ?? $leg->toHub?->latitude ?? $currLat);
         $maskedLng = (float) ($leg->fromHub?->longitude ?? $leg->toHub?->longitude ?? $currLng);
+        $startedAtIso = ($leg->telemetry_started_at ?? now())->toIso8601String();
 
         app(LiveTelemetryCacheService::class)->recordLegStep($leg, [
             'cargo_booking_id' => $leg->cargo_booking_id,
-            'tracking_number' => $leg->cargoBooking?->tracking_number,
+            'tracking_number' => $booking->tracking_number,
             'leg_id' => $leg->id,
             'sequence_order' => $leg->sequence_order,
             'leg_type' => $leg->leg_type,
-            'transport_mode' => $leg->transport_mode,
+            'transport_mode' => $mode,
             'carrier_name' => $carrierName,
             'corridor' => $corridor,
             'latitude' => $currLat,
@@ -105,6 +112,10 @@ class DispatchLegTelemetryJob implements ShouldQueue
             'is_local_delivery' => $isLocal,
             'speed_knots' => $speed,
             'heading_degrees' => $heading,
+            'geometry' => $geometry,
+            'started_at' => $startedAtIso,
+            'duration_ms' => $durationMs,
+            'fraction' => round($fraction, 4),
             'step' => $this->step,
             'total_steps' => $totalSteps,
             'status' => $legStatus,
@@ -116,10 +127,16 @@ class DispatchLegTelemetryJob implements ShouldQueue
                 'cargo_booking_id' => $leg->cargo_booking_id,
                 'leg_id' => $leg->id,
                 'leg_type' => $leg->leg_type,
-                'transport_mode' => $leg->transport_mode,
+                'transport_mode' => $mode,
                 'carrier_name' => $carrierName,
                 'corridor' => $corridor,
                 'status' => $legStatus,
+                'geometry' => $geometry,
+                'started_at' => $startedAtIso,
+                'duration_ms' => $durationMs,
+                'fraction' => round($fraction, 4),
+                'heading_degrees' => $heading,
+                'speed_knots' => $speed,
                 'step' => $this->step,
                 'total_steps' => $totalSteps,
             ]));
@@ -130,13 +147,52 @@ class DispatchLegTelemetryJob implements ShouldQueue
         if ($this->step < $totalSteps) {
             if (config('queue.default') !== 'sync' || (Queue::getFacadeRoot() instanceof QueueFake)) {
                 self::dispatch($leg->id, $this->step + 1, $totalSteps)
-                    ->delay(now()->addSecond());
+                    ->delay(now()->addMilliseconds(max(250, $delayMs)));
             }
 
             return;
         }
 
         app(LegExecutionService::class)->completeLegAndAdvanceChain($leg);
+    }
+
+    /**
+     * @param  list<array{0: float, 1: float}>  $geometry
+     * @return array{0: float, 1: float, 2: float}
+     */
+    private function interpolateAlongPolyline(array $geometry, float $fraction, float $sLat, float $sLng, float $eLat, float $eLng): array
+    {
+        $n = count($geometry);
+        if ($n < 2) {
+            return [$eLat, $eLng, $this->computeBearing($sLat, $sLng, $eLat, $eLng)];
+        }
+
+        $cum = [0.0];
+        $total = 0.0;
+        for ($i = 1; $i < $n; $i++) {
+            $total += BaseMapBuilder::haversineKm((float) $geometry[$i - 1][1], (float) $geometry[$i - 1][0], (float) $geometry[$i][1], (float) $geometry[$i][0]);
+            $cum[] = $total;
+        }
+
+        if ($total < 0.0001) {
+            return [round((float) $geometry[$n - 1][1], 7), round((float) $geometry[$n - 1][0], 7), $this->computeBearing($sLat, $sLng, $eLat, $eLng)];
+        }
+
+        $target = $fraction * $total;
+        for ($i = 0; $i < $n - 1; $i++) {
+            if ($target <= $cum[$i + 1] || $i === $n - 2) {
+                $span = $cum[$i + 1] - $cum[$i];
+                $t = $span > 0 ? ($target - $cum[$i]) / $span : 1.0;
+                $p1 = $geometry[$i];
+                $p2 = $geometry[$i + 1];
+                $lat = round((float) $p1[1] + (((float) $p2[1] - (float) $p1[1]) * $t), 7);
+                $lng = round((float) $p1[0] + (((float) $p2[0] - (float) $p1[0]) * $t), 7);
+
+                return [$lat, $lng, $this->computeBearing((float) $p1[1], (float) $p1[0], (float) $p2[1], (float) $p2[0])];
+            }
+        }
+
+        return [round((float) $geometry[$n - 1][1], 7), round((float) $geometry[$n - 1][0], 7), $this->computeBearing($sLat, $sLng, $eLat, $eLng)];
     }
 
     /**
@@ -151,17 +207,14 @@ class DispatchLegTelemetryJob implements ShouldQueue
         if ($leg->leg_type === OpsShipmentLeg::TYPE_FIRST_MILE && $booking?->origin_lat && $booking?->origin_lng && $fromHub) {
             return [(float) $booking->origin_lat, (float) $booking->origin_lng, (float) $fromHub->latitude, (float) $fromHub->longitude];
         }
-
         if ($leg->leg_type === OpsShipmentLeg::TYPE_LAST_MILE && $booking?->destination_lat && $booking?->destination_lng && $fromHub) {
             return [(float) $fromHub->latitude, (float) $fromHub->longitude, (float) $booking->destination_lat, (float) $booking->destination_lng];
         }
 
         $startLat = (float) ($fromHub?->latitude ?? $booking?->origin_lat ?? -6.1050);
         $startLng = (float) ($fromHub?->longitude ?? $booking?->origin_lng ?? 106.8847);
-        $endLat = (float) ($toHub?->latitude ?? $booking?->destination_lat ?? $startLat);
-        $endLng = (float) ($toHub?->longitude ?? $booking?->destination_lng ?? $startLng);
 
-        return [$startLat, $startLng, $endLat, $endLng];
+        return [$startLat, $startLng, (float) ($toHub?->latitude ?? $booking?->destination_lat ?? $startLat), (float) ($toHub?->longitude ?? $booking?->destination_lng ?? $startLng)];
     }
 
     private function computeBearing(float $lat1, float $lng1, float $lat2, float $lng2): float
