@@ -59,7 +59,7 @@
                     @endif
                 </div>
 
-                <div class="my-auto grid gap-3 {{ $plannedLegs === [] ? 'auto-rows-fr' : '' }}">
+                <div x-data="{ pendingTier: $wire.entangle('serviceTier').live }" class="my-auto grid gap-3 {{ $plannedLegs === [] ? 'auto-rows-fr' : '' }}">
                     @foreach ([
                         ['value' => 'REGULAR', 'id' => 'tierRegular', 'icon' => 'ship', 'description' => 'regular_desc', 'accent' => 'text-cyan-glow', 'style' => 'hover:border-cyan-glow/50 peer-checked:border-cyan-glow peer-checked:bg-cyan-glow/12 peer-checked:shadow-glow-cyan peer-focus-visible:ring-cyan-glow'],
                         ['value' => 'EXPRESS', 'id' => 'tierExpress', 'icon' => 'plane', 'description' => 'express_desc', 'accent' => 'text-indigo-glow', 'style' => 'hover:border-indigo-glow/50 peer-checked:border-indigo-glow peer-checked:bg-indigo-glow/12 peer-checked:shadow-glow-indigo peer-focus-visible:ring-indigo-glow'],
@@ -70,7 +70,7 @@
                         @endphp
                         <div wire:key="{{ $tier['id'] }}">
                             <input type="radio" class="peer sr-only" name="serviceTier" id="{{ $tier['id'] }}"
-                                value="{{ $tier['value'] }}" wire:model.live="serviceTier"
+                                value="{{ $tier['value'] }}" x-model="pendingTier"
                                 wire:loading.attr="disabled" wire:target="clearRouteAddress,setOriginCoordinates,setDestinationCoordinates"
                                 @disabled(!$addressesReady || $expressLocked)>
                             <label for="{{ $tier['id'] }}"
@@ -85,9 +85,12 @@
                                         <p class="mt-1 text-xs font-semibold text-crimson-glow">{{ __('booking.dg_locked') }}</p>
                                     @endif
                                 </div>
+                                <span x-show="pendingTier === '{{ $tier['value'] }}'" class="text-xs text-ink-secondary">
+                                    <span wire:loading wire:target="serviceTier" role="status">{{ __('booking.updating_estimate') }}</span>
+                                </span>
                                 @if ($showDetails)
                                     <div class="border-t border-border-subtle pt-2"
-                                        wire:loading.remove wire:target="clearRouteAddress,setOriginCoordinates,setDestinationCoordinates">
+                                        wire:loading.remove wire:target="serviceTier,clearRouteAddress,setOriginCoordinates,setDestinationCoordinates">
                                         <div class="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs font-semibold tabular-nums">
                                             <span class="{{ $tier['accent'] }}">{{ trans_choice('booking.tier_eta', $transitDays, ['days' => $transitDays]) }}</span>
                                             <span class="text-ink-primary">{{ __('booking.tier_estimate', ['amount' => number_format($grandTotal, 0, ',', '.')]) }}</span>
@@ -148,7 +151,7 @@
 
                         <span class="inline-flex items-center rounded-full border border-border-subtle bg-surface-2 px-3 py-1.5 font-mono text-xs text-ink-primary tabular-nums">
                             @if ($originPortId && $destinationPortId)
-                                Auto Hub: {{ $originPortId }} &rarr; {{ $destinationPortId }}
+                                {{ $previewPayload['hubLabels'][$originPortId] ?? '—' }} &rarr; {{ $previewPayload['hubLabels'][$destinationPortId] ?? '—' }}
                             @else
                                 {{ __('booking.select_pickup_delivery') }}
                             @endif
@@ -159,10 +162,6 @@
                 <div class="p-3 sm:p-4 flex-1 flex flex-col gap-2.5 min-w-0">
                     <div wire:ignore id="wizardRoutePreviewMap"
                         class="fc-globe-canvas min-h-[320px] sm:min-h-[380px] lg:min-h-[430px] w-full flex-1 rounded-xl border border-border-hairline overflow-hidden cursor-crosshair"></div>
-                    <p class="flex items-center gap-2 text-xs text-ink-muted">
-                        <x-icon name="info" :size="14" class="text-cyan-glow shrink-0" />
-                        <span>{{ __('booking.globe_hint') }}</span>
-                    </p>
                 </div>
             </div>
         </div>

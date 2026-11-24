@@ -32,16 +32,18 @@ class InvoiceController extends Controller
             ->with(['booking.originHub', 'booking.destinationHub', 'booking.route.originPort', 'booking.route.destinationPort'])
             ->latest();
 
-        if ($request->filled('status') && $request->status !== 'ALL') {
+        if ($request->query('status') === 'UNPAID') {
+            $query->whereIn('payment_status', AdmInvoice::OUTSTANDING);
+        } elseif ($request->filled('status') && $request->status !== 'ALL') {
             $query->where('payment_status', $request->status);
         }
 
         $invoices = $query->paginate(10)->withQueryString();
 
         $stats = [
-            'total_unpaid' => AdmInvoice::where('user_id', $user->id)->whereIn('payment_status', [AdmInvoice::STATUS_UNPAID, 'PENDING', AdmInvoice::STATUS_OVERDUE])->sum('total_invoice_amount'),
+            'total_unpaid' => AdmInvoice::where('user_id', $user->id)->whereIn('payment_status', array_merge(AdmInvoice::OUTSTANDING, ['PENDING']))->sum('total_invoice_amount'),
             'total_paid' => AdmInvoice::where('user_id', $user->id)->where('payment_status', AdmInvoice::STATUS_PAID_SETTLED)->sum('total_invoice_amount'),
-            'count_unpaid' => AdmInvoice::where('user_id', $user->id)->whereIn('payment_status', [AdmInvoice::STATUS_UNPAID, 'PENDING', AdmInvoice::STATUS_OVERDUE])->count(),
+            'count_unpaid' => AdmInvoice::where('user_id', $user->id)->whereIn('payment_status', array_merge(AdmInvoice::OUTSTANDING, ['PENDING']))->count(),
         ];
 
         return view('customer.invoices.index', [

@@ -1,5 +1,5 @@
 import maplibregl from 'maplibre-gl';
-import { buildLegendItems, createGlobeMap, setMapDimensionMode } from './globe-core.js';
+import { buildLegendItems, createGlobeMap, setMapResetAction } from './globe-core.js';
 import { renderHubAnchor, renderNetworkItem, renderTrackingItem, subscribeFleetTelemetry } from './cockpit-scene.js';
 export { renderHubAnchor, renderNetworkItem, renderTrackingItem };
 import { applyFocusTrail, mountTrailLayers } from './route-animator.js';
@@ -22,7 +22,7 @@ export function initCockpitMap(root) {
     state.activeLayer = state.payload.default_layer || Object.keys(state.payload.layers || {})[0] || 'cargo';
 
     const center = state.payload.country_center || { lat: -1.5, lng: 107.0, zoom: 5 };
-    const map = createGlobeMap(mapCanvas, { center: [Number(center.lng), Number(center.lat)], zoom: Number(center.zoom || 5), pitch: 18, scrollZoom: false, tileNotice: root.querySelector('[data-tile-fallback]') });
+    const map = createGlobeMap(mapCanvas, { center: [Number(center.lng), Number(center.lat)], zoom: Number(center.zoom || 5), pitch: 0, scrollZoom: false, tileNotice: root.querySelector('[data-tile-fallback]') });
     const q = (sel) => root.querySelector(sel);
     const [loadingEl, emptyEl, errorEl, errorTextEl] = [q('[data-map-loading]'), q('[data-map-empty]'), q('[data-map-error]'), q('[data-map-error-text]')];
     const [descEl, mappedEl, unmappedEl, updatedAtEl, legendEl, focusPillEl, focusLabelEl] = [q('[data-map-description]'), q('[data-map-mapped-summary]'), q('[data-map-unmapped-summary]'), q('[data-map-updated-at]'), q('[data-map-legend]'), q('[data-map-focus-pill]'), q('[data-map-focus-label]')];
@@ -40,6 +40,10 @@ export function initCockpitMap(root) {
     };
 
     const updateCounts = () => Object.entries(state.payload.layers || {}).forEach(([k, l]) => { const b = q(`[data-layer-count="${k}"]`); if (b) b.textContent = String((l.items || []).length); });
+
+    state.notifyUpdate = () => document.dispatchEvent(new CustomEvent('fastcargo:cockpit-updated', {
+        detail: { mapId, payload: state.payload, layer: state.activeLayer },
+    }));
 
     const renderLayer = (layerKey, shouldFitBounds) => {
         const layer = state.payload.layers?.[layerKey];
@@ -69,13 +73,17 @@ export function initCockpitMap(root) {
         state.activeMarkers = scene.markers;
         lastBounds = bounds;
         applyScene(scene);
+        state.notifyUpdate();
 
         if (!shouldFitBounds) return;
         const focusBounds = new maplibregl.LngLatBounds();
         (state.payload.focused_booking?.geometry?.full_coordinates || []).forEach((c) => focusBounds.extend(c));
         const targetBounds = !focusBounds.isEmpty() ? focusBounds : bounds;
+        setMapResetAction(map, () => {
+            if (!targetBounds.isEmpty()) map.fitBounds(targetBounds, { padding: 48, maxZoom: 10, duration: reducedMotion ? 0 : 500 });
+        });
         if (!targetBounds.isEmpty()) map.fitBounds(targetBounds, { padding: 48, maxZoom: 10, duration: reducedMotion ? 0 : 550 });
-        else map.jumpTo({ center: [Number(center.lng), Number(center.lat)], zoom: Number(center.zoom || 5), pitch: 18 });
+        else map.jumpTo({ center: [Number(center.lng), Number(center.lat)], zoom: Number(center.zoom || 5), pitch: 0 });
     };
 
     const refreshData = async (shouldFitBounds = true) => {
@@ -111,13 +119,15 @@ export function initCockpitMap(root) {
 
     const syncFocusedRow = (bookingId, scrollIntoView = false) => {
         document.querySelectorAll('[data-fc-focused-row="1"]').forEach((row) => {
+            row.querySelector('[aria-pressed][data-cockpit-item-id]')?.setAttribute('aria-pressed', 'false');
             row.removeAttribute('data-fc-focused-row');
             row.classList.remove('bg-cyan-glow/10', 'ring-1', 'ring-cyan-glow/50');
         });
         if (!bookingId) return;
         const targets = document.querySelectorAll(`[data-cockpit-focus-map="${mapId}"][data-cockpit-item-id="${CSS.escape(String(bookingId))}"]`);
         targets.forEach((btn, idx) => {
-            const row = btn.closest('tr') || btn.closest('[data-fleet-item]') || btn;
+            const row = btn.closest('tr') || btn.closest('[data-fleet-item], [data-waybill]') || btn;
+            if (btn.hasAttribute('aria-pressed')) btn.setAttribute('aria-pressed', 'true');
             row.setAttribute('data-fc-focused-row', '1');
             row.classList.add('bg-cyan-glow/10', 'ring-1', 'ring-cyan-glow/50');
             if (scrollIntoView && idx === 0) row.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'nearest' });
@@ -127,7 +137,6 @@ export function initCockpitMap(root) {
     const focusBooking = async (bookingId, fromMapClick = false, mode = 'route') => {
         if (directFocus) state.lockFollow = mode === 'vehicle';
         state.focusedBookingId = bookingId ? String(bookingId) : null;
-        if (state.payload.mode === 'customer_tracking') setMapDimensionMode(map, mapCanvas, bookingId ? '2d' : '3d');
         syncFocusedRow(state.focusedBookingId, fromMapClick);
         await refreshData(true);
     };
@@ -139,7 +148,7 @@ export function initCockpitMap(root) {
         state.focusedBookingId = null;
         state.lockFollow = false;
         state.payload.focused_booking = null;
-        if (state.payload.mode === 'customer_tracking') setMapDimensionMode(map, mapCanvas, '3d');
+        syncFocusedRow(null);
         map.stop();
         loadingEl?.classList.add('d-none');
         renderLayer(state.activeLayer, false);
@@ -192,12 +201,16 @@ export function initCockpitMap(root) {
         map, focusBooking,
         focusItem(preferredLayer, itemId) {
             const targetKey = String(itemId);
+            if (directFocus && state.focusedBookingId === targetKey) {
+                focusBooking(null);
+                return true;
+            }
             const layers = state.payload.layers || {};
             if (preferredLayer && layers[preferredLayer] && state.activeLayer !== preferredLayer) renderLayer(preferredLayer, false);
             const entry = state.markersById[targetKey];
             if (entry?.item?.kind === 'cargo' || root.dataset.refreshUrl) focusBooking(targetKey);
             if (!entry) return false;
-            map.flyTo({ center: entry.lngLat, zoom: Math.max(map.getZoom(), 7.5), pitch: 38, essential: !reducedMotion });
+            map.flyTo({ center: entry.lngLat, zoom: Math.max(map.getZoom(), 7.5), pitch: 0, essential: !reducedMotion });
             mapCanvas.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'nearest' });
             return true;
         },

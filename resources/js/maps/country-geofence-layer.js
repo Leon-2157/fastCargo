@@ -127,8 +127,15 @@ export function attachCountryGeofenceLayer(map) {
         for (const state of ['LOCKED', 'SUSPENDED']) {
             map.addImage('fc-country-' + state, drawIcon(state), { pixelRatio: 2 });
         }
+        const visibleByRank = (lockedMax, unlockedMax = 250) => [
+            'case',
+            ['==', ['get', 'iso_a2'], 'AQ'], false,
+            ['==', ['get', 'state'], 'LOCKED'], ['<=', ['get', 'area_rank'], lockedMax],
+            ['<=', ['get', 'area_rank'], unlockedMax],
+        ];
         map.addLayer({
             id: symbolId, type: 'symbol', source: labelId,
+            filter: ['step', ['zoom'], visibleByRank(95, 130), 3.5, visibleByRank(140), 5.5, visibleByRank(190), 7.5, visibleByRank(250)],
             layout: {
                 'symbol-sort-key': ['get', 'area_rank'],
                 'icon-image': ['match', ['get', 'state'], 'ACTIVE', '', ['concat', 'fc-country-', ['get', 'state']]],

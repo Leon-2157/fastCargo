@@ -32,7 +32,7 @@
       const sw = bounds.getSouthWest();
       const ne = bounds.getNorthEast();
       if (Math.abs(sw.lng - ne.lng) < 1e-4 && Math.abs(sw.lat - ne.lat) < 1e-4) {
-        map.flyTo({ center: [sw.lng, sw.lat], zoom: Math.min(maxZoom || 9, 9), pitch: 26 });
+        map.flyTo({ center: [sw.lng, sw.lat], zoom: Math.min(maxZoom || 9, 9), pitch: 0 });
       } else {
         map.fitBounds(bounds, { padding: 48, maxZoom: maxZoom || 10, duration: 550 });
       }
@@ -40,7 +40,6 @@
 
     function showAllShipments() {
       selectedBookingId = null;
-      if (map) window.FastCargoMapsCore.setMapDimensionMode(map, map.getContainer(), '3d');
       applyFilterToMap();
       Object.values(markersByBooking).forEach(function (marker) {
         marker.getElement()?.classList.remove('d-none');
@@ -60,7 +59,6 @@
         return;
       }
       selectedBookingId = bookingId;
-      if (map) window.FastCargoMapsCore.setMapDimensionMode(map, map.getContainer(), '2d');
       applyFilterToMap();
 
       Object.entries(markersByBooking).forEach(function (entry) {
@@ -87,7 +85,7 @@
 
       maplibregl = core.maplibregl;
       allBounds = new maplibregl.LngLatBounds();
-      map = core.createGlobeMap(document.getElementById('trackingMap'), { center: [107.0, -1.5], zoom: 4.5, pitch: 20 });
+      map = core.createGlobeMap(document.getElementById('trackingMap'), { center: [107.0, -1.5], zoom: 4.5, pitch: 0 });
 
       shipments.forEach(function (s) {
         const localBounds = new maplibregl.LngLatBounds();

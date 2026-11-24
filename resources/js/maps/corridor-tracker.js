@@ -1,6 +1,6 @@
 import maplibregl from 'maplibre-gl';
-import { createFlatMap, escapeHtml } from './globe-core.js';
-import { createVehicleMarker, normalizeMode, smoothMoveMarker } from './vehicle-markers.js';
+import { createFlatMap, escapeHtml, setMapResetAction } from './globe-core.js';
+import { attachSonarPing, createVehicleMarker, normalizeMode, smoothMoveMarker } from './vehicle-markers.js';
 import { bindVehiclePopup } from './vehicle-popup.js';
 import { connectFleetSocket } from './telemetry-socket.js';
 import { applyFocusTrail, createTrailGeoJson, mountTrailLayers, startRouteAnimator, updateTrailLayers } from './route-animator.js';
@@ -75,6 +75,7 @@ export function initLiveCorridorMap(options = {}) {
         applyFocusTrail(map, sourceId, options.routeGeometry, hubDots);
         renderTrail();
     });
+    setMapResetAction(map, renderTrail);
 
     const updatePositionPopup = (frame, point) => {
         const hub = frame.leg_type === 'LAST_MILE' || frame.status === 'ARRIVED_HUB' ? destination : origin;
@@ -93,7 +94,7 @@ export function initLiveCorridorMap(options = {}) {
         if (!marker || visibleMode !== mode) {
             marker?.remove();
             marker = createVehicleMarker(map, point, mode, heading);
-            marker.getElement().classList.add('vessel-sonar-ping');
+            attachSonarPing(marker);
             updatePopup = bindVehiclePopup(marker);
             visibleMode = mode;
         } else if (!frame.geometry) {

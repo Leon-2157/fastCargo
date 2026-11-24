@@ -26,7 +26,7 @@ export function initCoordinatePicker(container) {
     const map = createGlobeMap(container, {
         center: [startLng, startLat],
         zoom: startZoom,
-        pitch: 14,
+        pitch: 0,
         scrollZoom: false,
         disableSwitcher: true,
     });

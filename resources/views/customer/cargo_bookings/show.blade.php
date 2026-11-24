@@ -106,7 +106,7 @@
 
         <x-ui.photo-gallery :photos="$booking->inspectionPhotos" role="customer" />
         @include('customer.cargo_bookings.partials.claims')
-        <x-shipment.rating :booking="$booking" />
+        <div id="rating"><x-shipment.rating :booking="$booking" /></div>
     </div>
 </div>
 @endsection
@@ -136,6 +136,9 @@
       @else
       if (window.location.hash === "#customs") {
         document.querySelector('[data-fc-tab="cargo"]')?.click();
+      } else if (window.location.hash === '#rating') {
+        document.querySelector('[data-fc-tab="epod"]')?.click();
+        document.getElementById('rating')?.scrollIntoView();
       }
       @endif
     })();

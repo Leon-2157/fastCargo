@@ -1,3 +1,4 @@
+import { initCustomerCockpit } from './dashboard/customer-cockpit.js';
 import { initGlobalStarfield } from './ui/global-starfield.js';
 import { initModalController, Modal, Dropdown } from './ui/modal-controller.js';
 import { initDropdownCollapse, Collapse } from './ui/dropdown-collapse.js';
@@ -153,6 +154,7 @@ export function initFastCargoApp() {
     initDropdownCollapse();
     initClipboard();
     initNotificationCenter();
+    initCustomerCockpit();
     initOnboardingTour();
     initGovernanceContent();
     initOperatorQrScanner();
@@ -184,6 +186,7 @@ if (typeof document !== 'undefined') {
     }
 
     document.addEventListener('livewire:navigated', () => {
+        initCustomerCockpit();
         initGlobalStarfield();
         initModalController();
         initDropdownCollapse();

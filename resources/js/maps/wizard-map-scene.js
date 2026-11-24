@@ -39,8 +39,8 @@ export function drawWizardPreview(map, payload, bounds, pointCount, layersReady)
     }
 
     if (pointCount >= 2 && !bounds.isEmpty()) map.fitBounds(bounds, { padding: 36, maxZoom: 9, duration: 500 });
-    else if (pointCount === 1 && !bounds.isEmpty()) map.flyTo({ center: bounds.getCenter(), zoom: 10.5, pitch: 24 });
-    else map.jumpTo({ center: [108.0, 1.5], zoom: 3.8, pitch: 18 });
+    else if (pointCount === 1 && !bounds.isEmpty()) map.flyTo({ center: bounds.getCenter(), zoom: 10.5, pitch: 0 });
+    else map.jumpTo({ center: [108.0, 1.5], zoom: 3.8, pitch: 0 });
     setTimeout(() => map.resize(), 150);
 }
 

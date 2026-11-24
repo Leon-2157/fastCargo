@@ -1,6 +1,6 @@
 import maplibregl from 'maplibre-gl';
 import { escapeHtml } from './globe-core.js';
-import { normalizeMode, setMarkerHeading } from './vehicle-markers.js';
+import { attachSonarPing, normalizeMode, setMarkerHeading } from './vehicle-markers.js';
 
 export const MODE_COLORS = { TRUCK: '#F59E0B', SEA: '#38BDF8', AIR: '#818CF8' };
 
@@ -203,7 +203,7 @@ export function startRouteAnimator(options = {}) {
                 marker.setLngLat(sample.lngLat);
                 setMarkerHeading(marker, sample.heading || state.heading);
                 if (!state.sonarSet) {
-                    marker.getElement?.()?.classList?.add('vessel-sonar-ping');
+                    attachSonarPing(marker);
                     state.sonarSet = true;
                 }
                 if (typeof getLockFollow === 'function' && getLockFollow() && nowTs - state.lastCenterTs > 120) {

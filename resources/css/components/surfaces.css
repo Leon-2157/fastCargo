@@ -2,41 +2,32 @@
 .fc-glass-card,
 .fc-floating-hud {
     position: relative;
-    background: linear-gradient(135deg, rgba(15, 25, 48, 0.44) 0%, rgba(7, 12, 26, 0.28) 100%);
-    backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
-    border: 1px solid rgba(56, 189, 248, 0.24);
+    background: linear-gradient(155deg, rgba(13, 21, 40, 0.68) 0%, rgba(8, 14, 28, 0.64) 100%);
+    backdrop-filter: blur(12px) saturate(118%);
+    -webkit-backdrop-filter: blur(12px) saturate(118%);
+    border: 1px solid rgba(148, 163, 184, 0.16);
     border-radius: 0.75rem;
     box-shadow: var(--shadow-glass-rim), var(--shadow-hud);
     color: var(--color-ink-primary);
 }
 
 .fc-surface-elevated {
-    background: linear-gradient(135deg, rgba(20, 32, 58, 0.42) 0%, rgba(10, 17, 34, 0.3) 100%);
-    backdrop-filter: blur(16px) saturate(155%);
-    -webkit-backdrop-filter: blur(16px) saturate(155%);
+    background: rgba(17, 27, 48, 0.60);
+    backdrop-filter: blur(10px) saturate(112%);
+    -webkit-backdrop-filter: blur(10px) saturate(112%);
     border: 1px solid var(--color-border-subtle);
     border-radius: 0.75rem;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
 }
 
 .fc-hud-shell {
-    background: linear-gradient(180deg, rgba(15, 23, 42, 0.56) 0%, rgba(6, 11, 24, 0.44) 100%);
-    backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.94) 0%, rgba(6, 11, 24, 0.90) 100%);
+    backdrop-filter: blur(14px) saturate(115%);
+    -webkit-backdrop-filter: blur(14px) saturate(115%);
     border: 1px solid rgba(56, 189, 248, 0.28);
     box-shadow: var(--shadow-glass-rim), var(--shadow-hud), var(--shadow-glow-cyan);
 }
 
-@media (max-width: 767.98px) {
-    .fc-glass-panel,
-    .fc-glass-card,
-    .fc-floating-hud,
-    .fc-hud-shell {
-        backdrop-filter: blur(16px) saturate(150%);
-        -webkit-backdrop-filter: blur(16px) saturate(150%);
-    }
-}
 
 .fc-spacex-frame {
     position: relative;
@@ -134,9 +125,9 @@
 .fc-orbital-grid {
     background-color: transparent;
     background-image:
-        radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.08), transparent 55%),
-        linear-gradient(to right, rgba(56, 189, 248, 0.04) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(56, 189, 248, 0.04) 1px, transparent 1px);
+        radial-gradient(circle at 50% 0%, rgba(56, 189, 248, 0.045), transparent 55%),
+        linear-gradient(to right, rgba(56, 189, 248, 0.022) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.022) 1px, transparent 1px);
     background-size: 100% 100%, 40px 40px, 40px 40px;
 }
 
@@ -152,10 +143,10 @@
 
 .fc-sidebar-dock,
 .fc-topbar-hud {
-    background: rgba(8, 14, 30, 0.42);
-    backdrop-filter: blur(28px) saturate(180%);
-    -webkit-backdrop-filter: blur(28px) saturate(180%);
-    border: 1px solid rgba(56, 189, 248, 0.24);
+    background: rgba(8, 14, 28, 0.90);
+    backdrop-filter: blur(12px) saturate(115%);
+    -webkit-backdrop-filter: blur(12px) saturate(115%);
+    border: 1px solid rgba(148, 163, 184, 0.15);
     box-shadow: var(--shadow-glass-rim), var(--shadow-hud);
 }
 
@@ -207,9 +198,9 @@
 
 .fc-modal-panel,
 .dropdown-menu {
-    background: linear-gradient(145deg, rgba(12, 22, 44, 0.62), rgba(6, 11, 24, 0.48));
-    backdrop-filter: blur(28px) saturate(180%);
-    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    background: linear-gradient(145deg, rgba(12, 22, 44, 0.94), rgba(6, 11, 24, 0.90));
+    backdrop-filter: blur(14px) saturate(115%);
+    -webkit-backdrop-filter: blur(14px) saturate(115%);
     border: 1px solid rgba(56, 189, 248, 0.35);
     border-radius: 0.875rem;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 0 32px -8px rgba(56, 189, 248, 0.32), var(--shadow-hud);

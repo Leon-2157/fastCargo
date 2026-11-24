@@ -4,14 +4,14 @@ namespace App\Modules\Customer\Livewire\Concerns;
 
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\Port;
-use App\Modules\Shared\Services\Maps\RouteGeometryService;
 use App\Modules\Shared\Services\RoutingEngineService;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Throwable;
 
 trait HandlesRouteGeocoding
 {
+    use BuildsWizardRoutePreview;
+
     public function setOriginCoordinates(float $lat, float $lng, string $address = '', ?string $countryCode = null): bool
     {
         $this->assignPinCoordinates('origin', $lat, $lng, $address, $countryCode);
@@ -122,72 +122,6 @@ trait HandlesRouteGeocoding
         $this->destinationExceedsRadius = false;
     }
 
-    /**
-     * Build coordinates and multi-leg segments for map route preview.
-     *
-     * @return array<string, mixed>
-     */
-    public function buildPreviewPayload(): array
-    {
-        $points = [];
-        if ($this->originLat !== null && $this->originLng !== null) {
-            $points[] = ['lat' => $this->originLat, 'lng' => $this->originLng, 'label' => 'Pickup Pin', 'color' => '#15803d', 'kind' => 'origin'];
-        }
-        if ($this->destinationLat !== null && $this->destinationLng !== null) {
-            $points[] = ['lat' => $this->destinationLat, 'lng' => $this->destinationLng, 'label' => 'Delivery Pin', 'color' => '#b91c1c', 'kind' => 'dest'];
-        }
-
-        $segments = [];
-        $hubCache = [];
-
-        $geomService = app(RouteGeometryService::class);
-        foreach ($this->plannedLegs as $leg) {
-            $fromId = $leg['from_hub_id'] ?? null;
-            $toId = $leg['to_hub_id'] ?? null;
-            if (! $fromId || ! $toId) {
-                continue;
-            }
-            $hubCache[$fromId] ??= Port::find($fromId);
-            $hubCache[$toId] ??= Port::find($toId);
-            $fromHub = $hubCache[$fromId];
-            $toHub = $hubCache[$toId];
-            if (! $fromHub || ! $toHub) {
-                continue;
-            }
-
-            if ($leg['leg_type'] === 'FIRST_MILE') {
-                [$fLat, $fLng, $tLat, $tLng, $mode] = [(float) $this->originLat, (float) $this->originLng, (float) $fromHub->latitude, (float) $fromHub->longitude, 'TRUCK'];
-            } elseif ($leg['leg_type'] === 'LAST_MILE') {
-                [$fLat, $fLng, $tLat, $tLng, $mode] = [(float) $toHub->latitude, (float) $toHub->longitude, (float) $this->destinationLat, (float) $this->destinationLng, 'TRUCK'];
-            } else {
-                [$fLat, $fLng, $tLat, $tLng, $mode] = [(float) $fromHub->latitude, (float) $fromHub->longitude, (float) $toHub->latitude, (float) $toHub->longitude, (string) $leg['transport_mode']];
-            }
-            $coords = [[$fLng, $fLat], [$tLng, $tLat]];
-            try {
-                $coords = $geomService->resolveSegment($mode, $fLat, $fLng, $tLat, $tLng)['coordinates'];
-            } catch (Throwable) {
-            }
-            $segments[] = ['from' => [$fLat, $fLng], 'to' => [$tLat, $tLng], 'mode' => $mode, 'coordinates' => $coords];
-
-            $points[] = ['lat' => (float) $fromHub->latitude, 'lng' => (float) $fromHub->longitude, 'label' => $fromHub->id, 'color' => '#1d4ed8', 'kind' => 'hub'];
-            $points[] = ['lat' => (float) $toHub->latitude, 'lng' => (float) $toHub->longitude, 'label' => $toHub->id, 'color' => '#1d4ed8', 'kind' => 'hub'];
-        }
-
-        return [
-            'originLat' => $this->originLat,
-            'originLng' => $this->originLng,
-            'destLat' => $this->destinationLat,
-            'destLng' => $this->destinationLng,
-            'points' => $points,
-            'segments' => $segments,
-        ];
-    }
-
-    protected function dispatchPreviewUpdate(): void
-    {
-        $this->dispatch('wizard-route-preview-updated', $this->buildPreviewPayload());
-    }
-
     public function clearRouteAddress(string $target): void
     {
         match ($target) {
@@ -201,17 +135,41 @@ trait HandlesRouteGeocoding
         $this->resetRouteSelection();
     }
 
-    private function resetRouteSelection(): void
+    private function resetRouteSelection(bool $hubChanged = true): void
     {
+        if ($hubChanged) {
+            $this->prepareTierGeometry();
+        }
         $this->serviceTier = '';
         $this->resetErrorBag(['serviceTier', 'originPortId', 'destinationPortId']);
         $this->recalculateSummary();
         $this->dispatchPreviewUpdate();
     }
 
+    private function prepareTierGeometry(): void
+    {
+        if (! $this->originPortId || ! $this->destinationPortId || $this->originPortId === $this->destinationPortId) {
+            return;
+        }
+
+        // Airport and seaport transfers may use different truck corridors for the same pair of pins.
+        $ports = Port::whereKey([$this->originPortId, $this->destinationPortId])->get()->keyBy('id');
+        if ($ports->count() !== 2) {
+            return;
+        }
+        $routing = app(RoutingEngineService::class);
+        foreach (['REGULAR', 'EXPRESS'] as $tier) {
+            try {
+                $routing->planRoute($ports[$this->originPortId], $ports[$this->destinationPortId], $tier, $this->cargoType, 10, 0.1);
+            } catch (ValidationException) {
+                // Tier availability is validated again against actual cargo when selected.
+            }
+        }
+    }
+
     private function assignPinCoordinates(string $target, float $lat, float $lng, string $address, ?string $countryCode): void
     {
-        $match = app(RoutingEngineService::class)->resolveNearestHub($lat, $lng, $countryCode, $target === 'dest');
+        $match = app(RoutingEngineService::class)->resolveNearestHub($lat, $lng, $countryCode, $target === 'destination');
         $trimmedAddress = trim($address);
         $lat = round($lat, 6);
         $lng = round($lng, 6);
@@ -241,8 +199,9 @@ trait HandlesRouteGeocoding
             $this->destinationExceedsRadius = $match['exceeds_radius'];
         }
 
-        if ($previousLat !== $lat || $previousLng !== $lng || $previousHub !== $match['hub']->id) {
-            $this->resetRouteSelection();
+        $hubChanged = $previousHub !== $match['hub']->id;
+        if ($previousLat !== $lat || $previousLng !== $lng || $hubChanged) {
+            $this->resetRouteSelection($hubChanged);
         }
     }
 }

@@ -3,6 +3,7 @@
 @import './tokens/mission-control.css';
 @import './components/surfaces.css' layer(components);
 @import './components/forms-tables.css' layer(components);
+@import './components/customer-dashboard.css' layer(components);
 @import './maps/globe-hud.css' layer(components);
 @import './maps/route-maps.css';
 

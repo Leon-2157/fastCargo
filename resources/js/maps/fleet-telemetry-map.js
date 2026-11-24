@@ -1,5 +1,5 @@
 import maplibregl from 'maplibre-gl';
-import { createGlobeMap, setMapDimensionMode } from './globe-core.js';
+import { createGlobeMap, setMapResetAction } from './globe-core.js';
 import { createVehicleMarker, normalizeMode, smoothMoveMarker } from './vehicle-markers.js';
 import { bindVehiclePopup } from './vehicle-popup.js';
 import { connectFleetSocket } from './telemetry-socket.js';
@@ -14,7 +14,7 @@ export function initOperatorFleetMap(options = {}) {
 
     const entities = Array.isArray(options.entities) ? options.entities : [];
     const byKey = new Map(entities.map((e) => [e.key, e]));
-    const map = createGlobeMap(mapEl, { center: [106.0, -1.0], zoom: 4.5, pitch: 22 });
+    const map = createGlobeMap(mapEl, { center: [106.0, -1.0], zoom: 4.5, pitch: 0 });
     const bounds = new maplibregl.LngLatBounds();
     const markers = {};
     const focusHubMarkers = [];
@@ -63,9 +63,9 @@ export function initOperatorFleetMap(options = {}) {
     const focusEntity = (key, scrollSidebar = false) => {
         if (!key || !byKey.has(key)) {
             focusedKey = null;
+            setMapResetAction(map, null);
             if (exitFocus) exitFocus.hidden = true;
             Object.values(markers).forEach(({ marker }) => { if (marker.getPopup()?.isOpen()) marker.togglePopup(); });
-            setMapDimensionMode(map, mapEl, '3d');
             if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 48, maxZoom: 7, duration: 500 });
             syncSidebarSelection(false);
             syncOverviewAndFocus();
@@ -74,7 +74,6 @@ export function initOperatorFleetMap(options = {}) {
         focusedKey = key;
         if (exitFocus) exitFocus.hidden = false;
         const ent = byKey.get(key);
-        setMapDimensionMode(map, mapEl, '2d');
         syncSidebarSelection(scrollSidebar);
         syncOverviewAndFocus();
         Object.entries(markers).forEach(([id, entry]) => {
@@ -82,8 +81,12 @@ export function initOperatorFleetMap(options = {}) {
         });
         const fBounds = new maplibregl.LngLatBounds();
         (ent.detailed_geometry?.segments || []).forEach((s) => (s.coordinates || []).forEach((c) => fBounds.extend(c)));
-        if (!fBounds.isEmpty()) map.fitBounds(fBounds, { padding: 56, maxZoom: 9, duration: 500 });
-        else map.flyTo({ center: [Number(ent.lng), Number(ent.lat)], zoom: 6.8, pitch: 0, duration: 500 });
+        const fitFocused = () => {
+            if (!fBounds.isEmpty()) map.fitBounds(fBounds, { padding: 56, maxZoom: 9, duration: 500 });
+            else map.flyTo({ center: [Number(ent.lng), Number(ent.lat)], zoom: 6.8, pitch: 0, duration: 500 });
+        };
+        setMapResetAction(map, fitFocused);
+        fitFocused();
     };
 
     const upsertMarker = (entity) => {

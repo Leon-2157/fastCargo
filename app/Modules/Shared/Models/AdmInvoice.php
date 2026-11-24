@@ -65,6 +65,8 @@ class AdmInvoice extends Model
 
     const STATUS_PARTIALLY_REFUNDED = 'PARTIALLY_REFUNDED';
 
+    public const OUTSTANDING = [self::STATUS_UNPAID, self::STATUS_PARTIALLY_PAID, self::STATUS_OVERDUE];
+
     public function isRefundedOrPartial(): bool
     {
         return in_array($this->payment_status, [self::STATUS_REFUNDED, self::STATUS_PARTIALLY_REFUNDED], true);

@@ -17,10 +17,10 @@
     </x-slot:actions>
   </x-layout.page-header>
 
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch min-w-0">
     <div class="lg:col-span-7 min-w-0">
-      <x-ui.card title="Officer Credentials" icon="users">
-        <form method="POST" action="{{ route('operator.country.profile.update') }}" class="space-y-4">
+      <x-ui.card title="Officer Credentials" icon="users" class="h-full flex flex-col" padding="p-5 flex flex-1 flex-col" :telemetry-code="null">
+        <form method="POST" action="{{ route('operator.country.profile.update') }}" class="flex flex-1 flex-col gap-4">
           @csrf
           @method('PUT')
 
@@ -50,7 +50,7 @@
             :error="$errors->first('phone')"
           />
 
-          <div class="pt-1">
+          <div class="mt-auto pt-1">
             <x-ui.button type="submit" variant="primary" size="md" icon="check">
               Save Credentials
             </x-ui.button>
@@ -60,7 +60,7 @@
     </div>
 
     <div class="lg:col-span-5 min-w-0">
-      <x-ui.card title="Jurisdiction &amp; Duty Switch" icon="shield">
+      <x-ui.card title="Jurisdiction &amp; Duty Switch" icon="shield" class="h-full" :telemetry-code="null">
         <dl class="space-y-3 text-xs">
           <div class="fc-surface-elevated p-3.5 flex items-center justify-between gap-2">
             <dt class="text-ink-muted">Employee ID</dt>
@@ -71,7 +71,7 @@
             <dd><x-ui.badge status="country_operator" size="xs">{{ $profile->scope_level }}</x-ui.badge></dd>
           </div>
           <div class="fc-surface-elevated p-3.5 flex items-center justify-between gap-2">
-            <dt class="text-ink-muted">Country Code</dt>
+            <dt class="text-ink-muted">Country</dt>
             <dd><x-ui.badge tone="indigo" size="xs" class="font-mono">{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }}</x-ui.badge></dd>
           </div>
           <div class="fc-surface-elevated p-3.5 flex items-center justify-between gap-2">
@@ -97,12 +97,11 @@
           </x-ui.button>
         </form>
       </x-ui.card>
-
-      <div class="mt-5">
-        <x-ui.notification-preferences-card role="operator" :user="$user" />
-      </div>
     </div>
   </div>
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch min-w-0">
+    <x-ui.change-password-card role="operator" class="h-full lg:col-span-7" />
+    <x-ui.notification-preferences-card role="operator" :user="$user" class="h-full lg:col-span-5" />
+  </div>
 </div>
-<div class="mt-5"><x-ui.change-password-card role="operator" /></div>
 @endsection

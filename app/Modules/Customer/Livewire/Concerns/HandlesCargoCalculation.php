@@ -79,9 +79,6 @@ trait HandlesCargoCalculation
         $this->recalculateSummary();
     }
 
-    /**
-     * @return array<string, mixed>
-     */
     protected function blankItem(): array
     {
         return [
@@ -107,13 +104,9 @@ trait HandlesCargoCalculation
         }
     }
 
-    protected function usesSampleCargo(): bool
-    {
-        return $this->currentStep === 1 && $this->totalWeight === 0.0 && $this->totalVolume === 0.0;
-    }
-
     public function recalculateSummary(): void
     {
+        $this->memoizedPreviewPayload = null;
         $totalWeight = 0.0;
         $totalVolume = 0.0;
         $hasDg = false;
@@ -143,12 +136,10 @@ trait HandlesCargoCalculation
         $validTier = in_array($this->serviceTier, [OpsCargoBooking::SERVICE_TIER_EXPRESS, OpsCargoBooking::SERVICE_TIER_REGULAR], true);
 
         if ($originHub && $destHub && $this->originLat !== null && $this->destinationLat !== null) {
-            $geometry = app(RouteGeometryService::class);
-            $this->originHubDistanceKm = $geometry->resolveSegment('TRUCK', $this->originLat, $this->originLng, $originHub->latitude, $originHub->longitude)['distance_km'];
-            $this->originExceedsRadius = $this->originHubDistanceKm > (float) ($originHub->service_radius_km ?? 50.0);
-            $this->destinationHubDistanceKm = $geometry->resolveSegment('TRUCK', $destHub->latitude, $destHub->longitude, $this->destinationLat, $this->destinationLng)['distance_km'];
-            $this->destinationExceedsRadius = $this->destinationHubDistanceKm > (float) ($destHub->service_radius_km ?? 50.0);
-
+            $this->originHubDistanceKm ??= app(RouteGeometryService::class)->resolveSegment('TRUCK', $this->originLat, $this->originLng, $originHub->latitude, $originHub->longitude)['distance_km'];
+            $this->destinationHubDistanceKm ??= app(RouteGeometryService::class)->resolveSegment('TRUCK', $destHub->latitude, $destHub->longitude, $this->destinationLat, $this->destinationLng)['distance_km'];
+            $this->originExceedsRadius = $this->originHubDistanceKm > ($originHub->service_radius_km ?? 50);
+            $this->destinationExceedsRadius = $this->destinationHubDistanceKm > ($destHub->service_radius_km ?? 50);
             if (! $validTier) {
                 $this->resetPricingSummary('TIER_PENDING');
 

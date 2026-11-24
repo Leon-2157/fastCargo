@@ -2,9 +2,9 @@
 
 namespace App\Modules\Customer\Controllers;
 
-use App\Modules\Shared\Models\AdmInvoice;
-use App\Modules\Shared\Models\OpsCargoBooking;
+use App\Modules\Customer\Services\CustomerDashboardMetricsService;
 use App\Modules\Shared\Services\CockpitMapService;
+use App\Modules\Shared\Services\ExchangeRateService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,54 +15,24 @@ class DashboardController extends Controller
 {
     public function __construct(public CockpitMapService $cockpitMapService) {}
 
-    public function index(Request $request): View
+    public function index(CustomerDashboardMetricsService $metrics, ExchangeRateService $fx): View
     {
         $user = Auth::guard('customer')->user();
 
-        $activeBookingsCount = OpsCargoBooking::where('shipper_id', $user->id)
-            ->whereNotIn('cargo_status', ['DELIVERED', 'CANCELLED'])
-            ->count();
-
-        $deliveredBookingsCount = OpsCargoBooking::where('shipper_id', $user->id)
-            ->where('cargo_status', 'DELIVERED')
-            ->count();
-
-        $recentBookings = OpsCargoBooking::where('shipper_id', $user->id)
-            ->with(['originHub', 'destinationHub', 'route.originPort', 'route.destinationPort'])
-            ->withCount('shipmentLegs')
-            ->latest()
-            ->take(5)
-            ->get();
-
-        $unpaidInvoices = AdmInvoice::where('user_id', $user->id)
-            ->where('payment_status', 'UNPAID')
-            ->sum('total_invoice_amount');
-
+        $dashboard = $metrics->buildFor($user, $fx->activeCurrency());
         $mapPayload = $this->cockpitMapService->buildCustomerPayload($user);
-
         $pageContext = [
-            'active_shipments' => $activeBookingsCount,
-            'completed' => $deliveredBookingsCount,
-            'unpaid_idr' => (float) $unpaidInvoices,
+            'active_shipments' => $dashboard['kpis']['active']['count'],
+            'completed' => $dashboard['mode_sla']['sla']['delivered_count'],
+            'unpaid_idr' => $dashboard['kpis']['unpaid']['amount_idr'],
             'customer_type' => $user->user_type,
-            'recent_waybills' => $recentBookings->map(fn (OpsCargoBooking $b): array => [
-                'tracking_number' => $b->tracking_number,
-                'status' => $b->cargo_status,
-                'service_tier' => $b->service_tier ?? 'REGULAR',
-                'legs_count' => $b->shipment_legs_count,
-                'corridor' => ($b->originHub?->id ?? $b->route?->originPort?->id ?? '').'->'.($b->destinationHub?->id ?? $b->route?->destinationPort?->id ?? ''),
+            'recent_waybills' => collect($dashboard['consignments'])->take(5)->map(fn ($row) => [
+                'tracking_number' => $row['tracking_number'], 'status' => $row['cargo_status'],
+                'service_tier' => $row['service_tier'], 'legs_count' => $row['legs_count'], 'corridor' => $row['corridor'],
             ])->all(),
         ];
 
-        return view('customer.dashboard.index', compact(
-            'user',
-            'activeBookingsCount',
-            'deliveredBookingsCount',
-            'recentBookings',
-            'unpaidInvoices',
-            'mapPayload',
-            'pageContext'
-        ))->with('role', 'customer');
+        return view('customer.dashboard.index', compact('user', 'dashboard', 'mapPayload', 'pageContext'))->with('role', 'customer');
     }
 
     public function mapData(Request $request): JsonResponse

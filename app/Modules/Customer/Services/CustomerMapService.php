@@ -9,7 +9,7 @@ use App\Modules\Shared\Services\Maps\RouteGeometryService;
 
 class CustomerMapService
 {
-    public function __construct(private readonly BaseMapBuilder $builder) {}
+    public function __construct(private readonly BaseMapBuilder $builder, private ConsignmentPosition $position) {}
 
     /**
      * Build map layers for the authenticated Customer Cargo Cockpit.
@@ -18,7 +18,7 @@ class CustomerMapService
      */
     public function buildCustomerPayload(User $user, ?string $focusBookingId = null): array
     {
-        $allBookings = OpsCargoBooking::where('shipper_id', $user->id)
+        $query = OpsCargoBooking::where('shipper_id', $user->id)
             ->paidSettled()
             ->with([
                 'shipper:id,name',
@@ -28,31 +28,30 @@ class CustomerMapService
                 'route.destinationPort',
                 'shipmentLegs.fromHub',
                 'shipmentLegs.toHub',
-                'trackingEvents' => fn ($q) => $q->latest('event_timestamp')->limit(1),
-            ])
+                'trackingEvents' => fn ($q) => $q->reorder('event_timestamp', 'desc')->limit(1),
+            ]);
+        $allBookings = (clone $query)
             ->latest()
             ->limit(50)
             ->get();
 
-        $activeBookings = $allBookings->reject(
-            fn (OpsCargoBooking $b): bool => in_array($b->cargo_status, BaseMapBuilder::TERMINAL_BOOKING_STATUSES, true)
-        )->values();
-
-        [$activeItems, $activeUnmapped] = $this->builder->mapBookingsToMarkers(
-            $activeBookings,
-            fn (OpsCargoBooking $b): string => route('customer.tracking.show', ['booking' => $b->id], false),
-            'Open Telemetry'
-        );
-        $activeItems = $this->builder->attachGeometryToItems($activeItems, $activeBookings, 'detailed');
+        $focused = $focusBookingId ? $allBookings->firstWhere('id', $focusBookingId) : null;
+        if ($focusBookingId && ! $focused && ($focused = $query->find($focusBookingId))) {
+            $allBookings->push($focused);
+        }
 
         [$allItems, $allUnmapped] = $this->builder->mapBookingsToMarkers(
             $allBookings,
             fn (OpsCargoBooking $b): string => route('customer.tracking.show', ['booking' => $b->id], false),
-            'Open Telemetry'
+            'Open Telemetry',
+            position: $this->position->describe(...),
         );
-        $allItems = $this->builder->attachGeometryToItems($allItems, $allBookings->take(15), 'detailed');
+        $activeBookings = $allBookings->whereNotIn('cargo_status', BaseMapBuilder::TERMINAL_BOOKING_STATUSES);
+        $detailed = $activeBookings->merge($allBookings->take(15));
+        $allItems = $this->builder->attachGeometryToItems($allItems, $detailed, 'detailed');
+        $activeItems = array_values(array_filter($allItems, fn ($item) => ! in_array($item['status'], BaseMapBuilder::TERMINAL_BOOKING_STATUSES)));
+        $activeUnmapped = $activeBookings->count() - count($activeItems);
 
-        $focused = $focusBookingId ? $allBookings->firstWhere('id', $focusBookingId) : null;
         $focusedPayload = $focused ? [
             'id' => $focused->id,
             'tracking_number' => $focused->tracking_number,

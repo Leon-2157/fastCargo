@@ -186,7 +186,7 @@ export function attachTrackpadControls(map, container) {
             event.stopPropagation();
             if (typeof map.getZoom === 'function' && typeof map.zoomTo === 'function') {
                 const zoomDelta = -event.deltaY * 0.01;
-                const targetZoom = Math.min(18, Math.max(0.8, map.getZoom() + zoomDelta));
+                const targetZoom = Math.min(17.5, Math.max(1.8, map.getZoom() + zoomDelta));
                 map.zoomTo(targetZoom, { duration: 0 });
             }
             return;

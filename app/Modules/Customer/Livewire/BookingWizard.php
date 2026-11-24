@@ -40,7 +40,8 @@ class BookingWizard extends Component
 
     public ?string $originPortId = null;
 
-    public float $originHubDistanceKm = 0.0;
+    #[Locked]
+    public ?float $originHubDistanceKm = null;
 
     public bool $originExceedsRadius = false;
 
@@ -56,7 +57,8 @@ class BookingWizard extends Component
 
     public ?string $destinationPortId = null;
 
-    public float $destinationHubDistanceKm = 0.0;
+    #[Locked]
+    public ?float $destinationHubDistanceKm = null;
 
     public bool $destinationExceedsRadius = false;
 
@@ -113,6 +115,7 @@ class BookingWizard extends Component
         $this->createdInvoiceId = null;
         $this->items = [$this->blankItem()];
         $this->prefillFromEstimatorQuery();
+        $this->prepareTierGeometry();
 
         $this->recalculateSummary();
     }
@@ -187,6 +190,11 @@ class BookingWizard extends Component
         }
     }
 
+    protected function usesSampleCargo(): bool
+    {
+        return $this->currentStep === 1 && $this->totalWeight === 0.0 && $this->totalVolume === 0.0;
+    }
+
     public function render()
     {
         $user = Auth::guard('customer')->user();
@@ -217,7 +225,7 @@ class BookingWizard extends Component
             'serviceableHubCount' => Port::serviceable()->count(),
             'addressesReady' => $addressesReady,
             'usesSampleCargo' => $this->usesSampleCargo(),
-            'hsCodes' => DB::table('hs_codes')->get(),
+            'hsCodes' => $this->currentStep === 2 ? DB::table('hs_codes')->get() : collect(),
             'upcomingDepartures' => $this->currentStep === 1 ? app(ManifestCapacityService::class)->upcoming($this->originPortId, $this->destinationPortId) : [],
             'previewPayload' => $this->buildPreviewPayload(),
             'hasDangerousGoods' => $this->hasDangerousGoods(),

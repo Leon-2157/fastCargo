@@ -19,10 +19,10 @@
     :badge="str_replace('_', ' ', $user->user_type)"
   />
 
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">
-    <div class="lg:col-span-8 min-w-0">
-      <x-ui.card title="Personal Identity" icon="users">
-        <form method="POST" action="{{ route('customer.profile.update') }}" class="space-y-4">
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch min-w-0">
+    <div class="lg:col-span-7 min-w-0">
+      <x-ui.card title="Personal Identity" icon="users" class="h-full flex flex-col" padding="p-5 flex flex-col flex-1" :telemetry-code="null">
+        <form method="POST" action="{{ route('customer.profile.update') }}" class="flex flex-1 flex-col gap-4">
           @csrf
           @method('PUT')
 
@@ -66,7 +66,7 @@
             hint="All shipment arrival and departure ETDs will be localized to this timezone."
           />
 
-          <div class="pt-2">
+          <div class="mt-auto pt-2">
             <x-ui.button type="submit" variant="primary" size="md" icon="check">
               Save Changes
             </x-ui.button>
@@ -75,8 +75,8 @@
       </x-ui.card>
     </div>
 
-    <div class="lg:col-span-4 space-y-5 min-w-0">
-      <x-ui.card title="Security & Access" icon="shield">
+    <div class="lg:col-span-5 flex flex-col gap-5 min-w-0">
+      <x-ui.card title="Security & Access" icon="shield" :telemetry-code="null">
         <div class="space-y-3 text-xs">
           <div class="fc-surface-elevated p-3.5 flex items-center justify-between gap-2">
             <span class="text-ink-muted">Account Status</span>
@@ -87,11 +87,11 @@
         </div>
       </x-ui.card>
 
-      <x-ui.notification-preferences-card role="customer" :user="$user" />
+      <x-ui.notification-preferences-card role="customer" :user="$user" class="flex-1" />
     </div>
   </div>
-<div class="mt-5 space-y-5">
-  @include('customer.users.partials.privacy')
-  <x-ui.change-password-card role="customer" />
-</div>
+  <div class="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch min-w-0">
+    <x-ui.change-password-card role="customer" class="h-full lg:col-span-7" />
+    <div class="min-w-0 lg:col-span-5">@include('customer.users.partials.privacy')</div>
+  </div>
 @endsection

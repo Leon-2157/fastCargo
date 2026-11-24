@@ -33,6 +33,8 @@ class BookingController extends Controller
                 ->whereHas('invoices', fn ($q) => $q->whereIn('payment_status', ['UNPAID', 'PENDING', 'OVERDUE']));
         } elseif ($statusFilter === 'ACTIVE_TRANSIT') {
             $query->whereIn('cargo_status', ['BOOKED', 'GATE_IN', 'IN_TRANSIT', 'SAILING', 'OUT_FOR_DELIVERY']);
+        } elseif ($statusFilter === 'HOLD') {
+            $query->onHold();
         } elseif ($statusFilter === 'CUSTOMS_HOLD') {
             $query->whereIn('cargo_status', ['CUSTOMS_INSPECTION', 'WEATHER_HOLD', 'CLAIM_HOLD']);
         } elseif ($statusFilter !== '' && $statusFilter !== 'ALL') {
@@ -51,6 +53,7 @@ class BookingController extends Controller
             'unpaid' => OpsCargoBooking::where('shipper_id', $user->id)->where('cargo_status', '!=', 'CANCELLED')->whereHas('invoices', fn ($q) => $q->whereIn('payment_status', ['UNPAID', 'PENDING', 'OVERDUE']))->count(),
             'booked' => OpsCargoBooking::where('shipper_id', $user->id)->where('cargo_status', 'BOOKED')->count(),
             'in_transit' => OpsCargoBooking::where('shipper_id', $user->id)->whereIn('cargo_status', ['BOOKED', 'GATE_IN', 'IN_TRANSIT', 'SAILING', 'OUT_FOR_DELIVERY'])->count(),
+            'on_hold' => OpsCargoBooking::where('shipper_id', $user->id)->onHold()->count(),
             'customs_hold' => OpsCargoBooking::where('shipper_id', $user->id)->whereIn('cargo_status', ['CUSTOMS_INSPECTION', 'WEATHER_HOLD', 'CLAIM_HOLD'])->count(),
             'delivered' => OpsCargoBooking::where('shipper_id', $user->id)->where('cargo_status', 'DELIVERED')->count(),
             'cancelled' => OpsCargoBooking::where('shipper_id', $user->id)->where('cargo_status', 'CANCELLED')->count(),

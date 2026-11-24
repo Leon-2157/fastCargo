@@ -57,7 +57,7 @@ export function initWizardRoutePlanner(rootEl = null) {
     });
     setPinTarget(activePinTarget);
 
-    const map = createGlobeMap(mapCanvas, { center: [108.0, 1.5], zoom: 3.8, pitch: 18, scrollZoom: true });
+    const map = createGlobeMap(mapCanvas, { center: [108.0, 1.5], zoom: 3.8, pitch: 0, scrollZoom: true });
     const markers = { origin: null, dest: null };
     let layersReady = false;
     let queuedPayload = null;

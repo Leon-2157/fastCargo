@@ -1,9 +1,10 @@
 import maplibregl from 'maplibre-gl';
-import { ESRI_TILE_URLS, GLOBE_SKY_SPEC, MAP_STYLE_PRESETS, attachLayerSwitcher, createAmbientGlobeMap } from './ambient-globe-map.js';
+import { ESRI_TILE_URLS, MAP_STYLE_PRESETS, attachLayerSwitcher, createAmbientGlobeMap } from './ambient-globe-map.js';
 import { attachCountryGeofenceLayer } from './country-geofence-layer.js';
 import { ASEAN_CAMERA, attachQuaternionOrbit } from './globe-quaternion-orbit.js';
-import { attachSpaceStarfield } from './globe-space-controls.js';
+import { addMapControls } from './operational-map-controls.js';
 import { buildVectorMapStyle } from './map-style-vector.js';
+import { MAX_OPERATIONAL_ZOOM, constrainCamera, syncZoomButtons } from './map-viewport-bounds.js';
 
 export { ESRI_TILE_URLS, MAP_STYLE_PRESETS, attachLayerSwitcher };
 
@@ -107,26 +108,52 @@ export function buildStandardPopup(item) {
 
 const operationalMaps = new WeakMap();
 
-function createOperationalMap(container, options, flat) {
-    const state = { flat, controls: null, starfield: null, options };
-    const map = new maplibregl.Map({
-        container,
-        style: { ...buildVectorMapStyle(flat ? 'mercator' : 'globe'), ...(flat ? {} : { sky: GLOBE_SKY_SPEC }) },
+function readViewportSize(container) {
+    return { width: container?.clientWidth || 640, height: container?.clientHeight || 480 };
+}
+
+function syncMapBounds(map, container, state) {
+    const { width, height } = readViewportSize(container);
+    const next = constrainCamera({ center: map.getCenter(), zoom: map.getZoom(), flat: true, width, height });
+    state.minZoom = next.minZoom;
+    map.setMinZoom?.(next.minZoom);
+    map.setMaxZoom?.(MAX_OPERATIONAL_ZOOM);
+    const cur = map.getCenter();
+    if (Math.abs(map.getZoom() - next.zoom) > 1e-4 || Math.abs(cur.lng - next.center[0]) > 1e-5 || Math.abs(cur.lat - next.center[1]) > 1e-5) {
+        map.jumpTo({ center: next.center, zoom: next.zoom });
+    }
+    syncZoomButtons(container, map.getZoom(), state.minZoom, MAX_OPERATIONAL_ZOOM);
+}
+
+function createOperationalMap(container, options) {
+    const initialSize = readViewportSize(container);
+    const initialCamera = constrainCamera({
         center: options.center || ASEAN_CAMERA.center,
         zoom: options.zoom ?? ASEAN_CAMERA.zoom,
-        pitch: flat ? 0 : options.pitch ?? ASEAN_CAMERA.pitch,
-        bearing: flat ? 0 : options.bearing ?? 0,
-        maxPitch: flat ? 0 : 60,
+        flat: true,
+        ...initialSize,
+    });
+    const state = { minZoom: initialCamera.minZoom, onReset: options.onReset };
+    const map = new maplibregl.Map({
+        container,
+        style: buildVectorMapStyle(),
+        center: initialCamera.center,
+        zoom: initialCamera.zoom,
+        minZoom: state.minZoom,
+        maxZoom: MAX_OPERATIONAL_ZOOM,
+        pitch: 0,
+        bearing: 0,
+        maxPitch: 0,
+        fadeDuration: 0,
+        maxTileCacheSize: 256,
         dragRotate: false,
         touchPitch: false,
         renderWorldCopies: false,
         attributionControl: options.attributionControl !== false,
         transformConstrain(center, zoom) {
-            const limit = state.flat ? 85.051129 : 89.999;
-            return {
-                center: new maplibregl.LngLat(center.lng, Math.max(-limit, Math.min(limit, center.lat))),
-                zoom: Math.max(0, Math.min(22, zoom)),
-            };
+            const clamped = constrainCamera({ center, zoom, flat: true, ...readViewportSize(container) });
+            state.minZoom = clamped.minZoom;
+            return { center: new maplibregl.LngLat(clamped.center[0], clamped.center[1]), zoom: clamped.zoom };
         },
         transformRequest(url, type) {
             const glyph = type === 'Glyphs' && url.match(/\/fonts\/Noto(?:%20| )Sans(?:%20| )Regular\/(0-255|256-511|8192-8447)\.pbf$/);
@@ -134,67 +161,51 @@ function createOperationalMap(container, options, flat) {
         },
     });
     map.touchZoomRotate.disableRotation();
-    state.orbit = attachQuaternionOrbit(map);
+    map.keyboard?.disableRotation();
+    attachQuaternionOrbit(map);
     operationalMaps.set(map, state);
     attachCountryGeofenceLayer(map);
-    refreshMapControls(map, container, state);
+    if (!options.hideControls) addMapControls(map, container, state, options.navPosition);
+
+    const updateButtons = () => syncZoomButtons(container, map.getZoom(), state.minZoom, MAX_OPERATIONAL_ZOOM);
+    map.on('zoom', updateButtons);
+    map.on('moveend', updateButtons);
+    map.on('resize', () => syncMapBounds(map, container, state));
+    if (typeof ResizeObserver !== 'undefined' && container instanceof Element) {
+        const observer = new ResizeObserver(() => {
+            map.resize();
+            syncMapBounds(map, container, state);
+        });
+        observer.observe(container);
+        map.once('remove', () => observer.disconnect());
+    }
 
     return map;
 }
 
-function refreshMapControls(map, container, state) {
-    state.orbit(!state.flat);
-    state.starfield?.destroy();
-    state.starfield = state.flat || state.options.disableStarfield ? null : attachSpaceStarfield(map, container);
-    if (state.controls) map.removeControl(state.controls);
-    if (state.options.hideControls) return;
-
-    const navigation = new maplibregl.NavigationControl({ showCompass: !state.flat, visualizePitch: !state.flat });
-    state.controls = {
-        onAdd() {
-            const group = navigation.onAdd(map);
-            if (!state.flat) {
-                const compass = group.querySelector('.maplibregl-ctrl-compass');
-                compass?.addEventListener('click', () => map.easeTo({ bearing: 0, pitch: 15 }));
-                const reset = document.createElement('button');
-                reset.type = 'button';
-                reset.className = 'fc-map-reset';
-                reset.textContent = document.documentElement.lang.startsWith('id') ? 'Reset Tampilan ASEAN' : 'Reset ASEAN View';
-                reset.addEventListener('click', () => map.flyTo(ASEAN_CAMERA));
-                group.append(reset);
-            }
-            return group;
-        },
-        onRemove() {
-            navigation.onRemove();
-        },
-    };
-    map.addControl(state.controls, state.options.navPosition || 'top-right');
+export function setMapResetAction(map, callback) {
+    const state = operationalMaps.get(map);
+    if (!state) return;
+    state.onReset = typeof callback === 'function' ? callback : null;
+    state.updateResetLabel?.();
 }
 
 export function createGlobeMap(container, options = {}) {
     if (typeof container === 'string') container = document.getElementById(container);
-    if (options.interactive === false || container.id === 'landingGlobeMap') {
+    if (options.interactive === false || container?.id === 'landingGlobeMap') {
         return createAmbientGlobeMap(container, options);
     }
-    return createOperationalMap(container, options, false);
+    return createOperationalMap(container, options);
 }
 
 export function createFlatMap(container, options = {}) {
     if (typeof container === 'string') container = document.getElementById(container);
-    return createOperationalMap(container, options, true);
+    return createOperationalMap(container, options);
 }
 
-export function setMapDimensionMode(map, container, mode) {
+export function setMapDimensionMode(map, container) {
     const state = operationalMaps.get(map);
-    const flat = mode === '2d';
-    if (!state || flat === state.flat) return;
-    state.flat = flat;
-    map.setProjection({ type: flat ? 'mercator' : 'globe' });
-    map.setSky(flat ? {} : GLOBE_SKY_SPEC);
-    map.setMaxPitch(flat ? 0 : 60);
-    map.jumpTo({ pitch: flat ? 0 : ASEAN_CAMERA.pitch, bearing: 0 });
-    refreshMapControls(map, container, state);
+    if (state) syncMapBounds(map, container, state);
 }
 
 if (typeof window !== 'undefined') {
@@ -211,6 +222,7 @@ if (typeof window !== 'undefined') {
         createGlobeMap,
         createFlatMap,
         setMapDimensionMode,
+        setMapResetAction,
         attachLayerSwitcher,
     };
 }

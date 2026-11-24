@@ -55,7 +55,8 @@ class BaseMapBuilder
         Collection $bookings,
         callable $urlResolver,
         string $detailLabel,
-        bool $maskCustomerCoords = false
+        bool $maskCustomerCoords = false,
+        ?callable $position = null,
     ): array {
         $rawItems = [];
         $unmapped = 0;
@@ -111,6 +112,7 @@ class BaseMapBuilder
                 'kind' => 'cargo',
                 'marker_type' => $booking->cargo_status === OpsCargoBooking::STATUS_DELIVERED ? 'delivered' : 'cargo',
                 'transport_mode' => $transportMode,
+                ...($position ? $position($booking, $live) : []),
                 'heading' => $heading,
                 'is_moving' => $isMoving,
                 'title' => $booking->tracking_number,

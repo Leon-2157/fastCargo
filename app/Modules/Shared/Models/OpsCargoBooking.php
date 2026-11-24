@@ -279,6 +279,16 @@ class OpsCargoBooking extends Model
         });
     }
 
+    public const INACTIVE = ['DELIVERED', 'CANCELLED', 'FAILED', 'DRAFT'];
+
+    public const HOLDS = ['CUSTOMS_HOLD', 'WEATHER_HOLD', 'CLAIM_HOLD', 'BREACHED'];
+
+    public function scopeOnHold(Builder $query): Builder
+    {
+        return $query->whereNotIn('cargo_status', self::INACTIVE)
+            ->where(fn ($q) => $q->whereIn('cargo_status', self::HOLDS)->orWhereIn('customs_channel', ['RED', 'RED_CHANNEL']));
+    }
+
     public function isRetailLcl(): bool
     {
         return $this->booking_type === 'RETAIL_LCL';

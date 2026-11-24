@@ -4,6 +4,7 @@ namespace App\Modules\Shared\Services;
 
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsManifest;
+use App\Modules\Shared\Models\OpsManifestItem;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
@@ -48,14 +49,22 @@ class ManifestCapacityService
 
     public function upcoming(?string $origin = null, ?string $destination = null, ?string $hub = null): array
     {
-        return OpsManifest::query()
+        $assignments = OpsManifestItem::query()->select('manifest_id', 'cargo_booking_id')->distinct();
+        $loads = OpsCargoBooking::query()
+            ->joinSub($assignments, 'assigned', 'assigned.cargo_booking_id', '=', 'ops_cargo_bookings.id')
+            ->selectRaw('manifest_id, SUM(total_weight_kg) AS kg, SUM(total_volume_cbm) AS cbm')
+            ->groupBy('manifest_id');
+
+        return OpsManifest::query()->with(['originPort', 'destinationPort'])
+            ->leftJoinSub($loads, 'loads', 'loads.manifest_id', '=', 'ops_manifests.id')
+            ->select('ops_manifests.*', 'loads.kg', 'loads.cbm')
             ->whereIn('status', OpsManifest::LOADING_STATUSES)
             ->whereRaw('COALESCE(scheduled_etd, departure_eta) >= ?', [now()])
             ->when($origin, fn ($q) => $q->where('origin_port_id', $origin))
             ->when($destination, fn ($q) => $q->where('destination_port_id', $destination))
             ->when($hub, fn ($q) => $q->where(fn ($scoped) => $scoped->where('origin_port_id', $hub)->orWhere('destination_port_id', $hub)))
             ->orderByRaw('COALESCE(scheduled_etd, departure_eta)')->limit(8)->get()
-            ->map(fn (OpsManifest $manifest) => ['manifest' => $manifest, 'load' => $this->totals($manifest)])->all();
+            ->map(fn (OpsManifest $manifest) => ['manifest' => $manifest, 'load' => ['kg' => (float) $manifest->kg, 'cbm' => (float) $manifest->cbm]])->all();
     }
 
     private function consignments(OpsManifest $manifest): Builder

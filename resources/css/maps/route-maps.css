@@ -23,6 +23,13 @@
     white-space: nowrap;
 }
 
+.maplibregl-ctrl-group button:disabled,
+.maplibregl-ctrl-group button[aria-disabled="true"] {
+    opacity: 0.36 !important;
+    cursor: not-allowed !important;
+    pointer-events: none;
+}
+
 .fc-globe-canvas .maplibregl-ctrl-group button {
     min-width: 44px;
     min-height: 44px;

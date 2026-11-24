@@ -9,7 +9,7 @@
         ['key' => 'ALL', 'label' => 'All', 'count' => $counts['total']],
         ['key' => 'UNPAID', 'label' => 'Unpaid', 'count' => $counts['unpaid']],
         ['key' => 'ACTIVE_TRANSIT', 'label' => 'Active Transit', 'count' => $counts['in_transit']],
-        ['key' => 'CUSTOMS_HOLD', 'label' => 'Customs Hold', 'count' => $counts['customs_hold']],
+        ['key' => 'HOLD', 'label' => __('dashboard.on_hold'), 'count' => $counts['on_hold']],
         ['key' => 'DELIVERED', 'label' => 'Delivered', 'count' => $counts['delivered']],
         ['key' => 'CANCELLED', 'label' => 'Cancelled', 'count' => $counts['cancelled']],
     ];

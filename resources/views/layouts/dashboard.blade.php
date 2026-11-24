@@ -40,12 +40,12 @@
   <div id="wrapper" class="relative z-10 flex min-h-dvh w-full overflow-x-clip">
     <x-layout.sidebar-nav :role="$currentRole" :is-country-operator="$isCountryOperator" />
 
-    <div id="content-wrapper" class="flex-1 flex flex-col min-w-0 min-h-dvh">
-      <div id="content" class="flex-1 flex flex-col min-w-0">
+    <div id="content-wrapper" class="@yield('cockpit-viewport') flex-1 flex flex-col min-w-0 min-h-dvh">
+      <div id="content" class="min-h-0 flex-1 flex flex-col min-w-0">
         <x-layout.topbar :role="$currentRole" :is-country-operator="$isCountryOperator" :user="$currentUser" />
         <x-governance.announcements :audience="strtoupper($currentRole)" />
 
-        <main id="main" class="flex-1 flex flex-col min-w-0">
+        <main id="main" class="min-h-0 flex-1 flex flex-col min-w-0">
           @hasSection('spatial-mode')
             <div class="relative flex-1 min-h-[calc(100dvh-4rem)] fc-orbital-grid">
               <div class="absolute inset-0 z-0 pointer-events-none">
@@ -80,7 +80,7 @@
             </div>
           @else
             <div @class([
-              'flex-1 fc-orbital-grid min-w-0',
+              'flex-1 fc-orbital-grid min-w-0 min-h-0',
               'flex flex-col gap-3 p-3' => $__env->hasSection('align-dashboard-content'),
               'px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5' => ! $__env->hasSection('align-dashboard-content'),
             ])>

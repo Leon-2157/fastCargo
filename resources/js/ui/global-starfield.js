@@ -1,9 +1,9 @@
 const STAR_COLORS = ['#F8FAFC', '#E0F2FE', '#BAE6FD', '#C7D2FE'];
 let activeInstance = null;
 
-function buildStars(width, height) {
+function buildStars(width, isPortal) {
     const isMobile = width < 768;
-    const total = isMobile ? 90 : 220;
+    const total = isPortal ? (isMobile ? 55 : 130) : (isMobile ? 90 : 220);
     const layerCount = isMobile ? 2 : 3;
     const stars = [];
 
@@ -66,10 +66,11 @@ export function initGlobalStarfield() {
     }
     if (!ctx) return null;
 
+    const isPortal = Boolean(document.body?.dataset?.portalRole);
     const reducedMotion = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
     let width = Math.max(1, window.innerWidth || 1024);
     let height = Math.max(1, window.innerHeight || 768);
-    let field = buildStars(width, height);
+    let field = buildStars(width, isPortal);
     let rafId = null;
 
     const syncSize = () => {
@@ -81,20 +82,24 @@ export function initGlobalStarfield() {
         canvas.style.width = `${width}px`;
         canvas.style.height = `${height}px`;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        field = buildStars(width, height);
+        field = buildStars(width, isPortal);
     };
 
     const drawFrame = (now) => {
         ctx.clearRect(0, 0, width, height);
-        if (!field.isMobile) drawNebulae(ctx, width, height, now);
+        if (!field.isMobile) {
+            ctx.globalAlpha = isPortal ? 0.45 : 1;
+            drawNebulae(ctx, width, height, now);
+        }
 
         for (let i = 0; i < field.stars.length; i += 1) {
             const s = field.stars[i];
-            const driftX = reducedMotion ? 0 : now * s.speed;
+            const driftX = reducedMotion ? 0 : now * s.speed * (isPortal ? 0.45 : 1);
             const driftY = reducedMotion ? 0 : Math.sin(now * 0.0002 + s.layer) * 6;
             const x = (((s.u * width + driftX) % width) + width) % width;
             const y = (((s.v * height + driftY) % height) + height) % height;
-            ctx.globalAlpha = reducedMotion ? 0.65 : 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(now * s.twinkleSpeed + s.twinklePhase));
+            const pulse = reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(now * s.twinkleSpeed + s.twinklePhase);
+            ctx.globalAlpha = isPortal ? 0.14 + 0.26 * pulse : 0.3 + 0.7 * pulse;
             ctx.fillStyle = s.color;
             ctx.beginPath();
             ctx.arc(x, y, s.radius, 0, Math.PI * 2);

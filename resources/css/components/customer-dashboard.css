@@ -1,0 +1,17 @@
+.fc-dashboard-choice,
+.fc-dashboard-link {
+    @apply inline-flex min-h-11 min-w-11 items-center justify-center rounded-md px-1.5 text-xs font-medium;
+}
+
+.fc-dashboard-choice {
+    @apply text-ink-secondary hover:text-white aria-pressed:bg-cyan-glow/15 aria-pressed:text-cyan-200;
+}
+
+.fc-dashboard-link {
+    @apply text-cyan-300 hover:underline;
+}
+
+[data-customer-cockpit] :focus-visible {
+    outline: 2px solid var(--color-cyan-glow);
+    outline-offset: -2px;
+}

@@ -108,6 +108,17 @@ export function setMarkerHeading(marker, heading) {
     }
 }
 
+export function attachSonarPing(marker) {
+    const root = marker?.getElement?.();
+    if (!root) return;
+    root.classList?.remove?.('vessel-sonar-ping');
+    if (root.querySelector?.('.vessel-sonar-ping') || typeof document === 'undefined') return;
+    const ping = document.createElement('span');
+    ping.className = 'vessel-sonar-ping';
+    ping.setAttribute('aria-hidden', 'true');
+    root.insertBefore(ping, root.firstChild || null);
+}
+
 function normalizeLngLat(target) {
     if (Array.isArray(target) && target.length >= 2) {
         return { lng: Number(target[0]), lat: Number(target[1]) };
@@ -166,6 +177,7 @@ if (typeof window !== 'undefined') {
         createIcon,
         createVehicleMarker,
         setMarkerHeading,
+        attachSonarPing,
         smoothMoveMarker,
     });
     delete window.FastCargoVehicleIcons.__fcShim;

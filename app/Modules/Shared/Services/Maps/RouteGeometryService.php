@@ -6,13 +6,16 @@ use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\RouteGeometryCache;
 use App\Modules\Shared\Services\CountryDirectoryService;
+use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Predis\Connection\ConnectionException;
 use Throwable;
 
+#[Scoped]
 class RouteGeometryService
 {
-    private const CACHE_TTL_DAYS = 7;
+    private array $segments = [];
 
     public function __construct(
         private ?RouteGeometryMath $math = null,
@@ -38,27 +41,30 @@ class RouteGeometryService
         }
 
         $cacheKey = sprintf('%s:%.4f,%.4f:%.4f,%.4f', $normalizedMode, $fLat, $fLng, $tLat, $tLng);
-        $redisKey = 'route_geom:'.$cacheKey;
-
-        try {
-            $cached = Cache::get($redisKey);
-            if (is_array($cached) && ! empty($cached['coordinates'])) {
-                return $cached;
-            }
-        } catch (Throwable) {
-            // Fall through to DB lookup when cache backend is unavailable.
+        if (isset($this->segments[$cacheKey])) {
+            return $this->segments[$cacheKey];
         }
 
+        $resolve = function () use ($cacheKey, $normalizedMode, $fLat, $fLng, $tLat, $tLng) {
+            return $this->segments[$cacheKey] = $this->loadSegment($cacheKey, $normalizedMode, $fLat, $fLng, $tLat, $tLng);
+        };
+
+        try {
+            return $this->segments[$cacheKey] = Cache::remember('route_geom:'.$cacheKey, now()->addMinutes(15), $resolve);
+        } catch (\RedisException|ConnectionException) {
+            return $this->segments[$cacheKey] ?? $resolve();
+        }
+    }
+
+    private function loadSegment(string $cacheKey, string $normalizedMode, float $fLat, float $fLng, float $tLat, float $tLng): array
+    {
         $dbRow = RouteGeometryCache::where('cache_key', $cacheKey)->first();
         if ($dbRow && is_array($dbRow->coordinates_json) && count($dbRow->coordinates_json) >= 2) {
-            $payload = [
+            return [
                 'coordinates' => $dbRow->coordinates_json,
                 'distance_km' => (float) ($dbRow->distance_km ?? $this->math()->polylineDistanceKm($dbRow->coordinates_json)),
                 'provider' => (string) $dbRow->provider,
             ];
-            $this->storeInCache($redisKey, $payload);
-
-            return $payload;
         }
 
         $resolved = match ($normalizedMode) {
@@ -76,7 +82,6 @@ class RouteGeometryService
                 'distance_km' => $resolved['distance_km'],
             ]
         );
-        $this->storeInCache($redisKey, $resolved);
 
         return $resolved;
     }
@@ -234,18 +239,6 @@ class RouteGeometryService
             'SEA' => OpsShipmentLeg::MODE_SEA,
             default => OpsShipmentLeg::MODE_TRUCK,
         };
-    }
-
-    /**
-     * @param  array<string, mixed>  $payload
-     */
-    private function storeInCache(string $key, array $payload): void
-    {
-        try {
-            Cache::put($key, $payload, now()->addDays(self::CACHE_TTL_DAYS));
-        } catch (Throwable) {
-            // Non-blocking cache write.
-        }
     }
 
     private function math(): RouteGeometryMath

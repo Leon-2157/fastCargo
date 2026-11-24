@@ -92,6 +92,13 @@ export function subscribeFleetTelemetry(map, state, updatedAtEl, root, refreshSi
         const tracked = data.cargo_booking_id ? state.markersById[String(data.cargo_booking_id)] : null;
         if (tracked) {
             tracked.lngLat = lngLat;
+            const position = tracked.item?.leg_positions?.[data.leg_id];
+            if (position && tracked.item.status !== 'DELIVERED' && Number.isFinite(Number(data.fraction))) {
+                const fraction = Math.max(0, Math.min(1, Number(data.fraction)));
+                tracked.item.progress_pct = Math.min(99, Math.round(100 * (position.index + fraction) / tracked.item.leg_count));
+                tracked.item.realtime_location = (fraction === 1 ? position.at : position.towards) || tracked.item.realtime_location;
+                state.notifyUpdate?.();
+            }
             tracked.updatePopup?.(data);
             if (tracked.marker) smoothMoveMarker(tracked.marker, lngLat, heading, 850);
             if (state.lockFollow && (!state.focusedBookingId || String(state.focusedBookingId) === String(data.cargo_booking_id))) map.easeTo({ center: lngLat, duration: 250 });

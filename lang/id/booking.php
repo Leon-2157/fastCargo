@@ -19,6 +19,7 @@ return [
     'service_tier' => 'Tingkat Prioritas Layanan',
     'enter_both_addresses' => 'Masukkan kedua alamat terlebih dahulu',
     'tier_eta' => 'Est. ~:days hari',
+    'updating_estimate' => 'Menghitung estimasi…',
     'tier_estimate' => 'Est. Rp :amount',
     'tier_estimate_sample' => 'Estimasi awal untuk 10 kg dan 0,1 m³. Harga diperbarui sesuai detail kargo.',
     'regular_desc' => 'Konsolidasi Darat & Laut (Umum, Reefer & DG)',

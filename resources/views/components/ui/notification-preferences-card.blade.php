@@ -12,8 +12,8 @@
   $waOn = (bool) ($prefs['whatsapp'] ?? true);
 @endphp
 
-<x-ui.card :title="__('notifications.preferences_title')" icon="bell">
-  <form method="POST" action="{{ route($safeRole . '.notifications.preferences') }}" class="space-y-3">
+<x-ui.card :title="__('notifications.preferences_title')" icon="bell" class="flex flex-col" padding="p-5 flex flex-1 flex-col" :telemetry-code="null" {{ $attributes }}>
+  <form method="POST" action="{{ route($safeRole . '.notifications.preferences') }}" class="flex flex-1 flex-col gap-3">
     @csrf
     @method('PUT')
 
@@ -34,7 +34,7 @@
       </label>
     @endforeach
 
-    <div class="pt-1">
+    <div class="mt-auto pt-1">
       <x-ui.button type="submit" variant="secondary" size="sm" icon="check">
         Save Preferences
       </x-ui.button>

@@ -1,9 +1,9 @@
 @theme {
     --color-canvas: #02040A;
-    --color-surface-0: rgba(6, 11, 24, 0.72);
-    --color-surface-1: rgba(12, 20, 38, 0.42);
-    --color-surface-2: rgba(20, 32, 58, 0.36);
-    --color-surface-3: rgba(30, 48, 82, 0.48);
+    --color-surface-0: rgba(7, 12, 24, 0.92);
+    --color-surface-1: rgba(11, 18, 34, 0.66);
+    --color-surface-2: rgba(17, 27, 48, 0.60);
+    --color-surface-3: rgba(25, 39, 68, 0.72);
 
     --color-plasma-cyan: #00F0FF;
     --color-cyan-glow: #38BDF8;
@@ -21,9 +21,9 @@
     --color-ink-secondary: #CBD5E1;
     --color-ink-muted: #94A3B8;
 
-    --color-border-hairline: rgba(56, 189, 248, 0.24);
-    --color-border-strong: rgba(56, 189, 248, 0.45);
-    --color-border-subtle: rgba(148, 163, 184, 0.18);
+    --color-border-hairline: rgba(148, 163, 184, 0.16);
+    --color-border-strong: rgba(56, 189, 248, 0.34);
+    --color-border-subtle: rgba(148, 163, 184, 0.14);
 
     --font-display: 'Space Grotesk', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
@@ -32,7 +32,7 @@
 
     --shadow-hud: 0 18px 42px -12px rgba(2, 6, 23, 0.78);
     --shadow-glow-cyan: 0 0 24px -4px rgba(56, 189, 248, 0.32);
-    --shadow-glass-rim: inset 0 1px 0 0 rgba(255, 255, 255, 0.16), inset 0 0 24px rgba(56, 189, 248, 0.06);
+    --shadow-glass-rim: inset 0 1px 0 0 rgba(255, 255, 255, 0.09), inset 0 0 24px rgba(56, 189, 248, 0.03);
     --animate-beacon: fc-beacon-pulse 2.2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
     --animate-live-blink: fc-live-blink 1.6s ease-in-out infinite;
 }

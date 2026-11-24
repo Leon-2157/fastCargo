@@ -5,8 +5,7 @@
 @section('content')
 @php
     $isOnDuty = $profile->is_on_duty ?? true;
-    $hubCode = $profile->assigned_hub_id ?? 'IDJKT';
-    $hubName = $profile?->hub?->name ?? 'Assigned Terminal Hub';
+    $hubName = app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($profile?->hub);
 @endphp
 
 <div class="space-y-5 min-w-0">
@@ -17,9 +16,9 @@
         :badge-tone="$isOnDuty ? 'emerald' : 'slate'"
     />
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">
-        <div class="lg:col-span-6 min-w-0">
-            <x-ui.card title="Field Officer Identification" icon="shield">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch min-w-0">
+        <div class="lg:col-span-7 min-w-0">
+            <x-ui.card title="Field Officer Identification" icon="shield" class="h-full" :telemetry-code="null">
                 <x-slot:actions>
                     <x-ui.badge :tone="$isOnDuty ? 'emerald' : 'slate'" size="sm" dot>
                         {{ $isOnDuty ? 'ON DUTY' : 'OFF DUTY' }}
@@ -34,7 +33,7 @@
                     <div class="fc-surface-elevated p-3.5 flex items-center justify-between gap-2">
                         <dt class="text-ink-muted">Assigned Hub / Port</dt>
                         <dd class="font-semibold text-ink-primary text-right">
-                            <span class="font-mono text-cyan-glow">{{ $hubCode }}</span> — {{ $hubName }}
+                            {{ $hubName ?: '—' }}
                         </dd>
                     </div>
                     <div class="fc-surface-elevated p-3.5 flex items-center justify-between gap-2">
@@ -53,9 +52,9 @@
             </x-ui.card>
         </div>
 
-        <div class="lg:col-span-6 min-w-0">
-            <x-ui.card title="Edit Contact Credentials" icon="users">
-                <form method="POST" action="{{ route('operator.profile.update') }}" class="space-y-4">
+        <div class="lg:col-span-5 min-w-0">
+            <x-ui.card title="Edit Contact Credentials" icon="users" class="h-full flex flex-col" padding="p-5 flex flex-1 flex-col" :telemetry-code="null">
+                <form method="POST" action="{{ route('operator.profile.update') }}" class="flex flex-1 flex-col gap-4">
                     @csrf
                     @method('PUT')
 
@@ -84,19 +83,18 @@
                         required
                     />
 
-                    <div class="pt-2">
+                    <div class="mt-auto pt-2">
                         <x-ui.button type="submit" variant="primary" size="md" icon="check">
                             Update Contact Info
                         </x-ui.button>
                     </div>
                 </form>
             </x-ui.card>
-
-            <div class="mt-5">
-                <x-ui.notification-preferences-card role="operator" :user="$user" />
-            </div>
         </div>
     </div>
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch min-w-0">
+    <x-ui.change-password-card role="operator" class="h-full lg:col-span-7" />
+    <x-ui.notification-preferences-card role="operator" :user="$user" class="h-full lg:col-span-5" />
+  </div>
 </div>
-<div class="mt-5"><x-ui.change-password-card role="operator" /></div>
 @endsection
