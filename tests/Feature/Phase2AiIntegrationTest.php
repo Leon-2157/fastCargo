@@ -30,7 +30,6 @@ class Phase2AiIntegrationTest extends TestCase
         $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
 
         $response = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post('http://admin.fastcargo.local/settings/ai/switch', [
                 'ai_provider' => 'rest_llm',
@@ -53,7 +52,6 @@ class Phase2AiIntegrationTest extends TestCase
 
         // Switching back to custom takes effect immediately without restart
         $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post('http://admin.fastcargo.local/settings/ai/switch', [
                 'ai_provider' => 'custom',
@@ -68,7 +66,6 @@ class Phase2AiIntegrationTest extends TestCase
         $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
 
         $response = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post('http://admin.fastcargo.local/settings/ai/switch', [
                 'ai_provider' => 'invalid-engine',
@@ -89,7 +86,6 @@ class Phase2AiIntegrationTest extends TestCase
         AiManager::reset();
 
         $page = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->get('http://admin.fastcargo.local/settings');
 
         $page->assertStatus(200);
@@ -97,7 +93,6 @@ class Phase2AiIntegrationTest extends TestCase
         $page->assertSee('••••••••••••••••');
 
         $update = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->put('http://admin.fastcargo.local/settings', [
                 'custom_ai_base_url' => 'http://127.0.0.1:20128/v1',
@@ -190,7 +185,6 @@ class Phase2AiIntegrationTest extends TestCase
 
         // Dashboard overviews must no longer render the removed AI Insight card
         $this->actingAs($customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->get('http://customer.fastcargo.local/')
             ->assertStatus(200)
             ->assertDontSee('AI Shipment &amp; Invoice Summary', false)
@@ -254,7 +248,6 @@ class Phase2AiIntegrationTest extends TestCase
         $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
 
         $update = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->put('http://admin.fastcargo.local/settings', [
                 'wa_ai_provider' => 'rest_llm',
@@ -268,7 +261,6 @@ class Phase2AiIntegrationTest extends TestCase
         $this->assertSame('disabled', AdmSystemSetting::where('key', 'mail_ai_provider')->value('value'));
 
         $page = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->get('http://admin.fastcargo.local/settings');
 
         $page->assertStatus(200);
@@ -278,7 +270,6 @@ class Phase2AiIntegrationTest extends TestCase
 
         // Submitting only wa_ai_provider preserves other settings
         $waOnly = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->put('http://admin.fastcargo.local/settings', [
                 'wa_ai_provider' => 'default',
@@ -289,7 +280,6 @@ class Phase2AiIntegrationTest extends TestCase
 
         // Validation rejects invalid provider values
         $invalid = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->put('http://admin.fastcargo.local/settings', [
                 'wa_ai_provider' => 'invalid-provider',
@@ -304,7 +294,6 @@ class Phase2AiIntegrationTest extends TestCase
 
         // 1. Add model to openai_compatible
         $response = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->postJson('http://admin.fastcargo.local/settings/ai/models', [
                 'engine' => 'openai_compatible',
@@ -323,7 +312,6 @@ class Phase2AiIntegrationTest extends TestCase
 
         // 2. Cannot add duplicate model
         $duplicate = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->postJson('http://admin.fastcargo.local/settings/ai/models', [
                 'engine' => 'openai_compatible',
@@ -333,7 +321,6 @@ class Phase2AiIntegrationTest extends TestCase
 
         // 3. Delete model
         $delete = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->deleteJson('http://admin.fastcargo.local/settings/ai/models', [
                 'engine' => 'openai_compatible',
@@ -347,7 +334,6 @@ class Phase2AiIntegrationTest extends TestCase
         // 4. Cannot delete the last remaining model
         $lastModel = $registryAfter['openai_compatible'][0]['model'];
         $deleteLast = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->deleteJson('http://admin.fastcargo.local/settings/ai/models', [
                 'engine' => 'openai_compatible',
@@ -384,7 +370,6 @@ class Phase2AiIntegrationTest extends TestCase
         $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
 
         $page = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->get('http://admin.fastcargo.local/settings');
 
         $page->assertStatus(200);
@@ -413,7 +398,6 @@ class Phase2AiIntegrationTest extends TestCase
         $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
 
         $update = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->put('http://admin.fastcargo.local/settings', [
                 'wa_ai_provider' => 'native_rest_llm::gemini-flash-lite-latest',
@@ -445,7 +429,6 @@ class Phase2AiIntegrationTest extends TestCase
 
         // Ensure we have two models
         $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->postJson('http://admin.fastcargo.local/settings/ai/models', [
                 'engine' => 'openai_compatible',
@@ -468,7 +451,6 @@ class Phase2AiIntegrationTest extends TestCase
 
         // Delete the active model
         $response = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->deleteJson('http://admin.fastcargo.local/settings/ai/models', [
                 'engine' => 'openai_compatible',
@@ -489,7 +471,6 @@ class Phase2AiIntegrationTest extends TestCase
         $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
 
         $update = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->put('http://admin.fastcargo.local/settings', [
                 'custom_ai_model' => 'default-model',
@@ -521,7 +502,6 @@ class Phase2AiIntegrationTest extends TestCase
         AiManager::reset();
 
         $response = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->postJson('http://admin.fastcargo.local/settings/ai/models', [
                 'engine' => 'openai_compatible',

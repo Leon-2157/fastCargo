@@ -63,7 +63,7 @@ class CustomerEmailVerificationTest extends TestCase
 
         $response = $this->actingAs($user, 'customer')->get($url);
 
-        $response->assertRedirect(route('customer.login', [], false));
+        $response->assertRedirectToRoute('customer.dashboard');
         $this->assertTrue($user->fresh()->hasVerifiedEmail());
         Event::assertDispatched(Verified::class);
     }

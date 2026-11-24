@@ -79,12 +79,6 @@
       <x-ui.card title="Security & Access" icon="shield">
         <div class="space-y-3 text-xs">
           <div class="fc-surface-elevated p-3.5 flex items-center justify-between gap-2">
-            <span class="text-ink-muted">Two-Factor Auth</span>
-            <x-ui.badge :tone="$user->two_factor_secret ? 'emerald' : 'amber'" size="xs" dot>
-              {{ $user->two_factor_secret ? 'Enabled' : 'Pending' }}
-            </x-ui.badge>
-          </div>
-          <div class="fc-surface-elevated p-3.5 flex items-center justify-between gap-2">
             <span class="text-ink-muted">Account Status</span>
             <x-ui.badge :status="$user->status ?? 'ACTIVE'" size="xs" dot>
               {{ $user->status ?? 'ACTIVE' }}
@@ -98,6 +92,6 @@
   </div>
 <div class="mt-5 space-y-5">
   @include('customer.users.partials.privacy')
-  <x-ui.active-sessions role="customer" />
+  <x-ui.change-password-card role="customer" />
 </div>
 @endsection

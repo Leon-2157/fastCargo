@@ -20,34 +20,13 @@
         Operator Password Recovery
       </h1>
       <p class="mt-1.5 text-sm text-ink-secondary">
-        FastCargo Port &amp; Ground Terminal Operations
+        Enter your registered email address or station username and choose where to receive the reset link.
       </p>
     </div>
 
     @if(session('status'))
-      <x-ui.alert type="success" :dismissible="false" class="mb-5">
+      <x-ui.alert type="info" :dismissible="false" class="mb-5">
         {{ session('status') }}
-      </x-ui.alert>
-    @endif
-
-    @if(session('dev_reset_url'))
-      <x-ui.alert type="info" title="Development Environment Notice" :dismissible="false" class="mb-5">
-        <p class="mb-3 text-xs text-ink-secondary">
-          Single-use security token generated. Open the reset form below to continue:
-        </p>
-        <x-ui.button href="{{ session('dev_reset_url') }}" variant="secondary" size="sm" class="w-full">
-          Open Password Reset Form
-        </x-ui.button>
-      </x-ui.alert>
-    @endif
-
-    @if($errors->any())
-      <x-ui.alert type="danger" :dismissible="false" class="mb-5">
-        <ul class="list-disc pl-4 space-y-1">
-          @foreach($errors->all() as $err)
-            <li>{{ $err }}</li>
-          @endforeach
-        </ul>
       </x-ui.alert>
     @endif
 
@@ -57,14 +36,17 @@
       <x-ui.input
         id="email"
         name="email"
-        type="email"
-        label="Operator Email / Work Identifier"
+        type="text"
+        label="Email or Station Username"
         :value="old('email')"
-        placeholder="operator@fastcargo.com"
-        autocomplete="email"
+        :error="$errors->first('email')"
+        placeholder="operator@fastcargo.com or station username"
+        autocomplete="username"
         required
         autofocus
       />
+
+      <x-ui.recovery-channel />
 
       <x-ui.button type="submit" variant="amber" size="lg" icon="send" class="w-full">
         Send Password Reset Link

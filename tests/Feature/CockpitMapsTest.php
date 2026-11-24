@@ -55,7 +55,6 @@ class CockpitMapsTest extends TestCase
         ]);
 
         $viewResponse = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->get('http://admin.fastcargo.local/dashboard');
 
         $viewResponse->assertStatus(200)
@@ -65,7 +64,6 @@ class CockpitMapsTest extends TestCase
             ->assertDontSee('data-layer-switch="user"', false);
 
         $jsonResponse = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->getJson('http://admin.fastcargo.local/dashboard/map-data');
 
         $jsonResponse->assertStatus(200)
@@ -85,7 +83,6 @@ class CockpitMapsTest extends TestCase
 
         // Sub-menu 1 & Sub-menu 2 endpoints for Admin Maps
         $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->get('http://admin.fastcargo.local/maps/routes')
             ->assertStatus(200)
             ->assertSee('Routes &amp; Cargo Map', false)
@@ -93,14 +90,12 @@ class CockpitMapsTest extends TestCase
             ->assertDontSee('<x-cockpit-map', false);
 
         $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->get('http://admin.fastcargo.local/maps/network')
             ->assertStatus(200)
             ->assertSee('id="adminNetworkMap"', false)
             ->assertDontSee('<x-cockpit-map', false);
 
         $networkResponse = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->getJson('http://admin.fastcargo.local/maps/network/data');
 
         $networkResponse->assertStatus(200)
@@ -117,7 +112,6 @@ class CockpitMapsTest extends TestCase
         $operator = User::where('email', 'operator@fastcargo.com')->firstOrFail();
 
         $viewResponse = $this->actingAs($operator, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/');
 
         $viewResponse->assertStatus(200)
@@ -127,7 +121,6 @@ class CockpitMapsTest extends TestCase
             ->assertSee('data-layer-switch="cargo"', false);
 
         $jsonResponse = $this->actingAs($operator, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->getJson('http://operator.fastcargo.local/map-data');
 
         $jsonResponse->assertStatus(200)
@@ -215,7 +208,6 @@ class CockpitMapsTest extends TestCase
         ]);
 
         $viewResponse = $this->actingAs($customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->get('http://customer.fastcargo.local/');
 
         $viewResponse->assertStatus(200)
@@ -224,7 +216,6 @@ class CockpitMapsTest extends TestCase
             ->assertSee('data-layer-switch="all"', false);
 
         $jsonResponse = $this->actingAs($customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->getJson('http://customer.fastcargo.local/map-data');
 
         $jsonResponse->assertStatus(200)
@@ -243,7 +234,6 @@ class CockpitMapsTest extends TestCase
 
         // Live Tracking page also shows only PAID_SETTLED bookings and hides UNPAID orders
         $this->actingAs($customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->get('http://customer.fastcargo.local/tracking')
             ->assertStatus(200)
             ->assertSee('RPN-20261106-001')

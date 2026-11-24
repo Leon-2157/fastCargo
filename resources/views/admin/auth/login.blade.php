@@ -28,6 +28,10 @@
       Private subnet access only. All actions are signed to the immutable audit trail.
     </x-ui.alert>
 
+    @if(session('status'))
+      <x-ui.alert type="success" :dismissible="false" class="mb-5">{{ session('status') }}</x-ui.alert>
+    @endif
+
     @if($errors->any())
       <x-ui.alert type="danger" :dismissible="false" class="mb-5">
         <ul class="list-disc pl-4 space-y-1">
@@ -53,15 +57,7 @@
         autofocus
       />
 
-      <x-ui.input
-        id="password"
-        name="password"
-        type="password"
-        label="Master Key Password"
-        placeholder="Enter master key password"
-        autocomplete="current-password"
-        required
-      />
+      <x-ui.login-password label="Master Key Password" placeholder="Enter master key password" />
 
       <div class="pt-1">
         <label for="rememberMe" class="inline-flex min-h-[44px] items-center gap-2.5 text-xs font-medium text-ink-secondary cursor-pointer select-none">

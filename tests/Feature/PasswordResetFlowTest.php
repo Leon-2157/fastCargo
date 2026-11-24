@@ -31,8 +31,6 @@ class PasswordResetFlowTest extends TestCase
             'user_type' => 'RETAIL_CUSTOMER',
             'status' => 'ACTIVE',
             'email_verified_at' => now(),
-            'two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'),
-            'two_factor_enabled_at' => now(),
         ], $attributes));
     }
 
@@ -47,8 +45,6 @@ class PasswordResetFlowTest extends TestCase
             'user_type' => 'OPERATOR_USER',
             'status' => 'ACTIVE',
             'email_verified_at' => now(),
-            'two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'),
-            'two_factor_enabled_at' => now(),
         ], $attributes));
     }
 
@@ -87,9 +83,10 @@ class PasswordResetFlowTest extends TestCase
             'email' => $customer->email,
         ]);
 
-        Mail::assertSent(PasswordResetNotificationMail::class, function ($mail) use ($customer) {
-            return $mail->hasTo($customer->email) && str_contains($mail->resetUrl, '/reset-password/');
-        });
+        $mail = Mail::sent(PasswordResetNotificationMail::class)->sole();
+        $this->assertTrue($mail->hasTo($customer->email));
+        $this->assertStringContainsString('/reset-password/', $mail->resetUrl);
+        $this->assertStringNotContainsString($mail->resetUrl, serialize(session()->all()));
 
         $this->assertDatabaseHas('adm_immutable_audit_trails', [
             'actor_id' => $customer->id,
@@ -135,9 +132,10 @@ class PasswordResetFlowTest extends TestCase
         Mail::assertSent(PasswordResetNotificationMail::class);
     }
 
-    public function test_customer_can_reset_password_with_valid_token_and_2fa_remains_enforced_on_login(): void
+    public function test_customer_can_reset_password_with_valid_token_and_sign_in(): void
     {
         $customer = $this->createCustomer(['email' => 'alice@customer.test']);
+        $customer->forceFill(['remember_token' => 'remember-before-reset'])->save();
         $rawToken = 'sample-valid-test-token-64-characters-long-1234567890abcdef1234567890';
         $tokenHash = hash('sha256', $rawToken);
 
@@ -162,25 +160,25 @@ class PasswordResetFlowTest extends TestCase
             ]);
 
         $submitResponse->assertRedirect('http://customer.fastcargo.local/login');
-        $submitResponse->assertSessionHas('status');
+        $submitResponse->assertSessionHas('status', 'Your password has been successfully updated. Please sign in with your new credentials.');
 
         // Verify password hash updated
         $customer->refresh();
         $this->assertTrue(Hash::check('NewSecurePassword88!', $customer->password));
+        $this->assertNotSame('remember-before-reset', $customer->getRememberToken());
 
         // Token should now be invalidated
         $this->assertDatabaseMissing('password_reset_tokens', [
             'email' => $customer->email,
         ]);
 
-        // Attempt login with new password: must succeed credential check and redirect to 2FA challenge
         $loginResponse = $this->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post('http://customer.fastcargo.local/login', [
                 'email' => $customer->email,
                 'password' => 'NewSecurePassword88!',
             ]);
 
-        $loginResponse->assertRedirect(route('customer.2fa.challenge'));
+        $loginResponse->assertRedirect(route('customer.dashboard'));
     }
 
     public function test_expired_or_invalid_reset_token_is_rejected(): void

@@ -2,12 +2,19 @@
 
 namespace App\Modules\Customer\Controllers;
 
+use App\Modules\Shared\Services\ProfilePasswordService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
 
 class ProfileController extends Controller
 {
+    public function updatePassword(Request $request, ProfilePasswordService $passwords): RedirectResponse
+    {
+        return $passwords->update($request, 'customer');
+    }
+
     /**
      * Display customer account settings and timezone profile.
      */

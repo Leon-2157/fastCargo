@@ -332,14 +332,12 @@ class OperatorHubGatingAndAssignmentTest extends TestCase
 
         // 1. Jakarta operator (IDJKT) sees IDJKT->SGSIN bookings/manifests, NOT IDSUB->MYPKG
         $jktBookingsPage = $this->actingAs($jktOperator, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/bookings');
         $jktBookingsPage->assertStatus(200)
             ->assertSee('RPN-20261106-001')
             ->assertDontSee('RPN-SUBPKG-999');
 
         $jktDashboard = $this->actingAs($jktOperator, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/');
         $jktDashboard->assertStatus(200)
             ->assertSee('MMK-JKT-SIN-20261106')
@@ -347,7 +345,6 @@ class OperatorHubGatingAndAssignmentTest extends TestCase
 
         // 2. Singapore operator (SGSIN, destination hub of IDJKT->SGSIN) also sees IDJKT->SGSIN bookings
         $sinBookingsPage = $this->flushSession()->actingAs($sinOperator, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/bookings');
         $sinBookingsPage->assertStatus(200)
             ->assertSee('RPN-20261106-001')
@@ -355,7 +352,6 @@ class OperatorHubGatingAndAssignmentTest extends TestCase
 
         // 3. Surabaya operator (IDSUB) sees RPN-SUBPKG-999, NOT RPN-20261106-001, and gets 404 on IDJKT booking detail/approve
         $subBookingsPage = $this->flushSession()->actingAs($subOperator, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/bookings');
         $subBookingsPage->assertStatus(200)
             ->assertSee('RPN-SUBPKG-999')
@@ -364,12 +360,10 @@ class OperatorHubGatingAndAssignmentTest extends TestCase
 
         $jktBooking = OpsCargoBooking::where('tracking_number', 'RPN-20261106-001')->firstOrFail();
         $this->actingAs($subOperator, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->get("http://operator.fastcargo.local/bookings/{$jktBooking->id}")
             ->assertStatus(404);
 
         $this->flushSession()->actingAs($jktOperator, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/bookings/{$subBooking->id}/approve")
             ->assertStatus(404);
@@ -378,17 +372,14 @@ class OperatorHubGatingAndAssignmentTest extends TestCase
         $subManifest = OpsManifest::where('manifest_number', 'MMK-SUB-PKG-999')->firstOrFail();
 
         $this->actingAs($jktOperator, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->get("http://operator.fastcargo.local/manifests/{$subManifest->id}")
             ->assertStatus(404);
 
         $this->actingAs($jktOperator, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->get("http://operator.fastcargo.local/epod/{$subBooking->id}")
             ->assertStatus(404);
 
         $this->actingAs($jktOperator, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/tracking/{$subBooking->id}/event", [
                 'event_name' => 'Unauthorized Hub Update',

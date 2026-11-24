@@ -36,17 +36,14 @@ class CorporateRemovalMigrationTest extends TestCase
         $customer = User::where('email', 'customer@example.com')->firstOrFail();
 
         $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->get('http://admin.fastcargo.local/kyc')
             ->assertStatus(404);
 
         $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->get('http://admin.fastcargo.local/credits')
             ->assertStatus(404);
 
         $this->actingAs($customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post('http://customer.fastcargo.local/profile/upgrade-corporate', [
                 'company_name' => 'Legacy Corp',
@@ -62,7 +59,6 @@ class CorporateRemovalMigrationTest extends TestCase
         $invoice = AdmInvoice::where('user_id', $customer->id)->firstOrFail();
 
         $response = $this->actingAs($customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->get("http://customer.fastcargo.local/invoices/{$invoice->id}");
 
         $response->assertStatus(200)

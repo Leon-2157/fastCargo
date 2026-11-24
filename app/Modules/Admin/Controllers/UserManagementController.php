@@ -4,7 +4,7 @@ namespace App\Modules\Admin\Controllers;
 
 use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Services\AuditLogService;
-use App\Modules\Shared\Services\TwoFactorResetService;
+use App\Modules\Shared\Services\PasswordResetService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,14 +27,6 @@ class UserManagementController extends Controller
 
         if ($request->filled('status') && $request->status !== 'ALL') {
             $query->where('status', $request->status);
-        }
-
-        if ($request->filled('two_factor')) {
-            if ($request->two_factor === 'enabled') {
-                $query->whereNotNull('two_factor_enabled_at');
-            } elseif ($request->two_factor === 'disabled') {
-                $query->whereNull('two_factor_enabled_at');
-            }
         }
 
         if ($request->filled('search')) {
@@ -152,17 +144,24 @@ class UserManagementController extends Controller
         return back()->with('error', "User {$user->email} has been BLACKLISTED.");
     }
 
-    /**
-     * Reset 2FA for a user account (Admin intervention).
-     */
-    public function resetTwoFactor(Request $request, string $id): RedirectResponse
+    public function sendPasswordReset(Request $request, string $id): RedirectResponse
     {
+        $validated = $request->validate(['channel' => ['required', 'in:EMAIL,WHATSAPP']]);
         $user = User::findOrFail($id);
-        /** @var User|null $admin */
-        $admin = Auth::guard('admin')->user();
 
-        TwoFactorResetService::adminReset($user, $admin, $request->ip());
+        if ($user->isAdmin()) {
+            return back()->with('error', 'Administrative accounts do not use external password reset links.');
+        }
 
-        return back()->with('success', "Two-Factor Authentication for {$user->email} has been reset. The user must configure a new authenticator upon next login.");
+        $result = PasswordResetService::sendResetLink(
+            $user,
+            $user->isOperator() ? 'operator' : 'customer',
+            $request->ip(),
+            $request->userAgent(),
+            $validated['channel'],
+            'ADMIN',
+        );
+
+        return back()->with($result['success'] ? 'success' : 'error', $result['message']);
     }
 }

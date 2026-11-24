@@ -306,6 +306,7 @@ class HubSpokeRegressionVerificationTest extends TestCase
             'id' => (string) Str::uuid(),
             'name' => 'Pin Shipper',
             'email' => 'pin-shipper@example.test',
+            'email_verified_at' => now(),
             'password' => bcrypt('SecretPass123!'),
             'user_type' => 'RETAIL_CUSTOMER',
             'status' => 'ACTIVE',
@@ -344,14 +345,12 @@ class HubSpokeRegressionVerificationTest extends TestCase
         $this->assertSame('IDJKT', $booking->destination_hub_id);
 
         $this->actingAs($customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->get(route('customer.bookings.show', $booking->id))
             ->assertOk()
             ->assertSee('IDJKT')
             ->assertSee('Multi-Leg Routing Chain');
 
         $this->actingAs($customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->get(route('customer.invoices.show', $invoice->id))
             ->assertOk()
             ->assertSee($booking->tracking_number)

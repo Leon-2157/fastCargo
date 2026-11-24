@@ -60,23 +60,11 @@
             <dd class="mt-0.5 font-mono text-xs text-ink-primary tabular-nums">{{ $user->phone ?: 'Not provided' }}</dd>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div class="rounded-xl border border-border-subtle bg-surface-0/70 p-3">
-              <dt class="text-xs text-ink-muted">Account Status</dt>
-              <dd class="mt-1">
-                <x-ui.badge :status="$user->status" size="xs" dot>{{ $user->status }}</x-ui.badge>
-              </dd>
-            </div>
-            <div class="rounded-xl border border-border-subtle bg-surface-0/70 p-3">
-              <dt class="text-xs text-ink-muted">2FA Authenticator</dt>
-              <dd class="mt-1">
-                @if($user->hasTwoFactorEnabled())
-                  <x-ui.badge tone="cyan" size="xs" dot>ENABLED</x-ui.badge>
-                @else
-                  <x-ui.badge tone="slate" size="xs">NOT CONFIGURED</x-ui.badge>
-                @endif
-              </dd>
-            </div>
+          <div class="rounded-xl border border-border-subtle bg-surface-0/70 p-3">
+            <dt class="text-xs text-ink-muted">Account Status</dt>
+            <dd class="mt-1">
+              <x-ui.badge :status="$user->status" size="xs" dot>{{ $user->status }}</x-ui.badge>
+            </dd>
           </div>
 
           <div class="rounded-xl border border-border-subtle bg-surface-0/70 p-3">
@@ -131,19 +119,14 @@
             </div>
           @endif
 
-          @if($user->hasTwoFactorEnabled())
-            <div class="pt-3 border-t border-border-subtle">
-              <form
-                method="POST"
-                action="{{ route('admin.users.reset-2fa', $user->id) }}"
-                onsubmit="return confirm('Reset Two-Factor Authentication for {{ $user->email }}?');"
-              >
-                @csrf
-                <x-ui.button type="submit" variant="secondary" size="sm" icon="shield" class="w-full">
-                  Reset 2FA Authenticator Secret
-                </x-ui.button>
-              </form>
-            </div>
+          @if($user->isRetail() || $user->isOperator())
+            <form method="POST" action="{{ route('admin.users.send-password-reset', $user->id) }}" class="space-y-3 border-t border-border-subtle pt-4">
+              @csrf
+              <x-ui.recovery-channel />
+              <x-ui.button type="submit" variant="secondary" size="sm" icon="send" class="w-full whitespace-normal">
+                Send Password Reset Link
+              </x-ui.button>
+            </form>
           @endif
         </div>
       </x-ui.card>

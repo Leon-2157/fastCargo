@@ -50,24 +50,16 @@
       <x-ui.input
         id="email"
         name="email"
-        type="email"
-        label="Operator Email / Work Identifier"
+        type="text"
+        label="Email or Station Username"
         :value="old('email')"
-        placeholder="operator@fastcargo.com"
-        autocomplete="email"
+        placeholder="operator@fastcargo.com or station username"
+        autocomplete="username"
         required
         autofocus
       />
 
-      <x-ui.input
-        id="password"
-        name="password"
-        type="password"
-        label="Password"
-        placeholder="Enter your password"
-        autocomplete="current-password"
-        required
-      />
+      <x-ui.login-password />
 
       <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
         <label for="rememberMe" class="inline-flex min-h-[44px] items-center gap-2.5 text-xs font-medium text-ink-secondary cursor-pointer select-none">

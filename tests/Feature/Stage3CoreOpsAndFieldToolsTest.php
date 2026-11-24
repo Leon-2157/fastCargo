@@ -41,7 +41,6 @@ class Stage3CoreOpsAndFieldToolsTest extends TestCase
 
         $this->post('http://fastcargo.local/locale/id')->assertRedirect();
         $this->actingAs($customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->post('http://customer.fastcargo.local/locale/id')
             ->assertRedirect();
         $this->assertSame('id', $customer->fresh()->locale);
@@ -82,7 +81,6 @@ class Stage3CoreOpsAndFieldToolsTest extends TestCase
         $this->assertStringStartsWith('%PDF-', $labelBinary);
 
         $this->actingAs($customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->get("http://customer.fastcargo.local/bookings/{$booking->id}/label")
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf');
@@ -102,32 +100,27 @@ class Stage3CoreOpsAndFieldToolsTest extends TestCase
         $notifId = (string) $customer->notifications()->firstOrFail()->id;
 
         $this->actingAs($customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->getJson('http://customer.fastcargo.local/notifications')
             ->assertOk()
             ->assertJsonPath('unread_count', 1);
 
         $this->actingAs($customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->postJson("http://customer.fastcargo.local/notifications/{$notifId}/read")
             ->assertOk()
             ->assertJsonPath('unread_count', 0);
 
         $this->actingAs($jktOp, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->putJson('http://operator.fastcargo.local/notifications/preferences', ['in_app' => true, 'email' => false, 'whatsapp' => true])
             ->assertOk()
             ->assertJsonPath('notification_preferences.email', false);
 
         $this->actingAs($jktOp, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->getJson('http://operator.fastcargo.local/scanner/lookup?code='.urlencode('http://fastcargo.local/track/'.$booking->tracking_number))
             ->assertOk()
             ->assertJsonPath('booking.tracking_number', $booking->tracking_number);
 
         $leg1 = $booking->shipmentLegs()->orderBy('sequence_order')->firstOrFail();
         $this->actingAs($jktOp, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->postJson('http://operator.fastcargo.local/legs/bulk-action', [
                 'action' => 'dispatch_batch',
                 'leg_ids' => [$leg1->id],
@@ -139,7 +132,6 @@ class Stage3CoreOpsAndFieldToolsTest extends TestCase
         $b2Leg1 = $booking2->shipmentLegs()->where('sequence_order', 1)->firstOrFail();
 
         $this->actingAs($jktOp, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->postJson('http://operator.fastcargo.local/legs/bulk-action', [
                 'action' => 'dispatch_batch',
                 'leg_ids' => [$b2Leg1->id, $sgsinLeg->id],
@@ -165,7 +157,6 @@ class Stage3CoreOpsAndFieldToolsTest extends TestCase
         $upload = new UploadedFile($tmpPath, 'cargo.png', 'image/png', null, true);
 
         $this->actingAs($jktOp, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->post("http://operator.fastcargo.local/bookings/{$booking->id}/photos", [
                 'photo' => $upload,
                 'stage' => 'RECEIVE_HUB',
@@ -174,13 +165,12 @@ class Stage3CoreOpsAndFieldToolsTest extends TestCase
 
         $photo = CargoInspectionPhoto::where('cargo_booking_id', $booking->id)->firstOrFail();
         Storage::disk('local')->assertExists($photo->storage_path);
-        $this->actingAs($customer, 'customer')->withSession(['customer_two_factor_verified' => true])->get("http://customer.fastcargo.local/photos/{$photo->id}")->assertOk();
-        $this->flushSession()->actingAs($stranger, 'customer')->withSession(['customer_two_factor_verified' => true])->get("http://customer.fastcargo.local/photos/{$photo->id}")->assertStatus(403);
+        $this->actingAs($customer, 'customer')->get("http://customer.fastcargo.local/photos/{$photo->id}")->assertOk();
+        $this->flushSession()->actingAs($stranger, 'customer')->get("http://customer.fastcargo.local/photos/{$photo->id}")->assertStatus(403);
 
         $leg1 = $booking->shipmentLegs()->orderBy('sequence_order')->firstOrFail();
         $leg1->update(['status' => OpsShipmentLeg::STATUS_IN_TRANSIT, 'departed_at' => now()->subHours(10), 'sla_due_at' => now()->subMinute()]);
         $this->actingAs($jktOp, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->postJson("http://operator.fastcargo.local/legs/{$leg1->id}/gps-push", [
                 'latitude' => -6.1051,
                 'longitude' => 106.8849,

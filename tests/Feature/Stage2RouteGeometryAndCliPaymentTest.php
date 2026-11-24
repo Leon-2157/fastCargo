@@ -154,7 +154,6 @@ class Stage2RouteGeometryAndCliPaymentTest extends TestCase
         $this->assertSame('1', $meta['amount']);
 
         $this->actingAs($customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->getJson("http://customer.fastcargo.local/invoices/{$invoice->id}/status")
             ->assertStatus(200)
             ->assertJsonPath('payable_amount', 1)

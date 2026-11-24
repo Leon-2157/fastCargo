@@ -64,6 +64,13 @@ jobs:
             DIFF_BASE="$(git merge-base HEAD "origin/$DEFAULT_BRANCH")"
           fi
           ./scripts/ci-guardrails.sh "$DIFF_BASE"
+      - name: Check for retired authentication code
+        run: |
+          if grep -rnE 'Google2FA|EnsureTwoFactorVerified|TwoFactorController|two_factor_secret|user_active_sessions|dev_reset_url' app/ bootstrap/ routes/ resources/ tests/; then
+            exit 1
+          else
+            test "$?" -eq 1
+          fi
       - name: Build Vite and check JavaScript syntax
         run: |
           npm ci

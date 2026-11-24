@@ -70,7 +70,7 @@ class AuditRecommendationsAndFixesTest extends TestCase
     {
         $customer = User::where('email', 'customer@example.com')->firstOrFail();
 
-        $response = $this->withSession(['customer_two_factor_verified' => true])
+        $response = $this->withSession(['customer_context' => 'saved'])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post('http://admin.fastcargo.local/login', [
                 'login' => $customer->email,
@@ -78,8 +78,8 @@ class AuditRecommendationsAndFixesTest extends TestCase
             ]);
 
         $response->assertRedirect();
-        $this->assertTrue((bool) session('customer_two_factor_verified'));
-        $this->assertNull(session('admin_two_factor_verified'));
+        $response->assertSessionHasErrors('login')->assertSessionHas('customer_context', 'saved');
+        $this->assertGuest('admin');
     }
 
     public function test_public_tracking_uuid_comparison_does_not_redirect_other_logged_in_customer(): void
@@ -110,14 +110,14 @@ class AuditRecommendationsAndFixesTest extends TestCase
 
         // Different customer hitting /track/{resi} on customer domain MUST NOT redirect to owner's tracking view.
         $this->actingAs($otherCustomer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
+            ->withSession(['customer_context' => 'saved'])
             ->get("http://customer.fastcargo.local/track/{$booking->tracking_number}")
             ->assertStatus(200)
             ->assertDontSee('Private Warehouse North Jakarta');
 
         // Actual owner hitting /track/{resi} on customer domain DOES redirect.
         $this->actingAs($owner, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
+            ->withSession(['customer_context' => 'saved'])
             ->get("http://customer.fastcargo.local/track/{$booking->tracking_number}")
             ->assertRedirect(route('customer.tracking.show', $booking->id));
     }
@@ -256,7 +256,6 @@ class AuditRecommendationsAndFixesTest extends TestCase
 
         // Admin approves full refund
         $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://admin.fastcargo.local/incidents/{$incident->id}/refund", [
                 'admin_notes' => 'Full refund authorized after seizure verification.',
@@ -288,7 +287,6 @@ class AuditRecommendationsAndFixesTest extends TestCase
 
         // Downstream guards: cannot double-refund, cannot markPaid, cannot generate QRIS, cannot log ePOD or tracking milestone
         $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://admin.fastcargo.local/invoices/{$invoice->id}/mark-paid")
             ->assertSessionHas('warning');
@@ -297,7 +295,6 @@ class AuditRecommendationsAndFixesTest extends TestCase
         $this->assertNull(app(PayGPaymentGatewayService::class)->resolveOrGenerateCheckout($invoice, $customer));
 
         $this->actingAs($jktOperator, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/epod/{$booking->id}", [
                 'recipient_name' => 'Test',
@@ -309,7 +306,6 @@ class AuditRecommendationsAndFixesTest extends TestCase
         $this->assertSame(OpsCargoBooking::STATUS_FAILED, $booking->fresh()->cargo_status);
 
         $this->actingAs($jktOperator, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/tracking/{$booking->id}/event", [
                 'event_name' => 'Attempted post-refund milestone',
@@ -321,7 +317,6 @@ class AuditRecommendationsAndFixesTest extends TestCase
 
         // Hub operator booking inspection remains accessible (no 404), hides ePOD & mutation actions, and blocks manifest consolidation
         $this->actingAs($jktOperator, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->get("http://operator.fastcargo.local/bookings/{$booking->id}")
             ->assertStatus(200)
             ->assertSee('REFUNDED')
@@ -342,7 +337,6 @@ class AuditRecommendationsAndFixesTest extends TestCase
         ]);
 
         $this->actingAs($jktOperator, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/manifests/{$manifest->id}/assign-leg", [
                 'shipment_leg_id' => $legs->first()->id,
@@ -357,7 +351,7 @@ class AuditRecommendationsAndFixesTest extends TestCase
 
         // Customer & Admin invoice views & PDF show REFUNDED (not UNPAID or QRIS)
         $this->actingAs($customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
+            ->withSession(['customer_context' => 'saved'])
             ->get("http://customer.fastcargo.local/invoices/{$invoice->id}")
             ->assertStatus(200)
             ->assertSee('Full Escrow Refund Issued')
@@ -369,7 +363,6 @@ class AuditRecommendationsAndFixesTest extends TestCase
         $this->assertStringNotContainsString('UNPAID / OUTSTANDING', $pdfHtml);
 
         $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->get("http://admin.fastcargo.local/invoices/{$invoice->id}")
             ->assertStatus(200)
             ->assertSee($invoice->refund_transaction_ref)
@@ -434,7 +427,6 @@ class AuditRecommendationsAndFixesTest extends TestCase
 
         // Invalid demurrage >= total escrow must fail validation
         $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://admin.fastcargo.local/incidents/{$incident->id}/demurrage", [
                 'demurrage_amount' => 4000000,
@@ -443,7 +435,6 @@ class AuditRecommendationsAndFixesTest extends TestCase
 
         // Valid demurrage of 1,000,000 leaves 3,000,000 customer refund
         $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://admin.fastcargo.local/incidents/{$incident->id}/demurrage", [
                 'demurrage_amount' => 1000000,
@@ -477,21 +468,18 @@ class AuditRecommendationsAndFixesTest extends TestCase
 
         // Country booking index, show, and live endpoint reflect PARTIALLY_REFUNDED consistently without 404s
         $this->flushSession()->actingAs($idOn->user, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/country/bookings')
             ->assertStatus(200)
             ->assertSee($booking->tracking_number)
             ->assertSee('PARTIALLY_REFUNDED');
 
         $this->actingAs($idOn->user, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->get("http://operator.fastcargo.local/country/bookings/{$booking->id}")
             ->assertStatus(200)
             ->assertSee('PARTIALLY_REFUNDED')
             ->assertSee('Exception Halted');
 
         $this->actingAs($idOn->user, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->get("http://operator.fastcargo.local/country/bookings/{$booking->id}/live")
             ->assertStatus(200)
             ->assertJsonPath('cargo_status', OpsCargoBooking::STATUS_FAILED);
@@ -504,7 +492,6 @@ class AuditRecommendationsAndFixesTest extends TestCase
 
         // Hub operator /fleet renders live WebSocket status badge & reconnect wiring cleanly
         $this->flushSession()->actingAs($jktOperator, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/fleet')
             ->assertStatus(200)
             ->assertSee('fleetStreamStatusBadge')

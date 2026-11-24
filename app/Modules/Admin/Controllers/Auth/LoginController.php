@@ -2,6 +2,7 @@
 
 namespace App\Modules\Admin\Controllers\Auth;
 
+use App\Modules\Shared\Services\AuthLoginGuardService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
@@ -13,47 +14,47 @@ class LoginController extends Controller
         return view('admin.auth.login');
     }
 
-    public function login(Request $request)
+    public function login(Request $request, AuthLoginGuardService $loginGuard)
     {
         $credentials = $request->validate([
-            'login' => 'required|string',
+            'login' => 'required|string|max:255',
             'password' => 'required|string',
         ]);
 
-        $remember = $request->boolean('remember');
+        $identifier = $credentials['login'];
+        if ($message = $loginGuard->ensureNotLockedOut('admin', $identifier, $request)) {
+            return back()->withErrors(['login' => $message])->onlyInput('login');
+        }
 
-        // Allow login by email or username
-        $fieldType = filter_var($credentials['login'], FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
+        $key = $loginGuard->throttleKey('admin', $identifier, $request->ip());
+        $fieldType = filter_var($identifier, FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
+        $guard = Auth::guard('admin');
 
-        if (! Auth::guard('admin')->attempt([$fieldType => $credentials['login'], 'password' => $credentials['password']], $remember)) {
+        if (! $guard->attempt([$fieldType => $identifier, 'password' => $credentials['password']], $request->boolean('remember'))) {
+            $loginGuard->recordFailedAttempt($key);
+
             return back()->withErrors(['login' => 'Invalid administrative credentials.'])->onlyInput('login');
         }
 
-        $request->session()->regenerate();
+        $user = $guard->user();
 
-        $user = Auth::guard('admin')->user();
-
-        if ($user->user_type !== 'ADMIN_USER' || $user->status !== 'ACTIVE') {
-            Auth::guard('admin')->logout();
-            $request->session()->forget(['admin_two_factor_verified', 'admin_pending_2fa_secret']);
+        if (! $user->isAdmin() || ! $user->isActive()) {
+            $guard->logout();
             $request->session()->regenerateToken();
 
             return back()->withErrors(['login' => 'Access denied: administrative account is inactive or unauthorized.']);
         }
 
-        $request->session()->put('admin_two_factor_verified', false);
+        $loginGuard->clearAttempts($key);
+        $request->session()->regenerate();
 
-        if (! $user->hasTwoFactorEnabled()) {
-            return redirect()->route('admin.2fa.setup');
-        }
-
-        return redirect()->route('admin.2fa.challenge');
+        return $loginGuard->redirectIntendedForPortal($request, config('app.domains.admin', 'admin.fastcargo.local'), 'admin.dashboard');
     }
 
     public function logout(Request $request)
     {
         Auth::guard('admin')->logout();
-        $request->session()->forget(['admin_two_factor_verified', 'admin_pending_2fa_secret']);
+        $request->session()->invalidate();
         $request->session()->regenerateToken();
 
         return redirect()->route('admin.login');

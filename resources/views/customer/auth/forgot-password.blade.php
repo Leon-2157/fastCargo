@@ -20,34 +20,13 @@
         Customer Password Recovery
       </h1>
       <p class="mt-1.5 text-sm text-ink-secondary">
-        Enter your registered email address to receive a single-use password reset link.
+        Enter your registered email address and choose where to receive the reset link.
       </p>
     </div>
 
     @if(session('status'))
-      <x-ui.alert type="success" :dismissible="false" class="mb-5">
+      <x-ui.alert type="info" :dismissible="false" class="mb-5">
         {{ session('status') }}
-      </x-ui.alert>
-    @endif
-
-    @if(session('dev_reset_url'))
-      <x-ui.alert type="info" title="Development Environment Notice" :dismissible="false" class="mb-5">
-        <p class="mb-3 text-xs text-ink-secondary">
-          Single-use security token generated. Open the reset form below to continue:
-        </p>
-        <x-ui.button href="{{ session('dev_reset_url') }}" variant="secondary" size="sm" class="w-full">
-          Open Password Reset Form
-        </x-ui.button>
-      </x-ui.alert>
-    @endif
-
-    @if($errors->any())
-      <x-ui.alert type="danger" :dismissible="false" class="mb-5">
-        <ul class="list-disc pl-4 space-y-1">
-          @foreach($errors->all() as $err)
-            <li>{{ $err }}</li>
-          @endforeach
-        </ul>
       </x-ui.alert>
     @endif
 
@@ -60,11 +39,14 @@
         type="email"
         label="Registered Email Address"
         :value="old('email')"
+        :error="$errors->first('email')"
         placeholder="name@example.com"
         autocomplete="email"
         required
         autofocus
       />
+
+      <x-ui.recovery-channel />
 
       <x-ui.button type="submit" variant="primary" size="lg" icon="send" class="w-full">
         Send Password Reset Link

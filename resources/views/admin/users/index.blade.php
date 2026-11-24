@@ -32,35 +32,30 @@
               <option value="{{ $st }}" @selected(request('status') === $st)>{{ $st }}</option>
             @endforeach
           </select>
-          <select name="two_factor" class="fc-select min-h-[44px] w-auto text-xs" aria-label="Filter by 2FA">
-            <option value="">All 2FA</option>
-            <option value="enabled" @selected(request('two_factor') === 'enabled')>2FA Active</option>
-            <option value="disabled" @selected(request('two_factor') === 'disabled')>2FA Disabled</option>
-          </select>
           <x-ui.button type="submit" variant="primary" size="sm" icon="search" aria-label="Search users" />
-          @if(request('search') || request('status') || request('two_factor'))
+          @if(request('search') || request('status'))
             <x-ui.button :href="route('admin.users.index', ['role' => $activeRole])" variant="secondary" size="sm" icon="close" aria-label="Clear search" />
           @endif
         </form>
 
         <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter users by role">
           <x-ui.button
-            :href="route('admin.users.index', array_filter(['search' => request('search'), 'status' => request('status'), 'two_factor' => request('two_factor')]))"
+            :href="route('admin.users.index', array_filter(['search' => request('search'), 'status' => request('status')]))"
             :variant="!$activeRole || $activeRole === 'ALL' ? 'primary' : 'secondary'"
             size="sm"
           >All</x-ui.button>
           <x-ui.button
-            :href="route('admin.users.index', array_filter(['role' => 'RETAIL_CUSTOMER', 'search' => request('search'), 'status' => request('status'), 'two_factor' => request('two_factor')]))"
+            :href="route('admin.users.index', array_filter(['role' => 'RETAIL_CUSTOMER', 'search' => request('search'), 'status' => request('status')]))"
             :variant="$activeRole === 'RETAIL_CUSTOMER' ? 'primary' : 'secondary'"
             size="sm"
           >Customer</x-ui.button>
           <x-ui.button
-            :href="route('admin.users.index', array_filter(['role' => 'OPERATOR_USER', 'search' => request('search'), 'status' => request('status'), 'two_factor' => request('two_factor')]))"
+            :href="route('admin.users.index', array_filter(['role' => 'OPERATOR_USER', 'search' => request('search'), 'status' => request('status')]))"
             :variant="$activeRole === 'OPERATOR_USER' ? 'amber' : 'secondary'"
             size="sm"
           >Operator</x-ui.button>
           <x-ui.button
-            :href="route('admin.users.index', array_filter(['role' => 'ADMIN_USER', 'search' => request('search'), 'status' => request('status'), 'two_factor' => request('two_factor')]))"
+            :href="route('admin.users.index', array_filter(['role' => 'ADMIN_USER', 'search' => request('search'), 'status' => request('status')]))"
             :variant="$activeRole === 'ADMIN_USER' ? 'danger' : 'secondary'"
             size="sm"
           >Admin</x-ui.button>
@@ -81,7 +76,6 @@
             <th>User Name</th>
             <th>Email</th>
             <th>Role / Classification</th>
-            <th>2FA Security</th>
             <th>Account Status</th>
             <th>Joined</th>
             <th class="text-right">Actions</th>
@@ -113,15 +107,6 @@
               <x-ui.badge :tone="$roleTone" size="xs">{{ str_replace('_', ' ', $u->user_type) }}</x-ui.badge>
             </td>
             <td>
-              @if($u->hasTwoFactorEnabled())
-                <x-ui.badge tone="cyan" size="xs" dot title="2FA enabled at {{ $u->two_factor_enabled_at?->format('d M Y H:i') }}">
-                  ACTIVE
-                </x-ui.badge>
-              @else
-                <x-ui.badge tone="slate" size="xs">DISABLED</x-ui.badge>
-              @endif
-            </td>
-            <td>
               <x-ui.badge :status="$u->status" size="xs" dot>{{ $u->status }}</x-ui.badge>
             </td>
             <td class="font-mono text-xs tabular-nums text-ink-muted">
@@ -132,17 +117,6 @@
                 <x-ui.button :href="route('admin.users.show', $u->id)" variant="secondary" size="sm">
                   Inspect
                 </x-ui.button>
-
-                @if($u->hasTwoFactorEnabled())
-                  <form
-                    method="POST"
-                    action="{{ route('admin.users.reset-2fa', $u->id) }}"
-                    onsubmit="return confirm('Reset 2FA for {{ $u->email }}? The user will be required to scan a new authenticator QR upon their next login.');"
-                  >
-                    @csrf
-                    <x-ui.button type="submit" variant="danger" size="sm" icon="shield" aria-label="Reset 2FA for {{ $u->email }}" title="Reset 2FA (Lost Device)" />
-                  </form>
-                @endif
 
                 @if(!$isSelf)
                   @if($u->status === 'ACTIVE')

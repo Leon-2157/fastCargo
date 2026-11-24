@@ -11,46 +11,34 @@ use Illuminate\Routing\Controller;
 
 class ForgotPasswordController extends Controller
 {
-    /**
-     * Display the form to request an operator password reset link.
-     */
     public function showLinkRequestForm(): View
     {
         return view('operator.auth.forgot-password');
     }
 
-    /**
-     * Send a reset link to the given terminal operator user.
-     */
     public function sendResetLinkEmail(Request $request): RedirectResponse
     {
+        if ($request->filled('identifier')) {
+            $request->merge(['email' => $request->input('identifier')]);
+        }
+
         $validated = $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['required', 'string', 'max:255'],
+            'channel' => ['nullable', 'in:EMAIL,WHATSAPP'],
         ]);
 
-        /** @var User|null $user */
-        $user = User::where('email', $validated['email'])->first();
+        $channel = $validated['channel'] ?? 'EMAIL';
+        $field = filter_var($validated['email'], FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
+        $user = User::where($field, $validated['email'])->first();
 
-        // Enforce operator portal role isolation
-        if (! $user || $user->user_type !== 'OPERATOR_USER') {
-            return back()->with('status', 'If your account is registered as a FastCargo Terminal Operator, a password reset link has been dispatched to your email.');
+        if ($user?->isOperator()) {
+            PasswordResetService::sendResetLink($user, 'operator', $request->ip(), $request->userAgent(), $channel);
         }
 
-        $result = PasswordResetService::sendResetLink(
-            $user,
-            'operator',
-            $request->ip(),
-            $request->userAgent()
-        );
+        $message = $channel === 'WHATSAPP'
+            ? 'If your account is eligible and has a WhatsApp number, a reset link will be sent there. If it does not arrive, try Email.'
+            : 'If your account is eligible, a reset link will be sent to your registered email address.';
 
-        if (! $result['success']) {
-            return back()->withErrors(['email' => $result['message']])->withInput();
-        }
-
-        if (app()->environment('local') && ! empty($result['reset_url'])) {
-            session()->flash('dev_reset_url', $result['reset_url']);
-        }
-
-        return back()->with('status', $result['message']);
+        return back()->with('status', $message)->withInput($validated);
     }
 }

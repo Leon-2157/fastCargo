@@ -2,16 +2,14 @@
 
 namespace Tests\Feature;
 
-use App\Modules\Shared\Middleware\EnsureTwoFactorVerified;
+use App\Modules\Shared\Middleware\ResolvePortalSessionCookie;
 use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\AdmOperatorInvitation;
 use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
 
 class DomainProxyReadinessTest extends TestCase
@@ -127,7 +125,6 @@ class DomainProxyReadinessTest extends TestCase
 
         $approveResponse = $this->withHeader('Sec-Fetch-Site', 'same-origin')
             ->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->post("http://admin.fastcargo.local/invitations/{$invitation->id}/approve");
 
         $approveResponse->assertRedirect();
@@ -137,7 +134,6 @@ class DomainProxyReadinessTest extends TestCase
 
         $resendResponse = $this->withHeader('Sec-Fetch-Site', 'same-origin')
             ->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->post("http://admin.fastcargo.local/invitations/{$invitation->id}/resend");
 
         $resendResponse->assertRedirect();
@@ -160,7 +156,6 @@ class DomainProxyReadinessTest extends TestCase
         ]);
 
         $response = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->get('http://admin.fastcargo.local/settings');
 
         $response->assertStatus(200);
@@ -172,27 +167,15 @@ class DomainProxyReadinessTest extends TestCase
         $this->assertStringNotContainsString('billing@fastcargo.com', $pdfHtml);
     }
 
-    /**
-     * Test EnsureTwoFactorVerified resolves portal prefixes for configured custom domains.
-     */
-    public function test_ensure_two_factor_verified_matches_configured_custom_domains(): void
+    public function test_portal_session_cookies_follow_configured_custom_domains(): void
     {
         config([
-            'app.domains.admin' => 'admin.leonproject.my.id',
-            'app.domains.operator' => 'operator.leonproject.my.id',
+            'app.domains.admin' => 'governance.example.test',
+            'app.domains.operator' => 'terminal.example.test',
         ]);
 
-        $middleware = new EnsureTwoFactorVerified;
-
-        $adminRequest = Request::create('https://admin.leonproject.my.id/dashboard', 'GET');
-        $adminRequest->setLaravelSession(app('session')->driver());
-        $adminResponse = $middleware->handle($adminRequest, fn (): Response => new Response('OK'));
-        $this->assertSame(route('admin.2fa.challenge'), $adminResponse->headers->get('Location'));
-
-        $operatorRequest = Request::create('https://operator.leonproject.my.id/', 'GET');
-        $operatorRequest->setLaravelSession(app('session')->driver());
-        $operatorResponse = $middleware->handle($operatorRequest, fn (): Response => new Response('OK'));
-        $this->assertSame(route('operator.2fa.challenge'), $operatorResponse->headers->get('Location'));
+        $this->assertSame('fastcargo_admin_session', ResolvePortalSessionCookie::cookieNameForHost('governance.example.test'));
+        $this->assertSame('fastcargo_operator_session', ResolvePortalSessionCookie::cookieNameForHost('terminal.example.test'));
     }
 
     /**

@@ -51,7 +51,6 @@ class Stage1GlassZeroDemoTest extends TestCase
         $this->assertSame('Andi Pratama', $customer->name);
 
         $response = $this->actingAs($customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->get('http://customer.fastcargo.local/');
 
         $response->assertStatus(200);
@@ -79,7 +78,6 @@ class Stage1GlassZeroDemoTest extends TestCase
         $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
 
         $response = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->get('http://admin.fastcargo.local/settings');
 
         $response->assertStatus(200);

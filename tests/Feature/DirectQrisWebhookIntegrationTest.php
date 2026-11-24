@@ -41,8 +41,6 @@ class DirectQrisWebhookIntegrationTest extends TestCase
             'password' => Hash::make('AdminPass123!'),
             'user_type' => 'ADMIN_USER',
             'status' => 'ACTIVE',
-            'two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'),
-            'two_factor_enabled_at' => now(),
         ]);
 
         $this->customer = User::create([
@@ -54,6 +52,7 @@ class DirectQrisWebhookIntegrationTest extends TestCase
             'user_type' => 'RETAIL_CUSTOMER',
             'status' => 'ACTIVE',
             'phone' => '628111222333',
+            'email_verified_at' => now(),
         ]);
 
         $origin = Port::firstOrCreate(
@@ -106,7 +105,6 @@ class DirectQrisWebhookIntegrationTest extends TestCase
         $badCrc = '00020101021126580014ID.DANA.WWW6304ABCD';
 
         $resp = $this->actingAs($this->admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->put('http://admin.fastcargo.local/settings', [
                 'payg_active_mode' => 'direct_qris',
@@ -120,7 +118,6 @@ class DirectQrisWebhookIntegrationTest extends TestCase
         ]);
 
         $nonQris = $this->actingAs($this->admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->put('http://admin.fastcargo.local/settings', [
                 'payg_active_mode' => 'direct_qris',
@@ -137,7 +134,6 @@ class DirectQrisWebhookIntegrationTest extends TestCase
         ]);
 
         $update = $this->actingAs($this->admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->put('http://admin.fastcargo.local/settings', [
                 'payg_active_mode' => 'direct_qris',
@@ -154,7 +150,6 @@ class DirectQrisWebhookIntegrationTest extends TestCase
         );
 
         $viewResp = $this->actingAs($this->admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->get('http://admin.fastcargo.local/settings');
 
         $viewResp->assertStatus(200);
@@ -185,7 +180,6 @@ class DirectQrisWebhookIntegrationTest extends TestCase
         ]);
 
         $previewResp = $this->actingAs($this->admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->postJson('http://admin.fastcargo.local/settings/payment/qr-preview', [
                 'qris' => self::VALID_GOPAY_STATIC_QRIS,
@@ -205,7 +199,6 @@ class DirectQrisWebhookIntegrationTest extends TestCase
         $this->assertStringContainsString('<svg', (string) $previewResp->json('svg'));
 
         $secretResp = $this->actingAs($this->admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->postJson('http://admin.fastcargo.local/settings/payment/reveal-secret');
 
@@ -216,7 +209,6 @@ class DirectQrisWebhookIntegrationTest extends TestCase
             ]);
 
         $dryRunOk = $this->actingAs($this->admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->postJson('http://admin.fastcargo.local/settings/payment/webhook-test', [
                 'notification_text' => 'Kamu menerima pembayaran QRIS sebesar Rp150.342',
@@ -233,7 +225,6 @@ class DirectQrisWebhookIntegrationTest extends TestCase
         $this->assertEquals(AdmInvoice::STATUS_UNPAID, $invoice->fresh()->payment_status);
 
         $dryRunBad = $this->actingAs($this->admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->postJson('http://admin.fastcargo.local/settings/payment/webhook-test', [
                 'notification_text' => 'Promo diskon hari ini',
@@ -514,7 +505,6 @@ class DirectQrisWebhookIntegrationTest extends TestCase
 
         // First page visit creates pending Direct QRIS checkout with real merchant metadata
         $visit1 = $this->actingAs($this->customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->get("http://customer.fastcargo.local/invoices/{$invoice->id}");
 
         $visit1->assertStatus(200);
@@ -529,7 +519,6 @@ class DirectQrisWebhookIntegrationTest extends TestCase
 
         // Second page visit reuses the exact same transaction & unique amount
         $visit2 = $this->actingAs($this->customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->get("http://customer.fastcargo.local/invoices/{$invoice->id}");
 
         $visit2->assertStatus(200);
@@ -538,7 +527,6 @@ class DirectQrisWebhookIntegrationTest extends TestCase
 
         // Regenerate QR expires first tx and issues a fresh one
         $regen = $this->actingAs($this->customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://customer.fastcargo.local/invoices/{$invoice->id}/pay", [
                 'action' => 'regenerate',
@@ -555,7 +543,6 @@ class DirectQrisWebhookIntegrationTest extends TestCase
 
         // Status polling returns is_paid: false and canonical keys
         $this->actingAs($this->customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->getJson("http://customer.fastcargo.local/invoices/{$invoice->id}/status")
             ->assertStatus(200)
             ->assertJson([
@@ -571,6 +558,7 @@ class DirectQrisWebhookIntegrationTest extends TestCase
         $otherCustomer = User::create([
             'id' => Str::uuid()->toString(),
             'name' => 'Intruder Shipper',
+            'email_verified_at' => now(),
             'username' => 'intruder_'.Str::random(5),
             'email' => 'intruder_'.Str::random(5).'@fastcargo.test',
             'password' => Hash::make('Secret123!'),
@@ -579,7 +567,6 @@ class DirectQrisWebhookIntegrationTest extends TestCase
         ]);
 
         $this->flushSession()->actingAs($otherCustomer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->getJson("http://customer.fastcargo.local/invoices/{$invoice->id}/status")
             ->assertStatus(404);
 
@@ -611,7 +598,6 @@ class DirectQrisWebhookIntegrationTest extends TestCase
 
         // Status polling immediately reflects paid state
         $this->flushSession()->actingAs($this->customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->getJson("http://customer.fastcargo.local/invoices/{$invoice->id}/status")
             ->assertStatus(200)
             ->assertJson([
@@ -641,7 +627,6 @@ class DirectQrisWebhookIntegrationTest extends TestCase
         $invalidQr = '0002010102115910BADMERCHANT63040000';
 
         $resp = $this->actingAs($this->admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->from('http://admin.fastcargo.local/settings')
             ->followingRedirects()

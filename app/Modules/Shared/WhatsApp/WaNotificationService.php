@@ -137,7 +137,7 @@ class WaNotificationService
     {
         $message = "*[FastCargo Operator Onboarding]*\n"
             ."Hello {$invitation->name}, your FastCargo Terminal Operator application for *{$invitation->hub_name}* has been *APPROVED*.\n"
-            ."Complete 2FA onboarding here:\n{$registrationUrl}";
+            ."Activate your operator account here:\n{$registrationUrl}";
 
         self::dispatchMessage($invitation->phone, $message, 'operator_approved');
     }

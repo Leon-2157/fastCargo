@@ -33,14 +33,12 @@ class PaymentSimulatorTest extends TestCase
             'password' => Hash::make('AdminPass123!'),
             'user_type' => 'ADMIN_USER',
             'status' => 'ACTIVE',
-            'two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'),
-            'two_factor_enabled_at' => now(),
         ]);
     }
 
     private function asAdmin(): static
     {
-        return $this->withSession(['admin_two_factor_verified' => true])
+        return $this
             ->actingAs($this->admin, 'admin');
     }
 

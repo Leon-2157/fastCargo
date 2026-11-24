@@ -25,8 +25,6 @@ class User extends Authenticatable implements MustVerifyEmail
         'user_type',
         'admin_role',
         'status',
-        'two_factor_secret',
-        'two_factor_enabled_at',
         'email_verified_at',
         'nik',
         'ktp_file_url',
@@ -40,15 +38,12 @@ class User extends Authenticatable implements MustVerifyEmail
     protected $hidden = [
         'password',
         'remember_token',
-        'two_factor_secret',
-        'two_factor_recovery_codes',
     ];
 
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
-            'two_factor_enabled_at' => 'datetime',
             'ktp_verified_at' => 'datetime',
             'password' => 'hashed',
             'notification_preferences' => 'array',
@@ -94,11 +89,6 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isActive(): bool
     {
         return $this->status === 'ACTIVE';
-    }
-
-    public function hasTwoFactorEnabled(): bool
-    {
-        return ! is_null($this->two_factor_enabled_at);
     }
 
     // Relations

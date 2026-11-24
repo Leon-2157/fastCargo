@@ -72,10 +72,6 @@
         required
       />
 
-      <x-ui.alert type="warning" title="Security Protocol" :dismissible="false">
-        Terminal Operators remain subject to mandatory Two-Factor Authentication (2FA) verification during sign-in.
-      </x-ui.alert>
-
       <x-ui.button type="submit" variant="amber" size="lg" icon="check" class="w-full">
         Update Credentials &amp; Continue
       </x-ui.button>

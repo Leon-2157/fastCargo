@@ -29,7 +29,7 @@ class CountryHierarchyAndIsolationTest extends TestCase
         $this->seed();
     }
 
-    public function test_asean_ports_and_country_operator_seeder_produce_three_tiers_gmail_aliases_and_unique_2fa(): void
+    public function test_asean_ports_and_country_operator_seeder_produce_three_tiers_gmail_aliases(): void
     {
         $this->assertGreaterThanOrEqual(50, Port::count());
         $this->assertDatabaseHas('ports', [
@@ -54,57 +54,22 @@ class CountryHierarchyAndIsolationTest extends TestCase
             $this->assertNull($profile->assigned_hub_id);
             $this->assertStringContainsString("+{$cc}@", (string) $profile->user->email);
             $this->assertMatchesRegularExpression('/^\+\d{9,15}$/', (string) $profile->user->phone);
-            $this->assertFalse($profile->user->hasTwoFactorEnabled());
         }
-
-        // First login setup generates unique TOTP secrets per ON account (Opsi A)
-        $idOnUser = $countryOps->firstWhere('country_code', 'ID')->user;
-        $sgOnUser = $countryOps->firstWhere('country_code', 'SG')->user;
-
-        $idSetupHtml = $this->actingAs($idOnUser, 'operator')
-            ->get('http://operator.fastcargo.local/two-factor/setup')
-            ->assertStatus(200)
-            ->getContent();
-        $sgSetupHtml = $this->flushSession()->actingAs($sgOnUser, 'operator')
-            ->get('http://operator.fastcargo.local/two-factor/setup')
-            ->assertStatus(200)
-            ->getContent();
-
-        preg_match('/name="secret" value="([A-Z2-7]+)"/', $idSetupHtml, $idMatch);
-        preg_match('/name="secret" value="([A-Z2-7]+)"/', $sgSetupHtml, $sgMatch);
-
-        $this->assertNotEmpty($idMatch[1] ?? null);
-        $this->assertNotEmpty($sgMatch[1] ?? null);
-        $this->assertNotSame($idMatch[1], $sgMatch[1]);
     }
 
-    public function test_two_factor_session_keys_are_isolated_per_guard_across_shared_domain(): void
+    public function test_customer_session_does_not_authenticate_other_portals(): void
     {
         $customer = User::where('email', 'customer@example.com')->firstOrFail();
-        $jktOperator = User::where('email', 'operator@fastcargo.com')->firstOrFail();
 
-        // Customer 2FA verification does not bypass Operator 2FA
         $this->actingAs($customer, 'customer')
-            ->actingAs($jktOperator, 'operator')
-            ->withSession(['customer_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/')
-            ->assertRedirect('http://operator.fastcargo.local/two-factor/setup');
+            ->assertRedirect(route('operator.login'));
+        $this->get('http://admin.fastcargo.local/dashboard')->assertRedirect(route('admin.login'));
 
-        // Logging out Customer preserves Operator & Admin 2FA verification flags
-        $this->actingAs($customer, 'customer')
-            ->actingAs($jktOperator, 'operator')
-            ->withSession([
-                'customer_two_factor_verified' => true,
-                'operator_two_factor_verified' => true,
-                'admin_two_factor_verified' => true,
-            ])
-            ->withHeader('Sec-Fetch-Site', 'same-origin')
+        $this->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post('http://customer.fastcargo.local/logout')
-            ->assertRedirect('http://customer.fastcargo.local/login');
-
-        $this->assertNull(session('customer_two_factor_verified'));
-        $this->assertTrue((bool) session('operator_two_factor_verified'));
-        $this->assertTrue((bool) session('admin_two_factor_verified'));
+            ->assertRedirect(route('customer.login'));
+        $this->assertGuest('customer');
     }
 
     public function test_admin_can_invite_and_onboard_non_asean_country_operator_via_iso_alpha2(): void
@@ -114,7 +79,6 @@ class CountryHierarchyAndIsolationTest extends TestCase
         $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
 
         $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post('http://admin.fastcargo.local/invitations', [
                 'name' => 'Kenji Takahashi',
@@ -142,7 +106,7 @@ class CountryHierarchyAndIsolationTest extends TestCase
                 'bank_account_number' => '1122334455',
                 'bank_account_name' => 'Kenji Takahashi',
             ])
-            ->assertRedirect('http://operator.fastcargo.local/two-factor/setup');
+            ->assertRedirect(route('operator.country.dashboard'));
 
         $jpUser = User::where('email', 'on.jp@fastcargo.local')->firstOrFail();
         $this->assertSame('JP', $jpUser->operatorProfile->country_code);
@@ -162,13 +126,11 @@ class CountryHierarchyAndIsolationTest extends TestCase
 
         // Entry `/` dispatches ON -> /country/dashboard (Opsi 1)
         $this->actingAs($idOnUser, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/')
             ->assertRedirect('http://operator.fastcargo.local/country/dashboard');
 
         // ON accesses Country portal routes cleanly & sees ON sidebar
         $this->actingAs($idOnUser, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/country/dashboard')
             ->assertStatus(200)
             ->assertSee('Country Overview')
@@ -178,7 +140,6 @@ class CountryHierarchyAndIsolationTest extends TestCase
         // ON is blocked from PJH terminal endpoints (403)
         foreach (['/dashboard', '/manifests', '/bookings', '/tracking', '/fleet', '/incidents', '/profile'] as $pjhPath) {
             $this->actingAs($idOnUser, 'operator')
-                ->withSession(['operator_two_factor_verified' => true])
                 ->get("http://operator.fastcargo.local{$pjhPath}")
                 ->assertStatus(403);
         }
@@ -187,14 +148,12 @@ class CountryHierarchyAndIsolationTest extends TestCase
         $this->flushSession();
         foreach (['/country/dashboard', '/country/bookings', '/country/maps/routes', '/country/maps/hubs', '/country/fallback', '/country/profile'] as $onPath) {
             $this->actingAs($pjhUser, 'operator')
-                ->withSession(['operator_two_factor_verified' => true])
                 ->get("http://operator.fastcargo.local{$onPath}")
                 ->assertStatus(403);
         }
 
         // PJH sidebar excludes ON country navigation
         $this->actingAs($pjhUser, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/')
             ->assertStatus(200)
             ->assertSee('Manifest Builder')
@@ -203,7 +162,6 @@ class CountryHierarchyAndIsolationTest extends TestCase
         // Admin sidebar includes collapsible Maps sub-menu
         $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
         $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->get('http://admin.fastcargo.local/dashboard')
             ->assertStatus(200)
             ->assertSee('adminMapsSubmenu')
@@ -222,7 +180,6 @@ class CountryHierarchyAndIsolationTest extends TestCase
 
         // Cross-country gateway reference is rejected
         $this->actingAs($idOn, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post('http://operator.fastcargo.local/country/hubs/propose', [
                 'id' => 'IDMLG',
@@ -238,7 +195,6 @@ class CountryHierarchyAndIsolationTest extends TestCase
 
         // Valid proposal creates PENDING inactive hub
         $this->actingAs($idOn, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post('http://operator.fastcargo.local/country/hubs/propose', [
                 'id' => 'IDMLG',
@@ -263,7 +219,6 @@ class CountryHierarchyAndIsolationTest extends TestCase
 
         // ON cannot activate an unapproved hub before Admin approval
         $this->actingAs($idOn, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post('http://operator.fastcargo.local/country/hubs/IDMLG/toggle')
             ->assertSessionHas('error');
@@ -272,14 +227,12 @@ class CountryHierarchyAndIsolationTest extends TestCase
 
         // Admin reviews pending hub on Network page & approves it
         $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->get('http://admin.fastcargo.local/maps/network')
             ->assertStatus(200)
             ->assertSee('IDMLG')
             ->assertSee('Malang Inland Hub');
 
         $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post('http://admin.fastcargo.local/hubs/IDMLG/approve')
             ->assertRedirect();
@@ -288,7 +241,6 @@ class CountryHierarchyAndIsolationTest extends TestCase
 
         // Non-destructive deactivation preserves row but removes hub from serviceable list
         $this->actingAs($idOn, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post('http://operator.fastcargo.local/country/hubs/IDMLG/toggle')
             ->assertRedirect();
@@ -371,7 +323,6 @@ class CountryHierarchyAndIsolationTest extends TestCase
 
         // ON proposes PJH candidate for IDBTJ -> queued as PENDING_REVIEW without token
         $this->actingAs($idOnProfile->user, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post('http://operator.fastcargo.local/country/pjh/propose', [
                 'name' => 'Cut Nyak Aceh Officer',
@@ -389,7 +340,6 @@ class CountryHierarchyAndIsolationTest extends TestCase
 
         // Admin approves proposed PJH
         $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://admin.fastcargo.local/invitations/{$pjhInvite->id}/approve", [
                 'assigned_scope_level' => OpsOperatorProfile::SCOPE_HUB_OPERATOR,
@@ -420,7 +370,6 @@ class CountryHierarchyAndIsolationTest extends TestCase
         ]);
 
         $this->flushSession()->actingAs($pjhUser, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post('http://operator.fastcargo.local/profile/duty')
             ->assertRedirect();

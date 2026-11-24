@@ -48,9 +48,10 @@ class RegisterController extends Controller
             ->with('status', 'Account created. Check your email to verify it before signing in.');
     }
 
-    public function verifyEmail(Request $request, string $id, string $hash)
+    public function verifyEmail(string $id, string $hash)
     {
         $user = User::findOrFail($id);
+        abort_unless($user->isRetail() && $user->isActive(), 403);
 
         if (! hash_equals(sha1($user->getEmailForVerification()), (string) $hash)) {
             abort(403, 'Invalid verification link.');
@@ -59,6 +60,10 @@ class RegisterController extends Controller
         if (! $user->hasVerifiedEmail()) {
             $user->markEmailAsVerified();
             event(new Verified($user));
+        }
+
+        if ((string) Auth::guard('customer')->id() === (string) $user->id) {
+            return redirect()->route('customer.dashboard')->with('status', 'Email verified. Welcome to FastCargo!');
         }
 
         return redirect()->route('customer.login')->with('status', 'Email verified. Please sign in.');

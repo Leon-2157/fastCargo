@@ -21,6 +21,7 @@
 @php
   $currentRole = in_array($role ?? null, ['customer', 'operator', 'admin'], true) ? $role : 'customer';
   $currentUser = auth($currentRole)->user();
+  $successMessage = session('success') ?? session('status');
   $isCountryOperator = $currentRole === 'operator'
       ? ($currentUser?->operatorProfile?->isCountryOperator() ?? false)
       : false;
@@ -52,10 +53,10 @@
               </div>
 
               <div class="relative z-10 pointer-events-none px-4 sm:px-6 lg:px-8 py-5 space-y-4">
-                @if (session('success') || session('error') || session('warning'))
+                @if ($successMessage || session('error') || session('warning'))
                   <div class="pointer-events-auto space-y-3">
-                    @if (session('success'))
-                      <x-ui.alert type="success">{{ session('success') }}</x-ui.alert>
+                    @if ($successMessage)
+                      <x-ui.alert type="success">{{ $successMessage }}</x-ui.alert>
                     @endif
                     @if (session('error'))
                       <x-ui.alert type="danger">{{ session('error') }}</x-ui.alert>
@@ -77,8 +78,8 @@
             </div>
           @else
             <div class="flex-1 fc-orbital-grid px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5 min-w-0">
-              @if (session('success'))
-                <x-ui.alert type="success">{{ session('success') }}</x-ui.alert>
+              @if ($successMessage)
+                <x-ui.alert type="success">{{ $successMessage }}</x-ui.alert>
               @endif
               @if (session('error'))
                 <x-ui.alert type="danger">{{ session('error') }}</x-ui.alert>

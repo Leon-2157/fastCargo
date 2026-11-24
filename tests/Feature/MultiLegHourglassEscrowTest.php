@@ -180,7 +180,6 @@ class MultiLegHourglassEscrowTest extends TestCase
 
         foreach ([$feederA, $feederB] as $idx => $legItem) {
             $this->actingAs($medUser, 'operator')
-                ->withSession(['operator_two_factor_verified' => true])
                 ->withHeader('Sec-Fetch-Site', 'same-origin')
                 ->post("http://operator.fastcargo.local/manifests/{$feederManifest->id}/assign-leg", [
                     'shipment_leg_id' => $legItem->id,
@@ -191,7 +190,6 @@ class MultiLegHourglassEscrowTest extends TestCase
         }
 
         $this->actingAs($medUser, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/manifests/{$feederManifest->id}/seal", ['origin_seal_number' => 'SEAL-FC-9371'])
             ->assertRedirect();
@@ -250,7 +248,6 @@ class MultiLegHourglassEscrowTest extends TestCase
 
         // Unpaid booking dispatch MUST be rejected (PAID_SETTLED gate)
         $this->actingAs($idOn->user, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/country/fallback/legs/{$leg1->id}/dispatch")
             ->assertSessionHasErrors('payment_status');
@@ -317,7 +314,6 @@ class MultiLegHourglassEscrowTest extends TestCase
 
         // Country Operator Dashboard shows Automated Leg Completion Reports for completed segments
         $this->actingAs($idOn->user, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/country/dashboard')
             ->assertStatus(200)
             ->assertSee('Automated Leg Completion Reports')
@@ -387,7 +383,6 @@ class MultiLegHourglassEscrowTest extends TestCase
 
         // Complete Leg 1 -> releases Milestone 1 (30%)
         $this->actingAs($jktOperator, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/legs/{$leg1->id}/handover")
             ->assertRedirect();
@@ -397,7 +392,6 @@ class MultiLegHourglassEscrowTest extends TestCase
 
         // Dispatch Leg 2 (LAST_MILE on Same-Hub with NO ship SAILING leg!) -> MUST release Milestone 2 (40%)
         $this->actingAs($jktOperator, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/legs/{$leg2->id}/dispatch")
             ->assertRedirect();
@@ -406,7 +400,6 @@ class MultiLegHourglassEscrowTest extends TestCase
 
         // Sign ePOD -> releases Milestone 3 (30%), settles escrow, and splits exact 78% across legs
         $this->actingAs($jktOperator, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/epod/{$booking->id}", [
                 'recipient_name' => 'Rina Kusuma',
@@ -502,7 +495,6 @@ class MultiLegHourglassEscrowTest extends TestCase
 
         foreach (['/country/dashboard', '/country/bookings', '/country/fallback'] as $path) {
             $this->actingAs($idOn->user, 'operator')
-                ->withSession(['operator_two_factor_verified' => true])
                 ->get("http://operator.fastcargo.local{$path}")
                 ->assertStatus(200)
                 ->assertSee('RPN-PAID-VIS02')
@@ -511,20 +503,17 @@ class MultiLegHourglassEscrowTest extends TestCase
 
         // Destination Country Operator (TH) also sees the paid cross-border booking cleanly.
         $this->flushSession()->actingAs($thOn->user, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->get('http://operator.fastcargo.local/country/bookings')
             ->assertStatus(200)
             ->assertSee('RPN-PAID-VIS02')
             ->assertDontSee('RPN-UNPAID-VIS01');
 
         $this->actingAs($idOn->user, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->get("http://operator.fastcargo.local/country/bookings/{$unpaidBooking->id}")
             ->assertStatus(404);
 
         // Dispatch Leg #1 via Country Bookings route -> queues 6-step TRUCK job (7.5s) & streams cached live coordinates.
         $this->actingAs($idOn->user, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/country/bookings/legs/{$firstLeg->id}/dispatch")
             ->assertRedirect();
@@ -535,7 +524,6 @@ class MultiLegHourglassEscrowTest extends TestCase
 
         // Operator & authenticated customer endpoints see exact mid-route step + TRUCK mode.
         $this->actingAs($idOn->user, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->getJson("http://operator.fastcargo.local/country/bookings/{$paidBooking->id}/live")
             ->assertStatus(200)
             ->assertJsonPath('live.step', 2)
@@ -543,7 +531,6 @@ class MultiLegHourglassEscrowTest extends TestCase
             ->assertJsonPath('live.transport_mode', OpsShipmentLeg::MODE_TRUCK);
 
         $this->actingAs($customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->getJson("http://customer.fastcargo.local/tracking/{$paidBooking->id}/live")
             ->assertStatus(200)
             ->assertJsonPath('live.step', 2)
@@ -558,7 +545,6 @@ class MultiLegHourglassEscrowTest extends TestCase
 
         // CockpitMap payload marks active cargo moving with TRUCK transport mode.
         $mapPayload = $this->actingAs($idOn->user, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->getJson('http://operator.fastcargo.local/country/maps/routes/data')
             ->assertStatus(200)
             ->json('layers.cargo.items');
@@ -688,7 +674,6 @@ class MultiLegHourglassEscrowTest extends TestCase
 
         // Filing incident on DELIVERED booking must be rejected
         $this->actingAs($operatorUser, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->from("http://operator.fastcargo.local/incidents/create/{$deliveredBooking->id}")
             ->post('http://operator.fastcargo.local/incidents', [
@@ -760,7 +745,6 @@ class MultiLegHourglassEscrowTest extends TestCase
 
         // 3. Operator files WEATHER_HOLD incident
         $this->actingAs($operatorUser, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post('http://operator.fastcargo.local/incidents', [
                 'cargo_booking_id' => $activeBooking->id,
@@ -777,7 +761,6 @@ class MultiLegHourglassEscrowTest extends TestCase
 
         // 4. Admin approves incident -> triggers resumeHaltedBooking()
         $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://admin.fastcargo.local/incidents/{$incident->id}/approve", [
                 'admin_notes' => 'Weather cleared, resume sailing immediately.',

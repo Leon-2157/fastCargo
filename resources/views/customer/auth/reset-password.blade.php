@@ -72,10 +72,6 @@
         required
       />
 
-      <x-ui.alert type="info" title="Security Protocol" :dismissible="false">
-        After updating your password, Two-Factor Authentication (2FA) verification remains required during sign-in.
-      </x-ui.alert>
-
       <x-ui.button type="submit" variant="primary" size="lg" icon="check" class="w-full">
         Update Password &amp; Sign In
       </x-ui.button>

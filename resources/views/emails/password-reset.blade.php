@@ -110,7 +110,7 @@
       <div class="raw-link">{{ $resetUrl }}</div>
 
       <div class="warning">
-        <strong>Security Notice:</strong> If you did not initiate this password change, your account may be at risk. Ignore this email or contact your FastCargo regional administrator immediately. Note that Two-Factor Authentication (2FA) challenges remain enforced upon subsequent sign-in.
+        <strong>Security Notice:</strong> If you did not request a password reset, ignore this email. Contact FastCargo support if you believe your account is at risk.
       </div>
     </div>
     <div class="footer">

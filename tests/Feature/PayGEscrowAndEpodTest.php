@@ -40,6 +40,7 @@ class PayGEscrowAndEpodTest extends TestCase
             'id' => Str::uuid()->toString(),
             'name' => 'PayG Customer',
             'email' => 'customer_payg_'.Str::random(6).'@example.com',
+            'email_verified_at' => now(),
             'password' => bcrypt('password123'),
             'role' => 'CUSTOMER',
             'phone' => '628123456789',
@@ -201,7 +202,6 @@ class PayGEscrowAndEpodTest extends TestCase
     public function test_customer_invoice_show_displays_qris_and_simulation_works(): void
     {
         $response = $this->actingAs($this->customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->get("http://customer.fastcargo.local/invoices/{$this->invoice->id}");
 
         $response->assertStatus(200);
@@ -229,7 +229,6 @@ class PayGEscrowAndEpodTest extends TestCase
 
         // Post ePOD
         $response = $this->actingAs($this->operator, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/epod/{$this->booking->id}", [
                 'recipient_name' => 'Ahmad Suhendra',

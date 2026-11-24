@@ -202,7 +202,7 @@ class Stage5CustomsWarehouseGovernanceTest extends TestCase
         $customer = User::where('email', 'customer@example.com')->firstOrFail();
         $booking = $this->booking($customer);
         $booking->update(['cargo_status' => 'DELIVERED']);
-        $this->actingAs($customer, 'customer')->withSession(['customer_two_factor_verified' => true])
+        $this->actingAs($customer, 'customer')
             ->withHeader('Sec-Fetch-Site', 'same-origin')->post(route('customer.bookings.rating', $booking), ['rating' => 5])->assertRedirect();
         $this->assertDatabaseHas('shipment_ratings', ['cargo_booking_id' => $booking->id, 'rating' => 5]);
     }
@@ -244,10 +244,10 @@ class Stage5CustomsWarehouseGovernanceTest extends TestCase
         ]);
         $this->assertSame(0, SystemAnnouncement::forAudience('LANDING')->count());
         $this->assertSame(1, SystemAnnouncement::forAudience('OPERATOR')->count());
-        $this->actingAs($admin, 'admin')->withSession(['admin_two_factor_verified' => true])
+        $this->actingAs($admin, 'admin')
             ->get(route('admin.governance.index', 'announcements'))->assertOk()->assertSee('Hub bulletin');
         $customer = User::where('email', 'customer@example.com')->firstOrFail();
-        $this->actingAs($customer, 'customer')->withSession(['customer_two_factor_verified' => true])
+        $this->actingAs($customer, 'customer')
             ->withHeader('Sec-Fetch-Site', 'same-origin')->post(route('customer.onboarding.complete'))->assertNoContent();
         $this->assertNotNull($customer->fresh()->onboarding_completed_at);
     }

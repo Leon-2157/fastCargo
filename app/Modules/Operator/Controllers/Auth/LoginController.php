@@ -7,6 +7,7 @@ use App\Modules\Shared\Models\AdmOperatorInvitation;
 use App\Modules\Shared\Models\OpsOperatorProfile;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\User;
+use App\Modules\Shared\Services\AuthLoginGuardService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
@@ -22,42 +23,51 @@ class LoginController extends Controller
         return view('operator.auth.login');
     }
 
-    public function login(Request $request)
+    public function login(Request $request, AuthLoginGuardService $loginGuard)
     {
+        if ($request->filled('login')) {
+            $request->merge(['email' => $request->input('login')]);
+        }
+
         $credentials = $request->validate([
-            'email' => 'required|email',
+            'email' => 'required|string|max:255',
             'password' => 'required|string',
         ]);
 
-        $remember = $request->boolean('remember');
+        $identifier = $credentials['email'];
+        if ($message = $loginGuard->ensureNotLockedOut('operator', $identifier, $request)) {
+            return back()->withErrors(['email' => $message])->onlyInput('email');
+        }
 
-        if (! Auth::guard('operator')->attempt(['email' => $credentials['email'], 'password' => $credentials['password']], $remember)) {
+        $key = $loginGuard->throttleKey('operator', $identifier, $request->ip());
+        $fieldType = filter_var($identifier, FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
+        $guard = Auth::guard('operator');
+
+        if (! $guard->attempt([$fieldType => $identifier, 'password' => $credentials['password']], $request->boolean('remember'))) {
+            $loginGuard->recordFailedAttempt($key);
+
             return back()->withErrors(['email' => 'Invalid operator credentials.'])->onlyInput('email');
         }
 
-        $request->session()->regenerate();
-        $user = Auth::guard('operator')->user();
+        $user = $guard->user();
 
-        // Enforce operator role
-        if ($user->user_type !== 'OPERATOR_USER') {
-            Auth::guard('operator')->logout();
+        if (! $user->isOperator()) {
+            $guard->logout();
 
             return back()->withErrors(['email' => 'Access denied: not an authorized operator account.']);
         }
 
-        if ($user->status !== 'ACTIVE') {
-            Auth::guard('operator')->logout();
+        if (! $user->isActive()) {
+            $guard->logout();
 
             return back()->withErrors(['email' => 'Operator terminal suspended. Contact Central Dispatch.']);
         }
 
-        if (! $user->hasTwoFactorEnabled()) {
-            return redirect()->route('operator.2fa.setup');
-        }
+        $loginGuard->clearAttempts($key);
+        $request->session()->regenerate();
+        $dashboard = $user->operatorProfile?->isCountryOperator() ? 'operator.country.dashboard' : 'operator.dashboard';
 
-        $request->session()->put('operator_two_factor_verified', false);
-
-        return redirect()->route('operator.2fa.challenge');
+        return $loginGuard->redirectIntendedForPortal($request, config('app.domains.operator', 'operator.fastcargo.local'), $dashboard);
     }
 
     /**
@@ -166,15 +176,16 @@ class LoginController extends Controller
         }
 
         Auth::guard('operator')->login($user);
+        $request->session()->regenerate();
 
-        return redirect()->route('operator.2fa.setup')
-            ->with('status', 'Operator account registered. Mandatory 2-Factor setup required.');
+        return redirect()->route($profile->isCountryOperator() ? 'operator.country.dashboard' : 'operator.dashboard')
+            ->with('status', 'Operator account registered and activated.');
     }
 
     public function logout(Request $request)
     {
         Auth::guard('operator')->logout();
-        $request->session()->forget(['operator_two_factor_verified', 'operator_pending_2fa_secret']);
+        $request->session()->invalidate();
         $request->session()->regenerateToken();
 
         return redirect()->route('operator.login');

@@ -21,12 +21,10 @@ use App\Notifications\ShipmentStatusNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
-use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 class Stage4GovernanceAiSecurityTest extends TestCase
@@ -77,8 +75,8 @@ class Stage4GovernanceAiSecurityTest extends TestCase
         $url = "http://customer.fastcargo.local/bookings/$booking->id";
         $input = ['category' => 'DAMAGED', 'description' => 'Carton arrived with a broken seal.'];
         $this->actingAs(User::factory()->create(), 'customer')
-            ->withSession(['customer_two_factor_verified' => true])->post("$url/claims", $input)->assertNotFound();
-        $this->flushSession()->actingAs($customer, 'customer')->withSession(['customer_two_factor_verified' => true])->post("$url/claims", $input + [
+            ->post("$url/claims", $input)->assertNotFound();
+        $this->flushSession()->actingAs($customer, 'customer')->post("$url/claims", $input + [
             'photo' => UploadedFile::fake()->image('evidence.png', 50, 50),
         ])->assertRedirect($url);
         $claim = OpsIncidentEscalation::where('cargo_booking_id', $booking->id)->sole();
@@ -203,7 +201,7 @@ class Stage4GovernanceAiSecurityTest extends TestCase
         $this->get("$host/system-health")->assertOk()->assertSee('Failed Jobs');
         $this->getJson("$host/system-health/json")->assertJsonPath('checks.mysql.status', 'UP')
             ->assertJsonStructure(['checks' => ['redis', 'queue_worker', 'scheduler', 'soketi', 'payg', 'wag', 'ai']]);
-        for ($attempt = 0; $attempt < 5; $attempt++) {
+        for ($attempt = 0; $attempt < 20; $attempt++) {
             $this->post('http://customer.fastcargo.local/login', [])->assertStatus(302);
         }
         $this->post('http://customer.fastcargo.local/login', [])->assertStatus(429);
@@ -214,29 +212,6 @@ class Stage4GovernanceAiSecurityTest extends TestCase
         $headers['X-Webhook-Timestamp'] = (string) now()->timestamp;
         $this->postJson('/api/internal/wag/status', ['ready' => true], $headers)->assertJsonPath('status', 'ok');
         $this->postJson('/api/internal/wag/status', ['ready' => false], $headers)->assertJsonPath('status', 'duplicate');
-    }
-
-    public function test_recovery_codes_are_displayed_once_and_consumed_once(): void
-    {
-        $customer = User::factory()->create(['status' => 'ACTIVE', 'user_type' => 'RETAIL_CUSTOMER']);
-        $otp = new Google2FA;
-        $secret = $otp->generateSecretKey();
-        $host = 'http://customer.fastcargo.local';
-        $url = "$host/two-factor/recovery-codes";
-        $this->actingAs($customer, 'customer')->withSession(['customer_pending_2fa_secret' => $secret])
-            ->post("$host/two-factor/enable", ['code' => $otp->getCurrentOtp($secret)])->assertRedirect($url);
-        $result = $this->get($url)->assertOk()->assertHeader('Cache-Control', 'no-store, private');
-        preg_match('/[A-Z0-9]{4}-[A-Z0-9]{4}/', $result->getContent(), $matches);
-        $code = $matches[0];
-        $this->assertStringNotContainsString($code, $customer->fresh()->two_factor_recovery_codes);
-        $this->get($url)->assertRedirect();
-        $this->post("$host/two-factor/verify", ['code' => $code])->assertRedirect(route('customer.dashboard'));
-        $this->post("$host/two-factor/verify", ['code' => $code])->assertSessionHasErrors('code');
-
-        DB::table('user_active_sessions')->insert(['id' => 'alternate-session', 'user_id' => $customer->id, 'last_active_at' => now()]);
-        $this->get("$host/profile")->assertOk()->assertSee('Current Device');
-        $this->post("$host/profile/sessions/revoke", ['password' => 'password'])->assertSessionHasNoErrors();
-        $this->assertDatabaseMissing('user_active_sessions', ['id' => 'alternate-session']);
     }
 
     public function test_telemetry_pruning_retains_the_thirty_day_boundary(): void
@@ -254,7 +229,7 @@ class Stage4GovernanceAiSecurityTest extends TestCase
     private function asAdmin(): User
     {
         $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
-        $this->actingAs($admin, 'admin')->withSession(['admin_two_factor_verified' => true]);
+        $this->actingAs($admin, 'admin');
 
         return $admin;
     }

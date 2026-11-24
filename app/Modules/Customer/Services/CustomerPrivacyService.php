@@ -54,8 +54,7 @@ class CustomerPrivacyService
                 'name' => 'Former FastCargo Customer', 'email' => $locked->id.'@removed.invalid',
                 'username' => null, 'phone' => null, 'password' => Str::random(64), 'remember_token' => null,
                 'nik' => null, 'ktp_file_url' => null, 'ktp_verified_at' => null,
-                'email_verified_at' => null, 'two_factor_secret' => null, 'two_factor_enabled_at' => null,
-                'two_factor_recovery_codes' => null, 'notification_preferences' => null,
+                'email_verified_at' => null, 'notification_preferences' => null,
                 'anonymized_at' => now(), 'status' => 'INACTIVE',
             ])->save();
             $locked->addresses()->delete();
@@ -67,7 +66,13 @@ class CustomerPrivacyService
                 'delivery_preference_sent_at' => null,
             ]);
             DB::table('ai_chat_messages')->where('user_id', $locked->id)->delete();
-            $sessions = DB::table('user_active_sessions')->where('user_id', $locked->id);
+            if (config('session.driver') !== 'database') {
+                return [];
+            }
+
+            $sessions = DB::connection(config('session.connection'))
+                ->table(config('session.table', 'sessions'))
+                ->where('user_id', $locked->id);
             $ids = $sessions->pluck('id')->all();
             $sessions->delete();
 

@@ -5,6 +5,8 @@ namespace App\Modules\Operator\Controllers;
 use App\Modules\Operator\Services\HubShiftHandoverService;
 use App\Modules\Operator\Services\OperatorAssignmentService;
 use App\Modules\Shared\Models\OpsOperatorProfile;
+use App\Modules\Shared\Services\ProfilePasswordService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
@@ -12,6 +14,11 @@ use Illuminate\Support\Facades\DB;
 
 class ProfileController extends Controller
 {
+    public function updatePassword(Request $request, ProfilePasswordService $passwords): RedirectResponse
+    {
+        return $passwords->update($request, 'operator');
+    }
+
     /**
      * Display operator profile & hub duty status.
      */

@@ -102,7 +102,6 @@ class Phase2WaGatewayTest extends TestCase
         ]);
 
         $settingsPage = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->get('http://admin.fastcargo.local/settings');
 
         $settingsPage->assertStatus(200);
@@ -110,7 +109,6 @@ class Phase2WaGatewayTest extends TestCase
         $settingsPage->assertSee('<svg', false);
 
         $qrResponse = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->get('http://admin.fastcargo.local/wa-gateway/qr');
 
         $qrResponse->assertStatus(200);
@@ -137,7 +135,6 @@ class Phase2WaGatewayTest extends TestCase
         ]);
 
         $qrPoll = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->getJson('http://admin.fastcargo.local/wa-gateway/status');
 
         $qrPoll->assertStatus(200)
@@ -150,7 +147,6 @@ class Phase2WaGatewayTest extends TestCase
         $this->assertStringContainsString('<svg', (string) $qrPoll->json('qr_svg'));
 
         $connectedPoll = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->getJson('http://admin.fastcargo.local/wa-gateway/status');
 
         $connectedPoll->assertStatus(200)
@@ -164,7 +160,6 @@ class Phase2WaGatewayTest extends TestCase
         $this->assertSame('1', AdmSystemSetting::where('key', 'wag_connected')->value('value'));
 
         $resetResp = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post('http://admin.fastcargo.local/wa-gateway/reset');
 
@@ -231,7 +226,6 @@ class Phase2WaGatewayTest extends TestCase
         $seededBooking = OpsCargoBooking::where('tracking_number', 'RPN-20261106-001')->firstOrFail();
 
         $this->actingAs($operator, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/tracking/{$seededBooking->id}/event", [
                 'event_name' => 'Departed Tanjung Priok Port',
@@ -248,7 +242,6 @@ class Phase2WaGatewayTest extends TestCase
         });
 
         $this->actingAs($operator, 'operator')
-            ->withSession(['operator_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/epod/{$seededBooking->id}", [
                 'recipient_name' => 'Budi Santoso',

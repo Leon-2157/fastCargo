@@ -3,7 +3,6 @@
 use App\Modules\Shared\Middleware\ApplySecurityHeaders;
 use App\Modules\Shared\Middleware\EnsureOperatorIpWhitelist;
 use App\Modules\Shared\Middleware\EnsureOperatorScope;
-use App\Modules\Shared\Middleware\EnsureTwoFactorVerified;
 use App\Modules\Shared\Middleware\ResolvePortalSessionCookie;
 use App\Modules\Shared\Middleware\SetApplicationLocale;
 use App\Modules\Shared\Middleware\VerifyInternalSecret;
@@ -34,10 +33,6 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'operator.vpn' => EnsureOperatorIpWhitelist::class,
             'operator.scope' => EnsureOperatorScope::class,
-            'operator.2fa' => EnsureTwoFactorVerified::class,
-            'operator.2fa.verified' => EnsureTwoFactorVerified::class,
-            'customer.2fa.verified' => EnsureTwoFactorVerified::class,
-            'admin.2fa.verified' => EnsureTwoFactorVerified::class,
             'api.internal.secret' => VerifyInternalSecret::class,
             'api.wa.webhook' => VerifyWaWebhookSecret::class,
             'api.payg.webhook' => VerifyPayGSignature::class,

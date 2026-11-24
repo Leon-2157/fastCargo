@@ -228,7 +228,6 @@ class WizardGeocodingTrackingAiTest extends TestCase
 
         // Booking detail & Customer cockpit load cleanly for Same-Hub orders without route_id
         $this->actingAs($customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->get("http://customer.fastcargo.local/bookings/{$booking->id}")
             ->assertStatus(200)
             ->assertSee(route('customer.tracking.show', $booking->id), false)
@@ -236,7 +235,6 @@ class WizardGeocodingTrackingAiTest extends TestCase
             ->assertDontSee("customer.fastcargo.local/track/{$booking->tracking_number}", false);
 
         $this->actingAs($customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->get('http://customer.fastcargo.local/')
             ->assertStatus(200)
             ->assertSee($booking->tracking_number);
@@ -286,7 +284,6 @@ class WizardGeocodingTrackingAiTest extends TestCase
 
         // Authenticated owner sees multi-leg chain & exact door-to-door coordinates
         $authResp = $this->actingAs($customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->get("http://customer.fastcargo.local/tracking/{$booking->id}");
 
         $authResp->assertStatus(200)
@@ -296,13 +293,11 @@ class WizardGeocodingTrackingAiTest extends TestCase
 
         // Signed-in owner hitting /track/{resi} on customer domain redirects to authenticated portal tracking.
         $this->actingAs($customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->get("http://customer.fastcargo.local/track/{$booking->tracking_number}")
             ->assertRedirect(route('customer.tracking.show', $booking->id));
 
         // Explicit landing domain link continues serving public masked tracking even when signed in.
         $this->actingAs($customer, 'customer')
-            ->withSession(['customer_two_factor_verified' => true])
             ->get("http://fastcargo.local/track/{$booking->tracking_number}")
             ->assertStatus(200)
             ->assertDontSee('Secret Home Jl. Melati No. 7');

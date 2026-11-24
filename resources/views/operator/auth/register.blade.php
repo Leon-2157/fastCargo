@@ -159,7 +159,7 @@
       </div>
 
       <x-ui.button type="submit" variant="amber" size="lg" icon="check" class="w-full">
-        Activate Operator Terminal &amp; Proceed to 2FA Setup
+        Activate Operator Terminal
       </x-ui.button>
     </form>
   </x-ui.card>

@@ -104,5 +104,5 @@
     </div>
   </div>
 </div>
-<div class="mt-5"><x-ui.active-sessions role="operator" /></div>
+<div class="mt-5"><x-ui.change-password-card role="operator" /></div>
 @endsection

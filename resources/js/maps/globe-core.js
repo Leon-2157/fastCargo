@@ -10,14 +10,12 @@ export const ESRI_TILE_URLS = {
     World_Topo_Map: 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
     OpenStreetMap: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
 };
-
 export const MAP_STYLE_PRESETS = {
     satellite_hybrid: { label: 'Esri Satellite Hybrid', layers: ['fc-layer-sat-base', 'fc-layer-sat-boundaries', 'fc-layer-sat-transport'] },
     ocean: { label: 'Esri Ocean', layers: ['fc-layer-ocean-base', 'fc-layer-ocean-ref'] },
     topo: { label: 'Esri Topo', layers: ['fc-layer-topo-base'] },
     osm: { label: 'OpenStreetMap', layers: ['fc-layer-osm-base'] },
 };
-
 export const MARKER_STYLES = {
     cargo: { fill: '#38BDF8', radius: 8, label: 'Running Cargo' },
     delivered: { fill: '#10B981', radius: 7, label: 'Delivered' },
@@ -27,7 +25,7 @@ export const MARKER_STYLES = {
     country_operator: { fill: '#818CF8', radius: 11, label: 'Country Operator (ON)' },
     gateway_hub: { fill: '#10B981', radius: 10, label: 'Gateway Hub' },
     provincial_hub: { fill: '#38BDF8', radius: 8, label: 'Provincial Hub' },
-    local_hub: { fill: '#818CF8', radius: 7, label: 'Local Hub' },
+    local_hub: { fill: '#818CF8', radius: 7, label: 'Network Hub' },
     pending_hub: { fill: '#F59E0B', radius: 9, label: 'Pending Hub Proposal' },
     inactive_hub: { fill: '#64748B', radius: 7, label: 'Inactive Hub' },
     hub_anchor: { fill: '#0F172A', radius: 9, label: 'Assigned Station Hub' },
