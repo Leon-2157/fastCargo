@@ -25,7 +25,6 @@ export function buildVectorMapStyle(lang = currentMapLang()) {
     return {
         version: 8,
         projection: { type: 'mercator' },
-        glyphs: '/data/glyphs/noto-sans-regular/{range}.pbf',
         sources: {
             'fc-google-hybrid': {
                 type: 'raster',

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import maplibregl from 'maplibre-gl';
+import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { createGlobeMap, setMapDimensionMode } from '../../resources/js/maps/globe-core.js';
 import { buildVectorMapStyle, toggleSatelliteBasemap } from '../../resources/js/maps/map-style-vector.js';
 import {
@@ -163,7 +164,9 @@ test('country-geofence-layer filters Antarctica, ocean micro-islands, and avoids
 });
 
 test('Google Hybrid is the default basemap with lazy Roadmap toggle and 4 parallel HiDPI shards', () => {
-    const { sources, layers, projection } = buildVectorMapStyle('id');
+    const style = buildVectorMapStyle('id');
+    assert.deepEqual(validateStyleMin(style), []);
+    const { sources, layers, projection } = style;
     assert.deepEqual(projection, { type: 'mercator' });
     assert.equal(sources['fc-google-hybrid'].tiles.length, 4);
     assert.ok(sources['fc-google-hybrid'].tiles.every((u) => u.includes('lyrs=y') && u.includes('hl=id') && u.includes('scale=2')));
