@@ -54,4 +54,13 @@ return [
     'rate' => 'Rate shipment',
     'delivered' => 'Delivered',
     'tier' => 'Service tier',
+    'total' => 'Total',
+    'shipments_unit' => ':count shipments',
+    'on_time_ratio' => ':on_time/:total on time',
+    'no_other_actions' => 'No other pending actions',
+    'kind_invoice' => 'Invoice',
+    'kind_customs' => 'Customs',
+    'kind_rating' => 'Review',
+    'due_prefix' => 'Due :date',
+    'legs_unit' => ':count legs',
 ];

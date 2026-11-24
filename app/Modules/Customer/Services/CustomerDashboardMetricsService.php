@@ -30,7 +30,7 @@ class CustomerDashboardMetricsService
             'traffic' => $this->traffic->build($valid, $paid, $currency),
             'consignments' => $this->consignments($bookings),
             'mode_sla' => $this->modeSla($valid),
-            'next_actions' => $this->activity->actions($bookings, $invoices),
+            'next_actions' => $this->activity->actions($bookings, $invoices, $currency),
             'activity_feed' => $this->activity->feed($user),
             'unread_notification_count' => $user->unreadNotifications()->count(),
         ];

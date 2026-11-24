@@ -54,4 +54,13 @@ return [
     'rate' => 'Beri Rating',
     'delivered' => 'Terkirim',
     'tier' => 'Tingkat layanan',
+    'total' => 'Total',
+    'shipments_unit' => ':count kiriman',
+    'on_time_ratio' => ':on_time/:total tepat waktu',
+    'no_other_actions' => 'Tidak ada tindakan lain tertunda',
+    'kind_invoice' => 'Tagihan',
+    'kind_customs' => 'Bea Cukai',
+    'kind_rating' => 'Ulasan',
+    'due_prefix' => 'Jatuh tempo :date',
+    'legs_unit' => ':count leg',
 ];

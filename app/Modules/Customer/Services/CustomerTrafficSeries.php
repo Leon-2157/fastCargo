@@ -49,6 +49,17 @@ class CustomerTrafficSeries
         $split = ['express_count' => $express, 'regular_count' => $regular, 'total' => $total,
             'express_pct' => round(100 * $express / max(1, $total), 1), 'regular_pct' => round(100 * $regular / max(1, $total), 1)];
 
-        return ['ranges' => $ranges, 'tier_split' => $split, 'currency_code' => $currency];
+        $totals = [];
+        foreach ($ranges as $key => $points) {
+            $vol = array_sum(array_column($points, 'volume'));
+            $idr = array_sum(array_column($points, 'spend_idr'));
+            $disp = round($idr / $rate, $currency === 'IDR' ? 0 : 2);
+            $totals[$key] = [
+                'volume_label' => __('dashboard.shipments_unit', ['count' => $vol]),
+                'spend_label' => $this->fx->formatAmount($disp, $currency),
+            ];
+        }
+
+        return ['ranges' => $ranges, 'totals' => $totals, 'tier_split' => $split, 'currency_code' => $currency];
     }
 }
