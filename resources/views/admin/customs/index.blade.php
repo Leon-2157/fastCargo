@@ -4,7 +4,6 @@
 
 @section('content')
     <div class="space-y-6">
-        <h1 class="font-display text-2xl text-ink-primary">Customs Governance</h1>
         @if ($errors->any())
             <x-ui.alert type="error" :dismissible="false">{{ $errors->first() }}</x-ui.alert>
         @endif

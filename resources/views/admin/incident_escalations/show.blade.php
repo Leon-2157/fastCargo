@@ -25,12 +25,6 @@
       <span aria-hidden="true">/</span>
       <span class="font-mono text-ink-primary">{{ $incident->incident_ticket_no }}</span>
     </x-slot:breadcrumbs>
-
-    <x-slot:actions>
-      <x-ui.button :href="route('admin.incidents.index')" variant="secondary" size="sm">
-        Back to Field Incident Queue
-      </x-ui.button>
-    </x-slot:actions>
   </x-layout.page-header>
 
   @if($errors->any())

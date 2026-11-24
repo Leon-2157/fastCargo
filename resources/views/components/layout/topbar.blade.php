@@ -2,6 +2,8 @@
     'role' => 'customer',
     'isCountryOperator' => false,
     'user' => null,
+    'pageTitle' => null,
+    'asHeading' => true,
 ])
 
 @php
@@ -37,10 +39,16 @@
         {{ strtoupper($safeRole) }}
       </x-ui.badge>
 
-      <div class="hidden sm:inline-flex items-center gap-2 fc-badge fc-badge-emerald min-w-0">
-        <span class="ais-live-dot shrink-0" aria-hidden="true"></span>
-        <span class="truncate">{{ __('nav.sys_nominal') }}</span>
-      </div>
+      @if (filled($pageTitle))
+        <div class="hidden sm:inline-flex items-center gap-2 fc-badge fc-badge-emerald min-w-0 max-w-[200px] md:max-w-sm lg:max-w-md" data-topbar-page-title>
+          <span class="ais-live-dot shrink-0" aria-hidden="true"></span>
+          @if ($asHeading)
+            <h1 class="truncate font-mono text-[0.65rem] font-semibold uppercase tracking-[0.12em] leading-none m-0">{{ $pageTitle }}</h1>
+          @else
+            <span class="truncate">{{ $pageTitle }}</span>
+          @endif
+        </div>
+      @endif
     </div>
 
     <div class="flex items-center gap-2 shrink-0">

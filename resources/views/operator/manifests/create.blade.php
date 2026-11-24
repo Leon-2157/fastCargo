@@ -15,11 +15,6 @@
             <span aria-hidden="true">/</span>
             <span class="text-ink-primary">New Manifest</span>
         </x-slot:breadcrumbs>
-        <x-slot:actions>
-            <x-ui.button :href="route('operator.manifests.index')" variant="secondary" size="sm">
-                Back to Manifests
-            </x-ui.button>
-        </x-slot:actions>
     </x-layout.page-header>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">

@@ -26,9 +26,6 @@
             <span class="font-mono text-ink-primary">{{ $incident->incident_ticket_no }}</span>
         </x-slot:breadcrumbs>
         <x-slot:actions>
-            <x-ui.button :href="route('operator.incidents.index')" variant="secondary" size="sm">
-                Back to Incidents
-            </x-ui.button>
             @if ($booking)
                 <x-ui.button :href="route('operator.bookings.show', $booking->id)" variant="primary" size="sm" icon="clipboard">
                     Inspect Consignment

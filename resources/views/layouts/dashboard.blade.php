@@ -27,6 +27,9 @@
   $isCountryOperator = $currentRole === 'operator'
       ? ($currentUser?->operatorProfile?->isCountryOperator() ?? false)
       : false;
+  $rawPageTitle = html_entity_decode(trim($__env->yieldContent('title', 'Dashboard')), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+  $activePageTitle = trim((string) preg_replace('/\s+[—|-]\s+FastCargo.*$/u', '', $rawPageTitle)) ?: 'Dashboard';
+  $topbarHeading = ! $__env->hasSection('spatial-mode');
 @endphp
 
 <body data-portal-role="{{ $currentRole }}" id="page-top" data-global-starfield class="bg-canvas text-ink-primary min-h-dvh antialiased selection:bg-cyan-glow/30 selection:text-ink-primary">
@@ -42,7 +45,7 @@
 
     <div id="content-wrapper" class="@yield('cockpit-viewport') flex-1 flex flex-col min-w-0 min-h-dvh">
       <div id="content" class="min-h-0 flex-1 flex flex-col min-w-0">
-        <x-layout.topbar :role="$currentRole" :is-country-operator="$isCountryOperator" :user="$currentUser" />
+        <x-layout.topbar :role="$currentRole" :is-country-operator="$isCountryOperator" :user="$currentUser" :page-title="$activePageTitle" :as-heading="$topbarHeading" />
         <x-governance.announcements :audience="strtoupper($currentRole)" />
 
         <main id="main" class="min-h-0 flex-1 flex flex-col min-w-0">
@@ -82,7 +85,7 @@
             <div @class([
               'flex-1 fc-orbital-grid min-w-0 min-h-0',
               'flex flex-col gap-3 p-3' => $__env->hasSection('align-dashboard-content'),
-              'px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5' => ! $__env->hasSection('align-dashboard-content'),
+              'px-3 py-3 sm:py-4 space-y-4' => ! $__env->hasSection('align-dashboard-content'),
             ])>
               @if ($successMessage)
                 <x-ui.alert type="success">{{ $successMessage }}</x-ui.alert>
@@ -103,12 +106,6 @@
           @endif
         </main>
       </div>
-
-      @sectionMissing('hide-footer')
-        <footer class="border-t border-border-hairline bg-surface-0/85 px-4 sm:px-6 py-4 text-center text-xs text-ink-muted">
-          <span>Copyright © FastCargo 2026. ASEAN Unified Freight Operations.</span>
-        </footer>
-      @endif
     </div>
   </div>
 

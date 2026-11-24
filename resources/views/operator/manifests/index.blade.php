@@ -8,20 +8,7 @@
     $isAllActive = !$activeStatus || $activeStatus === 'ALL';
 @endphp
 
-<div class="space-y-5 min-w-0">
-    <x-layout.page-header
-        title="Voyage & Haulage Manifests"
-        subtitle="Build, seal and dispatch multi-modal container manifests across ASEAN corridors."
-        :badge="$manifests->total() . ' Total'"
-        badge-tone="cyan"
-    >
-        <x-slot:actions>
-            <x-ui.button :href="route('operator.manifests.create')" variant="amber" size="sm" icon="plus">
-                New Voyage Manifest
-            </x-ui.button>
-        </x-slot:actions>
-    </x-layout.page-header>
-
+<div class="space-y-4 min-w-0">
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <x-ui.kpi
             label="Total Manifests"
@@ -58,6 +45,11 @@
     </div>
 
     <x-ui.card title="Registered Manifest Documents" icon="ship" padding="p-4 sm:p-5">
+        <x-slot:actions>
+            <x-ui.button :href="route('operator.manifests.create')" variant="amber" size="sm" icon="plus">
+                New Voyage Manifest
+            </x-ui.button>
+        </x-slot:actions>
         @if ($manifests->isEmpty())
             <x-ui.empty-state
                 icon="clipboard"

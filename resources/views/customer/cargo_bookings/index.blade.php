@@ -15,30 +15,25 @@
     ];
 @endphp
 
-<div class="space-y-5 min-w-0">
-    <x-layout.page-header
-        title="My Shipments"
-        subtitle="Filter ASEAN consignments, inspect multi-leg progress, and jump to payment or live telemetry."
-        :badge="$counts['total'] . ' Total'"
-        badge-tone="cyan"
-    >
-        <x-slot:actions>
-            <x-ui.button :href="route('customer.bookings.bulk.index')" variant="secondary">Import CSV</x-ui.button>
+<div class="space-y-4 min-w-0">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2" role="navigation" aria-label="Filter shipments by status">
+            @foreach ($pills as $pill)
+                @php $isActive = $activeStatus === $pill['key']; @endphp
+                <a href="{{ route('customer.bookings.index', array_filter(['status' => $pill['key'] === 'ALL' ? null : $pill['key'], 'search' => request('search')])) }}"
+                    class="min-h-[44px] inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition {{ $isActive ? 'border-cyan-glow bg-cyan-glow/15 text-cyan-glow shadow-glow-cyan' : 'border-border-hairline bg-surface-1 text-ink-secondary hover:text-ink-primary' }}">
+                    <span>{{ $pill['label'] }}</span>
+                    <span class="rounded-full bg-surface-0/80 px-2 py-0.5 font-mono text-[11px] tabular-nums">{{ $pill['count'] }}</span>
+                </a>
+            @endforeach
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <x-ui.button :href="route('customer.bookings.bulk.index')" variant="secondary" size="sm">Import CSV</x-ui.button>
             <x-ui.button :href="route('customer.bookings.create')" variant="primary" size="sm" icon="plus">
                 New Cargo Booking
             </x-ui.button>
-        </x-slot:actions>
-    </x-layout.page-header>
-
-    <div class="flex flex-wrap items-center gap-2" role="navigation" aria-label="Filter shipments by status">
-        @foreach ($pills as $pill)
-            @php $isActive = $activeStatus === $pill['key']; @endphp
-            <a href="{{ route('customer.bookings.index', array_filter(['status' => $pill['key'] === 'ALL' ? null : $pill['key'], 'search' => request('search')])) }}"
-                class="min-h-[44px] inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition {{ $isActive ? 'border-cyan-glow bg-cyan-glow/15 text-cyan-glow shadow-glow-cyan' : 'border-border-hairline bg-surface-1 text-ink-secondary hover:text-ink-primary' }}">
-                <span>{{ $pill['label'] }}</span>
-                <span class="rounded-full bg-surface-0/80 px-2 py-0.5 font-mono text-[11px] tabular-nums">{{ $pill['count'] }}</span>
-            </a>
-        @endforeach
+        </div>
     </div>
 
     <x-ui.card title="All Registered Consignments" icon="route" padding="p-4 sm:p-5">

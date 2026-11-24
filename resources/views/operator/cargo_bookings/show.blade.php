@@ -39,9 +39,6 @@
             <span class="font-mono text-ink-primary">{{ $booking->tracking_number }}</span>
         </x-slot:breadcrumbs>
         <x-slot:actions>
-            <x-ui.button :href="route('operator.bookings.index')" variant="secondary" size="sm">
-                Back to Consignments
-            </x-ui.button>
             <x-ui.button :href="route('operator.bookings.label', $booking->id)" variant="secondary" size="sm" icon="file">
                 A6 QR Label
             </x-ui.button>

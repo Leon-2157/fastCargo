@@ -3,28 +3,20 @@
 @section('title', 'Fleet Telemetry & AIS Monitoring')
 
 @section('content')
-<div class="space-y-5 min-w-0">
-    <x-layout.page-header
-        title="Live Fleet AIS &amp; Corridors Map"
-        subtitle="ASEAN maritime corridors, airport hubs, and cross-border land passage routes."
-    >
-        <x-slot:actions>
-            <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter fleet by transport mode">
-                @foreach (['ALL', 'SEA', 'AIR', 'TRUCK'] as $modeFilter)
-                    <button type="button" data-fleet-mode-filter="{{ $modeFilter }}"
-                        class="min-h-[44px] rounded-lg border px-3 text-xs font-semibold cursor-pointer transition {{ $modeFilter === 'ALL' ? 'border-cyan-glow bg-cyan-glow/15 text-cyan-glow' : 'border-border-hairline bg-surface-2 text-ink-secondary' }}">
-                        {{ $modeFilter }}
-                    </button>
-                @endforeach
-            </div>
-        </x-slot:actions>
-    </x-layout.page-header>
-
+<div class="space-y-4 min-w-0">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch min-w-0">
         <div class="lg:col-span-9 relative flex flex-col min-w-0">
             <x-ui.card title="ASEAN Fleet Map" icon="globe" padding="p-0" class="flex-1 flex flex-col overflow-hidden">
                 <x-slot:actions>
-                    <x-ui.button id="ftExitFocusBtn" variant="secondary" size="sm" class="min-h-11" hidden>Show All Vehicles</x-ui.button>
+                    <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter fleet by transport mode">
+                        @foreach (['ALL', 'SEA', 'AIR', 'TRUCK'] as $modeFilter)
+                            <button type="button" data-fleet-mode-filter="{{ $modeFilter }}"
+                                class="min-h-[36px] rounded-lg border px-2.5 text-xs font-semibold cursor-pointer transition {{ $modeFilter === 'ALL' ? 'border-cyan-glow bg-cyan-glow/15 text-cyan-glow' : 'border-border-hairline bg-surface-2 text-ink-secondary' }}">
+                                {{ $modeFilter }}
+                            </button>
+                        @endforeach
+                    </div>
+                    <x-ui.button id="ftExitFocusBtn" variant="secondary" size="sm" class="min-h-9" hidden>Show All Vehicles</x-ui.button>
                     <x-ui.badge tone="cyan" size="sm" class="font-mono tabular-nums">
                         {{ $activeManifests->count() }} Manifests &bull; {{ $activeBookings->count() }} Active Cargo
                     </x-ui.badge>

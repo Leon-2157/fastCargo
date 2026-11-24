@@ -26,11 +26,6 @@
             <span aria-hidden="true">/</span>
             <span class="font-mono text-ink-primary">{{ $manifest->manifest_number }}</span>
         </x-slot:breadcrumbs>
-        <x-slot:actions>
-            <x-ui.button :href="route('operator.manifests.index')" variant="secondary" size="sm">
-                Back to Manifests
-            </x-ui.button>
-        </x-slot:actions>
     </x-layout.page-header>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">

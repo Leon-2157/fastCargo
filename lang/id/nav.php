@@ -14,7 +14,6 @@ return [
     'operator_program' => 'Program Operator',
     'signed_in_as' => 'Masuk sebagai',
     'logout' => 'Keluar',
-    'sys_nominal' => 'SYS // NOMINAL',
     'language' => 'Bahasa',
     'overview' => 'Ringkasan',
     'my_bookings' => 'Pemesanan Saya',
@@ -46,4 +45,3 @@ return [
     'audit_trail' => 'Jejak Audit Imutabel',
     'system_settings' => 'Pengaturan Sistem & AI',
 ];
-

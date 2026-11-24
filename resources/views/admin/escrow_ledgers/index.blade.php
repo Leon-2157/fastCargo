@@ -3,18 +3,7 @@
 @section('title', 'Financial Command Center')
 
 @section('content')
-<div class="space-y-5 min-w-0">
-  <x-layout.page-header
-    title="Financial Command Center"
-    subtitle="Escrow ledgers, operator leg payouts, and revenue split settlement pools."
-  >
-    <x-slot:actions>
-      <x-ui.button :href="route('admin.finance.escrow')" variant="primary" size="sm" icon="shield">
-        Full Escrow Console
-      </x-ui.button>
-    </x-slot:actions>
-  </x-layout.page-header>
-
+<div class="space-y-4 min-w-0">
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
     <x-ui.kpi label="Gross Freight Invoiced" :value="'IDR ' . number_format($totalPaid + $totalUnpaid, 0, ',', '.')" icon="file" tone="cyan" />
     <x-ui.kpi label="Settled Net Profit (12%)" :value="'IDR ' . number_format($platformCut, 0, ',', '.')" icon="check" tone="emerald" />
@@ -31,13 +20,18 @@
     </x-ui.alert>
   @endif
 
-  <div class="flex flex-wrap gap-2 border-b border-border-subtle pb-3" role="tablist" aria-label="Financial Command Tabs">
-    @foreach (['escrow' => 'Escrow Ledger', 'payouts' => 'Leg Payouts & Disbursement', 'splits' => 'Revenue Split & Credit Wallet'] as $k => $lbl)
-      <button type="button" role="tab" data-fin-tab="{{ $k }}" aria-selected="{{ $k === 'escrow' ? 'true' : 'false' }}"
-        class="min-h-[44px] rounded-xl border px-4 py-2 text-xs font-semibold cursor-pointer transition {{ $k === 'escrow' ? 'border-cyan-glow bg-cyan-glow/15 text-cyan-glow' : 'border-border-hairline bg-surface-1 text-ink-secondary hover:text-ink-primary' }}">
-        {{ $lbl }}
-      </button>
-    @endforeach
+  <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle pb-3">
+    <div class="flex flex-wrap gap-2" role="tablist" aria-label="Financial Command Tabs">
+      @foreach (['escrow' => 'Escrow Ledger', 'payouts' => 'Leg Payouts & Disbursement', 'splits' => 'Revenue Split & Credit Wallet'] as $k => $lbl)
+        <button type="button" role="tab" data-fin-tab="{{ $k }}" aria-selected="{{ $k === 'escrow' ? 'true' : 'false' }}"
+          class="min-h-[44px] rounded-xl border px-4 py-2 text-xs font-semibold cursor-pointer transition {{ $k === 'escrow' ? 'border-cyan-glow bg-cyan-glow/15 text-cyan-glow' : 'border-border-hairline bg-surface-1 text-ink-secondary hover:text-ink-primary' }}">
+          {{ $lbl }}
+        </button>
+      @endforeach
+    </div>
+    <x-ui.button :href="route('admin.finance.escrow')" variant="primary" size="sm" icon="shield">
+      Full Escrow Console
+    </x-ui.button>
   </div>
 
   <div data-fin-panel="escrow">

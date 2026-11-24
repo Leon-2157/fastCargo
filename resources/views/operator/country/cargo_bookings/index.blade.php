@@ -8,23 +8,7 @@
   $isAllActive = !$activeStatus || $activeStatus === 'ALL';
 @endphp
 
-<div class="space-y-5 min-w-0">
-  <x-layout.page-header
-    title="Paid Shipments Involving {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }}"
-    subtitle="Only paid & settled consignments appear here. Unpaid checkouts are automatically excluded."
-    :badge="$bookings->total() . ' Settled'"
-    badge-tone="cyan"
-  >
-    <x-slot:actions>
-      <x-ui.button :href="route('operator.country.dashboard')" variant="secondary" size="sm" icon="dashboard">
-        Country Overview
-      </x-ui.button>
-      <x-ui.button :href="route('operator.country.fallback.index')" variant="primary" size="sm" icon="clipboard">
-        Fallback Queue
-      </x-ui.button>
-    </x-slot:actions>
-  </x-layout.page-header>
-
+<div class="space-y-4 min-w-0">
   <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 min-w-0">
     <x-ui.kpi
       label="Total Paid"

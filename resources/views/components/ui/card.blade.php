@@ -4,7 +4,7 @@
     'icon' => null,
     'padding' => 'p-5',
     'interactive' => false,
-    'telemetryCode' => 'SYS-NODE // LIVE',
+    'telemetryCode' => null,
 ])
 
 @php
@@ -21,16 +21,16 @@
     <span class="fc-corner-br" aria-hidden="true"></span>
 
     @if($hasHeader)
-        <header class="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle px-5 py-4 min-w-0">
-            <div class="flex items-start gap-3 min-w-0">
+        <header class="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-5 py-3.5 min-w-0 shrink-0">
+            <div class="flex items-center gap-3 min-w-0">
                 @if($icon)
-                    <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-glow/35 bg-cyan-glow/10 text-cyan-glow">
-                        <x-icon :name="$icon" :size="18" />
+                    <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-cyan-glow/35 bg-cyan-glow/10 text-cyan-glow">
+                        <x-icon :name="$icon" :size="16" />
                     </span>
                 @endif
                 <div class="min-w-0">
                     @if($title)
-                        <h3 class="font-display text-base font-semibold tracking-tight text-ink-primary">
+                        <h3 class="font-display text-base font-semibold tracking-tight text-ink-primary leading-snug">
                             {{ $title }}
                         </h3>
                     @endif

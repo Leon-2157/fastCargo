@@ -56,7 +56,10 @@ class Stage1GlassZeroDemoTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('data-global-starfield', false);
         $response->assertSee('fc-spacex-frame', false);
-        $response->assertSee('SYS // NOMINAL');
+        $response->assertSee('data-topbar-page-title', false);
+        $response->assertSee(__('dashboard.title'));
+        $response->assertDontSee('SYS // NOMINAL');
+        $response->assertDontSee('Copyright © FastCargo');
         $response->assertSee('Andi Pratama');
         $response->assertDontSee('Demo Customer');
         $response->assertDontSee('Demo:');
@@ -86,5 +89,28 @@ class Stage1GlassZeroDemoTest extends TestCase
         $response->assertSee('System Log');
         $response->assertDontSee('Local Log');
         $response->assertDontSee('local log driver');
+    }
+
+    public function test_authenticated_portals_omit_footer_and_page_header_and_show_title_in_topbar(): void
+    {
+        $customer = User::where('email', 'customer@example.com')->firstOrFail();
+
+        $shipments = $this->actingAs($customer, 'customer')
+            ->get('http://customer.fastcargo.local/bookings');
+        $shipments->assertStatus(200);
+        $shipments->assertSee('data-topbar-page-title', false);
+        $shipments->assertSee('My Shipments');
+        $shipments->assertSee('New Cargo Booking');
+        $shipments->assertDontSee('Filter ASEAN consignments');
+        $shipments->assertDontSee('Copyright © FastCargo');
+        $shipments->assertDontSee('<footer', false);
+
+        $profile = $this->actingAs($customer, 'customer')
+            ->get('http://customer.fastcargo.local/profile');
+        $profile->assertStatus(200);
+        $profile->assertSee('data-topbar-page-title', false);
+        $profile->assertSee('Account Profile');
+        $profile->assertDontSee('Manage your shipper identity');
+        $profile->assertDontSee('<footer', false);
     }
 }

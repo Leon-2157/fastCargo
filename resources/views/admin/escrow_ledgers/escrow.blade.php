@@ -13,12 +13,6 @@
       <span aria-hidden="true">/</span>
       <span class="text-ink-primary">Escrow Ledger</span>
     </x-slot:breadcrumbs>
-
-    <x-slot:actions>
-      <x-ui.button :href="route('admin.finance.index')" variant="secondary" size="sm">
-        Back to Finance Cockpit
-      </x-ui.button>
-    </x-slot:actions>
   </x-layout.page-header>
 
   @if(session('info'))

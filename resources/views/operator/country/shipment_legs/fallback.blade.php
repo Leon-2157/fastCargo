@@ -3,23 +3,7 @@
 @section('title', 'Country Empty-Hub Fallback Queue')
 
 @section('content')
-<div class="space-y-5 min-w-0">
-  <x-layout.page-header
-    title="{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }} Empty-Hub Fallback Queue"
-    subtitle="Shipments originating at active hubs without an on-duty PJH officer, routed to your Country Desk."
-    :badge="$fallbackBookings->total() . ' Assigned'"
-    badge-tone="amber"
-  >
-    <x-slot:actions>
-      <x-ui.button :href="route('operator.country.dashboard')" variant="secondary" size="sm" icon="dashboard">
-        Country Overview
-      </x-ui.button>
-      <x-ui.button :href="route('operator.country.bookings.index')" variant="primary" size="sm" icon="box">
-        Paid Bookings
-      </x-ui.button>
-    </x-slot:actions>
-  </x-layout.page-header>
-
+<div class="space-y-4 min-w-0">
   @if($uncoveredHubs->isNotEmpty())
     <x-ui.alert
       type="warning"

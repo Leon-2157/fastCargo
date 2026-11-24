@@ -14,7 +14,6 @@ return [
     'operator_program' => 'Operator Program',
     'signed_in_as' => 'Signed in as',
     'logout' => 'Logout',
-    'sys_nominal' => 'SYS // NOMINAL',
     'language' => 'Language',
     'overview' => 'Overview',
     'my_bookings' => 'My Bookings',
@@ -46,4 +45,3 @@ return [
     'audit_trail' => 'Immutable Audit Trail',
     'system_settings' => 'System & AI Settings',
 ];
-

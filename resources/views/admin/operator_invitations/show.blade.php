@@ -28,12 +28,6 @@
       <span aria-hidden="true">/</span>
       <span class="text-ink-primary">{{ $invitation->name }}</span>
     </x-slot:breadcrumbs>
-
-    <x-slot:actions>
-      <x-ui.button :href="route('admin.invitations.index')" variant="secondary" size="sm">
-        Back to Applications
-      </x-ui.button>
-    </x-slot:actions>
   </x-layout.page-header>
 
   @if($errors->any())

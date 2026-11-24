@@ -1,6 +1,8 @@
 @extends('layouts.dashboard')
 
 @section('title', 'Account Profile')
+@section('align-dashboard-content', '1')
+@section('cockpit-viewport', 'lg:h-dvh lg:overflow-hidden')
 
 @php
   $timezoneOptions = [
@@ -13,61 +15,57 @@
 @endphp
 
 @section('content')
-  <x-layout.page-header
-    title="Account Profile"
-    subtitle="Manage your shipper identity, contact number, and operational timezone."
-    :badge="str_replace('_', ' ', $user->user_type)"
-  />
-
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch min-w-0">
-    <div class="lg:col-span-7 min-w-0">
-      <x-ui.card title="Personal Identity" icon="users" class="h-full flex flex-col" padding="p-5 flex flex-col flex-1" :telemetry-code="null">
-        <form method="POST" action="{{ route('customer.profile.update') }}" class="flex flex-1 flex-col gap-4">
+  <div class="grid min-h-0 flex-1 grid-cols-1 items-stretch gap-3 lg:grid-cols-12 lg:grid-rows-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
+    <div class="min-h-0 min-w-0 lg:col-span-7">
+      <x-ui.card title="Personal Identity" icon="users" class="flex h-full min-h-0 flex-col" padding="p-4 flex flex-1 flex-col min-h-0 overflow-y-auto">
+        <form method="POST" action="{{ route('customer.profile.update') }}" class="flex flex-1 flex-col gap-3">
           @csrf
           @method('PUT')
 
-          <x-ui.input
-            name="name"
-            label="Full Name"
-            :value="old('name', $user->name)"
-            :error="$errors->first('name')"
-            required
-          />
-
-          <div class="space-y-1.5">
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <x-ui.input
-              id="profile-email-display"
-              type="email"
-              label="Email Address"
-              :value="$user->email"
-              disabled
-              class="opacity-70 cursor-not-allowed"
+              name="name"
+              label="Full Name"
+              :value="old('name', $user->name)"
+              :error="$errors->first('name')"
+              required
             />
-            <div class="flex items-center gap-1.5 text-xs text-ink-muted">
-              <span>Email verification:</span>
-              <x-ui.badge tone="emerald" size="xs" dot>Verified</x-ui.badge>
+
+            <div class="space-y-1.5 min-w-0">
+              <x-ui.input
+                id="profile-email-display"
+                type="email"
+                label="Email Address"
+                :value="$user->email"
+                disabled
+                class="opacity-70 cursor-not-allowed"
+              />
+              <div class="flex items-center gap-1.5 text-xs text-ink-muted">
+                <span>Email verification:</span>
+                <x-ui.badge tone="emerald" size="xs" dot>Verified</x-ui.badge>
+              </div>
             </div>
+
+            <x-ui.input
+              name="phone"
+              label="Contact Phone Number"
+              :value="old('phone', $user->phone)"
+              placeholder="+628123456789"
+              :error="$errors->first('phone')"
+            />
+
+            <x-ui.select
+              name="timezone"
+              label="Operational Timezone"
+              :options="$timezoneOptions"
+              :selected="old('timezone', $user->timezone)"
+              :error="$errors->first('timezone')"
+              hint="All shipment arrival and departure ETDs will be localized to this timezone."
+            />
           </div>
 
-          <x-ui.input
-            name="phone"
-            label="Contact Phone Number"
-            :value="old('phone', $user->phone)"
-            placeholder="+628123456789"
-            :error="$errors->first('phone')"
-          />
-
-          <x-ui.select
-            name="timezone"
-            label="Operational Timezone"
-            :options="$timezoneOptions"
-            :selected="old('timezone', $user->timezone)"
-            :error="$errors->first('timezone')"
-            hint="All shipment arrival and departure ETDs will be localized to this timezone."
-          />
-
-          <div class="mt-auto pt-2">
-            <x-ui.button type="submit" variant="primary" size="md" icon="check">
+          <div class="mt-auto pt-1">
+            <x-ui.button type="submit" variant="primary" size="sm" icon="check">
               Save Changes
             </x-ui.button>
           </div>
@@ -75,23 +73,20 @@
       </x-ui.card>
     </div>
 
-    <div class="lg:col-span-5 flex flex-col gap-5 min-w-0">
-      <x-ui.card title="Security & Access" icon="shield" :telemetry-code="null">
-        <div class="space-y-3 text-xs">
-          <div class="fc-surface-elevated p-3.5 flex items-center justify-between gap-2">
-            <span class="text-ink-muted">Account Status</span>
-            <x-ui.badge :status="$user->status ?? 'ACTIVE'" size="xs" dot>
-              {{ $user->status ?? 'ACTIVE' }}
-            </x-ui.badge>
-          </div>
+    <div class="flex min-h-0 min-w-0 flex-col gap-3 lg:col-span-5">
+      <x-ui.card title="Security & Access" icon="shield" class="shrink-0" padding="px-4 py-3">
+        <div class="fc-surface-elevated flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
+          <span class="text-ink-muted">Account Status</span>
+          <x-ui.badge :status="$user->status ?? 'ACTIVE'" size="xs" dot>
+            {{ $user->status ?? 'ACTIVE' }}
+          </x-ui.badge>
         </div>
       </x-ui.card>
 
-      <x-ui.notification-preferences-card role="customer" :user="$user" class="flex-1" />
+      <x-ui.notification-preferences-card role="customer" :user="$user" class="flex-1 min-h-0" />
     </div>
-  </div>
-  <div class="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch min-w-0">
-    <x-ui.change-password-card role="customer" class="h-full lg:col-span-7" />
-    <div class="min-w-0 lg:col-span-5">@include('customer.users.partials.privacy')</div>
+
+    <x-ui.change-password-card role="customer" class="h-full min-h-0 lg:col-span-7" />
+    <div class="min-h-0 min-w-0 lg:col-span-5">@include('customer.users.partials.privacy')</div>
   </div>
 @endsection

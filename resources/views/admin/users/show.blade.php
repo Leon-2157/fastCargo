@@ -24,12 +24,6 @@
       <span aria-hidden="true">/</span>
       <span class="text-ink-primary">{{ $user->name }}</span>
     </x-slot:breadcrumbs>
-
-    <x-slot:actions>
-      <x-ui.button :href="route('admin.users.index')" variant="secondary" size="sm">
-        Back to User Directory
-      </x-ui.button>
-    </x-slot:actions>
   </x-layout.page-header>
 
   <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">

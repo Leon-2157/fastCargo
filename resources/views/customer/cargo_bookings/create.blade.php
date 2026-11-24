@@ -14,13 +14,6 @@
             <span aria-hidden="true">/</span>
             <span class="text-ink-primary">New Consignment</span>
         </x-slot:breadcrumbs>
-
-        <x-slot:actions>
-            <x-ui.button :href="route('customer.bookings.index')" variant="secondary" size="sm">
-                <i class="fas fa-arrow-left text-xs" aria-hidden="true"></i>
-                <span>Back to My Bookings</span>
-            </x-ui.button>
-        </x-slot:actions>
     </x-layout.page-header>
 
     @livewire('booking-wizard')

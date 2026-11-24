@@ -27,10 +27,6 @@
     </x-slot:breadcrumbs>
 
     <x-slot:actions>
-      <x-ui.button :href="route('admin.invoices.index')" variant="secondary" size="sm">
-        Back to Master Invoices Ledger
-      </x-ui.button>
-
       @if(! in_array($invoice->payment_status, ['PAID_SETTLED', 'REFUNDED', 'PARTIALLY_REFUNDED', 'CANCELLED'], true))
         <form
           method="POST"

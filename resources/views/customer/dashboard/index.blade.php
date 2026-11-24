@@ -1,7 +1,6 @@
 @extends('layouts.dashboard')
 
 @section('title', __('dashboard.title'))
-@section('hide-footer', '1')
 @section('align-dashboard-content', '1')
 @section('cockpit-viewport', 'lg:h-dvh lg:overflow-hidden')
 
