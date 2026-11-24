@@ -10,7 +10,6 @@ import {
     FLAT_SOUTH_LAT,
     MAX_OPERATIONAL_ZOOM,
     computeFlatMinZoom,
-    computeGlobeMinZoom,
     constrainCamera,
     latToMercatorY,
     mercatorYToLat,
@@ -60,15 +59,12 @@ test('2D constrainCamera clamps zoom to [minZoom, 17.5], cuts Antarctica below -
     assert.ok(eastOverflow.center[0] > 150 && eastOverflow.center[0] < 180, 'dragging past +180 must clamp on east edge without wrapping to -165');
 });
 
-test('3D computeGlobeMinZoom stays proportional within [1.8, 2.25] and wraps 360 orbit', () => {
+test('constrainCamera clamps operational zoom strictly within [minZoom, 18.5] for all viewports', () => {
     for (const [w, h] of [[360, 300], [1120, 480], [1440, 620]]) {
-        const minZ = computeGlobeMinZoom(w, h);
-        assert.ok(minZ >= 1.8 && minZ <= 2.25, `3D minZoom ${minZ} outside [1.8, 2.25]`);
+        const clamped = constrainCamera({ center: [109, 4], zoom: 0, width: w, height: h });
+        assert.equal(clamped.zoom, computeFlatMinZoom(w, h));
+        assert.equal(constrainCamera({ center: [109, 4], zoom: 21, width: w, height: h }).zoom, 18.5);
     }
-    const clamped3d = constrainCamera({ center: [190, 12], zoom: 0.2, flat: false, width: 1120, height: 480 });
-    assert.ok(clamped3d.zoom >= 1.8 && clamped3d.zoom <= 2.25);
-    assert.equal(Math.round(clamped3d.center[0]), -170);
-    assert.equal(constrainCamera({ center: [109, 4], zoom: 21, flat: false, width: 1120, height: 480 }).zoom, 18.5);
 });
 
 test('syncZoomButtons disables zoom-out at minZoom and zoom-in at maxZoom', () => {

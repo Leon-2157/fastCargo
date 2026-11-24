@@ -47,7 +47,8 @@
     pointer-events: none;
 }
 
-.fc-globe-canvas .maplibregl-ctrl-group:not(.fc-map-toolbar) button {
+.fc-globe-canvas .maplibregl-ctrl-group:not(.fc-map-toolbar) button,
+.cockpit-map-canvas .maplibregl-ctrl-group:not(.fc-map-toolbar) button {
     width: 44px;
     min-width: 44px;
     min-height: 44px;
@@ -82,7 +83,8 @@
 
 .fc-corridor-pin:focus-visible,
 .fc-vehicle-marker:focus-visible,
-.fc-globe-canvas .maplibregl-ctrl button:focus-visible {
+.fc-globe-canvas .maplibregl-ctrl button:focus-visible,
+.cockpit-map-canvas .maplibregl-ctrl button:focus-visible {
     outline: 2px solid #7dd3fc;
     outline-offset: 2px;
 }

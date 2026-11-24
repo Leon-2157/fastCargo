@@ -1,12 +1,12 @@
 import maplibregl from 'maplibre-gl';
-import { ESRI_TILE_URLS, MAP_STYLE_PRESETS, attachLayerSwitcher, createAmbientGlobeMap } from './ambient-globe-map.js';
+import { ESRI_TILE_URLS, createAmbientGlobeMap } from './ambient-globe-map.js';
 import { attachCountryGeofenceLayer } from './country-geofence-layer.js';
 import { ASEAN_CAMERA, attachQuaternionOrbit } from './globe-quaternion-orbit.js';
 import { addMapControls } from './operational-map-controls.js';
 import { attachTileFallback, buildVectorMapStyle } from './map-style-vector.js';
 import { MAX_OPERATIONAL_ZOOM, constrainCamera, syncZoomButtons } from './map-viewport-bounds.js';
 
-export { ESRI_TILE_URLS, MAP_STYLE_PRESETS, attachLayerSwitcher };
+export { ESRI_TILE_URLS };
 
 export const MARKER_STYLES = {
     cargo: { fill: '#38BDF8', radius: 8, label: 'Running Cargo' },
@@ -151,13 +151,9 @@ function createOperationalMap(container, options) {
         renderWorldCopies: false,
         attributionControl: options.attributionControl !== false,
         transformConstrain(center, zoom) {
-            const clamped = constrainCamera({ center, zoom, flat: true, ...readViewportSize(container) });
+            const clamped = constrainCamera({ center, zoom, ...readViewportSize(container) });
             state.minZoom = clamped.minZoom;
             return { center: new maplibregl.LngLat(clamped.center[0], clamped.center[1]), zoom: clamped.zoom };
-        },
-        transformRequest(url, type) {
-            const glyph = type === 'Glyphs' && url.match(/\/fonts\/Noto(?:%20| )Sans(?:%20| )Regular\/(0-255|256-511|8192-8447)\.pbf$/);
-            return { url: glyph ? '/data/glyphs/noto-sans-regular/' + glyph[1] + '.pbf' : url };
         },
     });
     map.touchZoomRotate.disableRotation();
@@ -213,7 +209,6 @@ if (typeof window !== 'undefined') {
     window.FastCargoMapsCore = {
         maplibregl,
         ESRI_TILE_URLS,
-        MAP_STYLE_PRESETS,
         MARKER_STYLES,
         escapeHtml,
         sanitizeInternalUrl,
@@ -224,6 +219,5 @@ if (typeof window !== 'undefined') {
         createFlatMap,
         setMapDimensionMode,
         setMapResetAction,
-        attachLayerSwitcher,
     };
 }

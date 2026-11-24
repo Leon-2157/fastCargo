@@ -67,6 +67,4 @@
         };
     </script>
     <script src="/assets/dashboard/js/jsQR.js"></script>
-    <script src="/assets/dashboard/js/qris-decoder.js"></script>
-    <script src="/assets/dashboard/js/admin-settings.js"></script>
 @endpush

@@ -12,7 +12,6 @@ import { initCockpitMap, initCockpitMaps } from './cockpit-controller.js';
 import { initLiveCorridorMap } from './corridor-tracker.js';
 import { initWizardRoutePlanner } from './wizard-route-planner.js';
 import { initCoordinatePicker, initCoordinatePickers } from './coordinate-picker.js';
-import { FastCargoFleetSimulator } from './fleet-simulator.js';
 import { initLandingGlobe, ASEAN_CORRIDORS } from './landing-globe.js';
 import * as FastCargoRouteAnimator from './route-animator.js';
 import { initOperatorFleetMap } from './fleet-telemetry-map.js';
@@ -49,8 +48,6 @@ export function exposeMapGlobals() {
     window.FastCargoWizardPlanner = window.FastCargoWizardMap;
     window.FastCargoMapPicker = { init: initCoordinatePicker, initAll: initCoordinatePickers };
     window.FastCargoCoordinatePicker = window.FastCargoMapPicker;
-    window.FastCargoFleetSimulator = FastCargoFleetSimulator;
-    window.FastCargoMaritimeCruise = FastCargoFleetSimulator;
     window.FastCargoLandingGlobe = { init: initLandingGlobe, ASEAN_CORRIDORS };
     window.FastCargoRouteAnimator = FastCargoRouteAnimator;
     window.FastCargoFleetTelemetryMap = { init: initOperatorFleetMap };
@@ -65,7 +62,6 @@ export function exposeMapGlobals() {
             initLiveCorridorMap,
             initWizardRoutePlanner,
             initCoordinatePickers,
-            FastCargoFleetSimulator,
             initLandingGlobe,
             routeAnimator: window.FastCargoRouteAnimator,
         };
@@ -122,7 +118,6 @@ export {
     initWizardRoutePlanner,
     initCoordinatePicker,
     initCoordinatePickers,
-    FastCargoFleetSimulator,
     ASEAN_CORRIDORS,
     initLandingGlobe,
 };
