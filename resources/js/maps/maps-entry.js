@@ -1,5 +1,6 @@
 import * as FastCargoMapsCore from './globe-core.js';
 import * as FastCargoVehicleIcons from './vehicle-markers.js';
+import { bindVehiclePopup } from './vehicle-popup.js';
 import * as FastCargoTelemetrySocket from './telemetry-socket.js';
 import {
     searchPlaces,
@@ -9,7 +10,7 @@ import {
 } from './geocoder.js';
 import { initCockpitMap, initCockpitMaps } from './cockpit-controller.js';
 import { initLiveCorridorMap } from './corridor-tracker.js';
-import { initWizardRoutePlanner, updateQrisCountdown } from './wizard-route-planner.js';
+import { initWizardRoutePlanner } from './wizard-route-planner.js';
 import { initCoordinatePicker, initCoordinatePickers } from './coordinate-picker.js';
 import { FastCargoFleetSimulator } from './fleet-simulator.js';
 import { initLandingGlobe, ASEAN_CORRIDORS } from './landing-globe.js';
@@ -37,14 +38,14 @@ export function exposeMapGlobals() {
         : {};
 
     window.FastCargoMapsCore = FastCargoMapsCore;
-    window.FastCargoVehicleIcons = Object.assign({}, FastCargoVehicleIcons, FastCargoTelemetrySocket);
+    window.FastCargoVehicleIcons = Object.assign({}, FastCargoVehicleIcons, FastCargoTelemetrySocket, { bindVehiclePopup });
     delete window.FastCargoVehicleIcons.__fcShim;
     window.FastCargoTelemetrySocket = FastCargoTelemetrySocket;
     window.FastCargoGeocoder = geocoderApi;
     window.FastCargoCockpitMaps = Object.assign(prevCockpit, { init: initCockpitMap, initAll: initCockpitMaps });
     delete window.FastCargoCockpitMaps.__fcLazyQueue;
     window.FastCargoLiveCorridorMap = { init: initLiveCorridorMap };
-    window.FastCargoWizardMap = { init: initWizardRoutePlanner, updateQrisCountdown };
+    window.FastCargoWizardMap = { init: initWizardRoutePlanner };
     window.FastCargoWizardPlanner = window.FastCargoWizardMap;
     window.FastCargoMapPicker = { init: initCoordinatePicker, initAll: initCoordinatePickers };
     window.FastCargoCoordinatePicker = window.FastCargoMapPicker;
@@ -119,7 +120,6 @@ export {
     initCockpitMaps,
     initLiveCorridorMap,
     initWizardRoutePlanner,
-    updateQrisCountdown,
     initCoordinatePicker,
     initCoordinatePickers,
     FastCargoFleetSimulator,

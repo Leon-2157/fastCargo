@@ -5,6 +5,7 @@ namespace App\Modules\Shared\Services\Maps;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\RouteGeometryCache;
+use App\Modules\Shared\Services\CountryDirectoryService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Throwable;
@@ -191,11 +192,12 @@ class RouteGeometryService
     {
         $seen = [];
         $hubs = [];
+        $directory = app(CountryDirectoryService::class);
         foreach ($booking->shipmentLegs as $leg) {
             foreach ([$leg->fromHub, $leg->toHub] as $hub) {
                 if ($hub && ! isset($seen[$hub->id])) {
                     $seen[$hub->id] = true;
-                    $hubs[] = ['id' => $hub->id, 'name' => $hub->name, 'city' => $hub->city, 'lat' => (float) $hub->latitude, 'lng' => (float) $hub->longitude];
+                    $hubs[] = ['id' => $hub->id, 'name' => $hub->name, 'city' => $hub->city, 'label' => $directory->formatHubLabel($hub), 'type' => $hub->port_type, 'status' => $leg->status, 'lat' => (float) $hub->latitude, 'lng' => (float) $hub->longitude];
                 }
             }
         }

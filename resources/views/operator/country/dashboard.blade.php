@@ -6,7 +6,7 @@
 @section('spatial-canvas')
   <x-cockpit-map
     map-id="countryOverviewMap"
-    title="{{ $countryCode }} Routes & Fallback Corridors"
+    title="{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }} Routes & Fallback Corridors"
     :payload="$mapPayload"
     :refresh-url="route('operator.country.maps.routes.data', [], false)"
     height-class="h-full min-h-[360px]"
@@ -21,7 +21,7 @@
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
               <h1 class="font-display text-lg sm:text-xl font-semibold tracking-tight text-ink-primary">
-                National Operations Command ({{ $countryCode }})
+                National Operations Command ({{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }})
               </h1>
               <x-ui.badge :tone="$profile?->is_on_duty ? 'emerald' : 'slate'" size="xs" dot>
                 {{ $profile?->is_on_duty ? 'ON DUTY' : 'OFF DUTY' }}
@@ -52,7 +52,7 @@
       <aside class="xl:col-span-5 pointer-events-auto space-y-4 min-w-0" aria-label="Country metrics and active shipments">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
           <x-ui.kpi
-            label="Active Hubs ({{ $countryCode }})"
+            label="Active Hubs ({{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }})"
             :value="$activeHubsCount"
             icon="globe"
             tone="cyan"
@@ -86,7 +86,7 @@
         </div>
 
         <x-ui.card
-          title="Paid Active Shipments Involving {{ $countryCode }}"
+          title="Paid Active Shipments Involving {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }}"
           icon="route"
           padding="p-0"
           class="bg-surface-1/85 backdrop-blur-xl"
@@ -173,7 +173,7 @@
                   <x-ui.empty-state
                     icon="route"
                     title="No active country shipments"
-                    description="No active shipments involving {{ $countryCode }} at the moment."
+                    description="No active shipments involving {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }} at the moment."
                   />
                 </td>
               </tr>
@@ -184,7 +184,7 @@
     </div>
 
     <div class="pointer-events-auto grid grid-cols-1 lg:grid-cols-2 gap-4 min-w-0">
-      <x-ui.card title="Hub Quality Scorecard ({{ $countryCode }})" icon="shield" padding="p-0" class="bg-surface-1/85 backdrop-blur-xl">
+      <x-ui.card title="Hub Quality Scorecard ({{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }})" icon="shield" padding="p-0" class="bg-surface-1/85 backdrop-blur-xl">
         <x-ui.table dense card-mobile>
           <x-slot:head><tr><th>Hub Station</th><th>Tier</th><th>Officers</th><th>Status</th></tr></x-slot:head>
           @forelse($countryHubs ?? [] as $hub)
@@ -196,7 +196,7 @@
               <td><x-ui.badge :tone="$onDuty > 0 ? 'emerald' : 'amber'" size="xs">{{ $onDuty > 0 ? 'STAFFED' : 'ON FALLBACK' }}</x-ui.badge></td>
             </tr>
           @empty
-            <tr><td colspan="4" class="py-4 text-center text-xs text-ink-muted">No hubs registered in {{ $countryCode }}.</td></tr>
+            <tr><td colspan="4" class="py-4 text-center text-xs text-ink-muted">No hubs registered in {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }}.</td></tr>
           @endforelse
         </x-ui.table>
       </x-ui.card>
@@ -211,7 +211,7 @@
               <td><x-ui.badge :status="$inc->approval_status" size="xs">{{ str_replace('_', ' ', $inc->approval_status) }}</x-ui.badge></td>
             </tr>
           @empty
-            <tr><td colspan="3" class="py-4 text-center text-xs text-ink-muted">No SLA or incident escalations open in {{ $countryCode }}.</td></tr>
+            <tr><td colspan="3" class="py-4 text-center text-xs text-ink-muted">No SLA or incident escalations open in {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }}.</td></tr>
           @endforelse
         </x-ui.table>
       </x-ui.card>

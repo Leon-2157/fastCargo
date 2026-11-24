@@ -1,3 +1,6 @@
+@if ($booking->total_distance_km !== null)
+  <p class="text-sm text-ink-primary">{{ __('booking.total_distance', ['km' => number_format((float) $booking->total_distance_km, 2)]) }}</p>
+@endif
 <x-ui.card title="Multi-Leg Execution Chain" icon="route" padding="p-4 sm:p-5">
   <x-slot:actions>
     <x-ui.badge tone="slate" size="xs">{{ $booking->shipmentLegs->count() }} Legs</x-ui.badge>
@@ -9,8 +12,9 @@
         <th>#</th>
         <th>Leg &amp; Mode</th>
         <th>Hub Segment</th>
+        <th>{{ __('booking.distance_label') }}</th>
         <th>Status</th>
-        <th class="text-right">{{ $countryCode }} Operation</th>
+        <th class="text-right">{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }} Operation</th>
       </tr>
     </x-slot:head>
 
@@ -22,8 +26,9 @@
           <x-ui.badge tone="slate" size="xs" class="mt-1 font-mono">{{ $leg->transport_mode }}</x-ui.badge>
         </td>
         <td class="font-mono text-xs text-ink-primary whitespace-nowrap">
-          {{ $leg->from_hub_id ?? 'PIN' }} &rarr; {{ $leg->to_hub_id ?? 'PIN' }}
+          {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($leg->fromHub) ?: 'Pickup' }} &rarr; {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($leg->toHub) ?: 'Delivery' }}
         </td>
+        <td class="tabular-nums">{{ $leg->distance_km === null ? '—' : number_format((float) $leg->distance_km, 2).' km' }}</td>
         <td>
           <x-ui.badge :status="$leg->status" size="xs" data-leg-status-id="{{ $leg->id }}">
             {{ $leg->status }}

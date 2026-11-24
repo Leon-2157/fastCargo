@@ -9,6 +9,9 @@
 @endphp
 
 @section('content')
+@if ($booking->total_distance_km !== null)
+  <p class="text-sm text-ink-primary">{{ __('booking.total_distance', ['km' => number_format((float) $booking->total_distance_km, 2)]) }}</p>
+@endif
   <x-layout.page-header
     :title="'Telemetry: ' . $booking->tracking_number"
     subtitle="Live vessel coordinates, meteorological advisory, and corridor routing."
@@ -41,7 +44,7 @@
 
       <x-ui.card title="Corridor Meteorological Advisory" icon="radar">
         <x-slot:actions>
-          <x-ui.badge id="weatherStation" tone="slate" size="xs">Checking Telemetry...</x-ui.badge>
+          <x-ui.badge id="weatherStation" tone="slate" size="xs">Loading weather</x-ui.badge>
         </x-slot:actions>
 
         <div id="weatherContent" class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -67,10 +70,6 @@
             <div>
               <span class="text-ink-muted">Visibility:</span>
               <strong class="font-mono tabular-nums text-ink-primary" id="weatherVis">—</strong>
-            </div>
-            <div>
-              <span class="text-ink-muted">Navigational Risk:</span>
-              <span class="fc-badge fc-badge-emerald" id="weatherRisk">OPTIMAL</span>
             </div>
           </div>
         </div>
@@ -126,7 +125,7 @@
                     Leg #{{ $leg->sequence_order }} &middot; {{ $leg->leg_type }}
                   </div>
                   <div class="mt-0.5 font-mono text-xs text-ink-muted">
-                    {{ $leg->from_hub_id ?? 'PIN' }} &rarr; {{ $leg->to_hub_id ?? 'PIN' }} ({{ $leg->transport_mode }})
+                    {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($leg->fromHub) ?: 'Pickup' }} &rarr; {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($leg->toHub) ?: 'Delivery' }}{{ $leg->distance_km === null ? '' : ' · '.number_format((float) $leg->distance_km, 2).' km' }} ({{ $leg->transport_mode }})
                   </div>
                 </div>
                 <x-ui.badge

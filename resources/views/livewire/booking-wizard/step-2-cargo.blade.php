@@ -103,15 +103,39 @@
                             </dd>
                         </div>
                         <div class="flex items-center justify-between gap-2">
-                            <dt class="text-ink-muted">Terminal &amp; Customs Port Dues</dt>
+                            <dt class="text-ink-muted">{{ $routeScope === 'SAME_HUB' ? __('Sorting fee') : __('Terminal and customs dues') }}</dt>
                             <dd class="font-mono tabular-nums font-medium text-ink-primary">
                                 IDR {{ number_format($handlingFee, 0, ',', '.') }}
                             </dd>
                         </div>
+                        @if ($outOfRadiusSurcharge > 0)
+                            <div class="flex justify-between gap-2">
+                                <dt>{{ __('booking.distance_surcharge') }}</dt>
+                                <dd>IDR {{ number_format($outOfRadiusSurcharge, 0) }}</dd>
+                            </div>
+                        @endif
+                        @if ($plannedLegs !== [])
+                            <div class="text-xs text-ink-primary">
+                                <dt>{{ __('booking.total_distance', ['km' => number_format($totalDistanceKm, 2)]) }}</dt>
+                                <dd>{{ collect($plannedLegs)->map(fn ($leg) => number_format($leg['distance_km'], 2).' km')->implode(' · ') }}</dd>
+                            </div>
+                        @endif
                         <div class="flex items-center justify-between gap-2 border-t border-border-hairline pt-3">
                             <dt class="font-display text-sm font-semibold text-ink-primary">Total Estimated</dt>
-                            <dd class="font-mono tabular-nums text-lg font-bold text-cyan-glow">
-                                IDR {{ number_format($grandTotal, 0, ',', '.') }}
+                            @php
+                                $wizardFx = app(\App\Modules\Shared\Services\ExchangeRateService::class);
+                                $wizardCurrency = $wizardFx->activeCurrency();
+                                $wizardConverted = $wizardCurrency !== 'IDR' ? $wizardFx->convertFromIdr((float) $grandTotal, $wizardCurrency) : null;
+                            @endphp
+                            <dd class="text-right">
+                                <div class="font-mono tabular-nums text-lg font-bold text-cyan-glow">
+                                    IDR {{ number_format($grandTotal, 0, ',', '.') }}
+                                </div>
+                                @if ($wizardConverted)
+                                    <div class="font-mono tabular-nums text-xs text-ink-secondary">
+                                        &approx; {{ $wizardConverted['formatted'] }}
+                                    </div>
+                                @endif
                             </dd>
                         </div>
                     </dl>

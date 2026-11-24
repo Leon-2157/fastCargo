@@ -14,7 +14,7 @@ return [
     'pill_telemetry' => 'Live IoT Telemetry',
     'pill_ai' => '24/7 AI Logistics Agent',
     'pill_qris' => 'Direct QRIS Pay',
-    'globe_card_title' => 'ASEAN 3D Satellite Globe',
+    'globe_card_title' => 'ASEAN Network Map',
     'network_online' => 'NETWORK ONLINE',
     'asean_nations' => 'ASEAN Nations',
     'cargo_modes' => 'Cargo Modes',

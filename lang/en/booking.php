@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'distance_label' => 'Distance',
+    'total_distance' => 'Total distance: :km km',
+    'distance_surcharge' => 'Extended service area fee',
     'eyebrow' => 'FLIGHT PLANNER // BOOKING',
     'wizard_title' => 'FastCargo Multi-Leg Booking Wizard',
     'step_of' => 'Step :current of :total',
@@ -15,6 +18,9 @@ return [
     'delivery_placeholder' => 'Type delivery city or street across ASEAN, then select or press Enter...',
     'service_tier' => 'Service Priority Tier',
     'enter_both_addresses' => 'Enter both addresses first',
+    'tier_eta' => 'Est. ~:days Day|Est. ~:days Days',
+    'tier_estimate' => 'Est. IDR :amount',
+    'tier_estimate_sample' => 'Initial estimate for 10 kg and 0.1 m³. It updates with your cargo details.',
     'regular_desc' => 'Land & Sea Consolidation (General, Reefer & DG)',
     'express_desc' => 'Air Priority Corridor (Max 2,000 kg, Non-DG)',
     'dg_locked' => 'Locked: Dangerous Goods require REGULAR sea/land linehaul.',
@@ -22,7 +28,7 @@ return [
     'pin_pickup' => 'Pin: Pickup',
     'pin_delivery' => 'Delivery',
     'select_pickup_delivery' => 'Select Pickup & Delivery',
-    'globe_hint' => 'Click anywhere on the 3D globe to pin your Pickup or Delivery location, or drag pins to adjust.',
+    'globe_hint' => 'Click anywhere on the map to pin your Pickup or Delivery location, or drag pins to adjust.',
     'continue_step_2' => 'Continue to Step 2',
     'dg_policy_title' => 'Dangerous Goods Safety Policy',
     'dg_policy_desc' => 'Only REGULAR sea/land linehaul is available for IMO / Hazardous cargo. EXPRESS air priority is restricted.',
@@ -37,8 +43,9 @@ return [
     'awaiting_payment' => 'Awaiting Payment',
     'payment_confirmed' => 'Payment Confirmed',
     'payment_settled' => 'Payment Settled!',
-    'checking_payment' => 'Awaiting payment (checking every 4s)',
+    'checking_payment' => 'Waiting for confirmation',
+    'payment_failed' => 'Payment failed',
+    'regenerate_qris_failed' => 'Unable to create a new QR code. Please try again.',
     'regenerate_qris' => 'Regenerate QR Code',
     'consignment_created' => 'Consignment Created Successfully!',
 ];
-

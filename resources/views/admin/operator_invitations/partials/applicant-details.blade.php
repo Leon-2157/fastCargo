@@ -34,7 +34,7 @@
       <dd class="mt-1 flex flex-wrap items-center gap-1.5">
         <x-ui.badge tone="indigo" size="xs">{{ $invitation->assigned_scope_level ?: 'HUB_OPERATOR' }}</x-ui.badge>
         <x-ui.badge tone="slate" size="xs" class="font-mono">
-          {{ $invitation->assigned_country_code ?: ($invitation->assignedHub?->country_code ?? 'UNSET') }}
+          {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($invitation->assigned_country_code ?: $invitation->assignedHub?->country_code) ?: '—' }}
         </x-ui.badge>
       </dd>
     </div>
@@ -45,7 +45,7 @@
         @if($invitation->assigned_scope_level === 'COUNTRY_OPERATOR')
           <span class="text-ink-muted">Country-wide authority (no single hub lock)</span>
         @elseif($invitation->assignedHub)
-          <span class="font-mono text-cyan-glow">{{ $invitation->assignedHub->id }}</span> — {{ $invitation->assignedHub->name }} ({{ $invitation->assignedHub->country_code }})
+          <span class="font-mono text-cyan-glow">{{ $invitation->assignedHub->id }}</span> — {{ $invitation->assignedHub->name }} ({{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($invitation->assignedHub->country_code) }})
         @elseif($invitation->assigned_hub_id)
           <span class="font-mono text-cyan-glow">{{ $invitation->assigned_hub_id }}</span>
         @else

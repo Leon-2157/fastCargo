@@ -1,17 +1,12 @@
 import maplibregl from 'maplibre-gl';
-import { buildStandardPopup, createGlobeMap } from './globe-core.js';
+import { createGlobeMap, setMapDimensionMode } from './globe-core.js';
 import { createVehicleMarker, normalizeMode, smoothMoveMarker } from './vehicle-markers.js';
+import { bindVehiclePopup } from './vehicle-popup.js';
 import { connectFleetSocket } from './telemetry-socket.js';
 import { applyFocusTrail, MODE_COLORS, mountTrailLayers } from './route-animator.js';
 
 const OVERVIEW_SRC = 'fc-fleet-overview-src';
 const FOCUS_SRC = 'fc-fleet-focus-src';
-
-function formatHeading(deg) {
-    const sectors = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
-    const h = ((Math.round(Number(deg) || 0) % 360) + 360) % 360;
-    return `${String(h).padStart(3, '0')}\u00B0 ${sectors[Math.round(h / 22.5) % 16]}`;
-}
 
 export function initOperatorFleetMap(options = {}) {
     const mapEl = document.getElementById(options.mapElementId || 'fleetMap');
@@ -26,13 +21,13 @@ export function initOperatorFleetMap(options = {}) {
     let layersReady = false;
     let activeFilter = 'ALL';
     let focusedKey = null;
-    let lockFollow = false;
+    const exitFocus = document.getElementById('ftExitFocusBtn');
 
     const buildOverviewGeoJson = () => {
         const features = [];
         entities.forEach((ent) => {
             if (activeFilter !== 'ALL' && ent.mode !== activeFilter) return;
-            if (focusedKey && ent.key === focusedKey) return;
+            if (focusedKey) return;
             const segs = ent.overview_geometry?.segments || [];
             segs.forEach((seg) => {
                 const coords = seg.coordinates || [];
@@ -55,22 +50,6 @@ export function initOperatorFleetMap(options = {}) {
         applyFocusTrail(map, FOCUS_SRC, focused?.detailed_geometry || null, focusHubMarkers);
     };
 
-    const renderCard = (ent) => {
-        const card = document.getElementById('fleetTelemetryCard');
-        if (!card || !ent) return;
-        card.classList.remove('d-none');
-        const setTxt = (id, v) => { const n = document.getElementById(id); if (n) n.textContent = v; };
-        setTxt('ftCardTitle', ent.title || '—');
-        setTxt('ftCardMode', ent.mode || 'SEA');
-        setTxt('ftCardRoute', ent.route || '—');
-        setTxt('ftCardSpeed', `${Number(ent.speed || 0).toFixed(1)}${ent.mode === 'TRUCK' ? ' km/h' : ' kts'}`);
-        setTxt('ftCardHeading', formatHeading(ent.heading || 0));
-        setTxt('ftCardCoords', `${Number(ent.lat).toFixed(4)}, ${Number(ent.lng).toFixed(4)}`);
-        setTxt('ftCardProgress', `${Math.max(0, Math.min(100, Number(ent.progress_pct || 0)))}%`);
-        const detailBtn = document.getElementById('ftOpenDetailBtn');
-        if (detailBtn) detailBtn.href = ent.detail_url || '#';
-    };
-
     const syncSidebarSelection = (scroll = false) => {
         document.querySelectorAll('[data-fleet-item]').forEach((el) => {
             const on = focusedKey && el.dataset.key === focusedKey;
@@ -84,41 +63,48 @@ export function initOperatorFleetMap(options = {}) {
     const focusEntity = (key, scrollSidebar = false) => {
         if (!key || !byKey.has(key)) {
             focusedKey = null;
-            document.getElementById('fleetTelemetryCard')?.classList.add('d-none');
+            if (exitFocus) exitFocus.hidden = true;
+            Object.values(markers).forEach(({ marker }) => { if (marker.getPopup()?.isOpen()) marker.togglePopup(); });
+            setMapDimensionMode(map, mapEl, '3d');
+            if (!bounds.isEmpty()) map.fitBounds(bounds, { padding: 48, maxZoom: 7, duration: 500 });
             syncSidebarSelection(false);
             syncOverviewAndFocus();
             return;
         }
         focusedKey = key;
+        if (exitFocus) exitFocus.hidden = false;
         const ent = byKey.get(key);
-        renderCard(ent);
+        setMapDimensionMode(map, mapEl, '2d');
         syncSidebarSelection(scrollSidebar);
         syncOverviewAndFocus();
+        Object.entries(markers).forEach(([id, entry]) => {
+            if (id !== key && entry.marker.getPopup()?.isOpen()) entry.marker.togglePopup();
+        });
         const fBounds = new maplibregl.LngLatBounds();
         (ent.detailed_geometry?.segments || []).forEach((s) => (s.coordinates || []).forEach((c) => fBounds.extend(c)));
         if (!fBounds.isEmpty()) map.fitBounds(fBounds, { padding: 56, maxZoom: 9, duration: 500 });
-        else map.flyTo({ center: [Number(ent.lng), Number(ent.lat)], zoom: 6.8, pitch: 35, duration: 500 });
+        else map.flyTo({ center: [Number(ent.lng), Number(ent.lat)], zoom: 6.8, pitch: 0, duration: 500 });
     };
 
-    const upsertMarker = (key, lat, lng, mode, heading, title, subtitle) => {
+    const upsertMarker = (entity) => {
+        const { key, lat, lng, mode, heading } = entity;
         if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) return;
         const lngLat = [Number(lng), Number(lat)];
         if (markers[key]) {
             smoothMoveMarker(markers[key].marker, lngLat, Number(heading || 0), 850);
             markers[key].lngLat = lngLat;
-            if (lockFollow && focusedKey === key) map.easeTo({ center: lngLat, duration: 250 });
+            markers[key].updatePopup(entity);
             return;
         }
         const marker = createVehicleMarker(map, lngLat, mode || 'SEA', Number(heading || 0));
-        marker.setPopup(new maplibregl.Popup({ offset: 14 }).setHTML(buildStandardPopup({ title: String(title || 'Fleet'), subtitle: String(subtitle || ''), meta: `Mode: ${mode}` })));
         marker.getElement()?.addEventListener('click', () => focusEntity(key, true));
-        markers[key] = { marker, mode: normalizeMode(mode), lngLat };
+        markers[key] = { marker, mode: normalizeMode(mode), lngLat, updatePopup: bindVehiclePopup(marker, entity) };
     };
 
     entities.forEach((ent) => {
         bounds.extend([Number(ent.lng), Number(ent.lat)]);
         (ent.overview_geometry?.segments || []).forEach((s) => (s.coordinates || []).forEach((c) => bounds.extend(c)));
-        upsertMarker(ent.key, ent.lat, ent.lng, ent.mode, ent.heading, ent.title, ent.subtitle || ent.route);
+        upsertMarker(ent);
     });
 
     map.on('load', () => {
@@ -139,7 +125,7 @@ export function initOperatorFleetMap(options = {}) {
             activeFilter = btn.dataset.fleetModeFilter || 'ALL';
             document.querySelectorAll('[data-fleet-mode-filter]').forEach((b) => {
                 const on = b.dataset.fleetModeFilter === activeFilter;
-                b.className = `min-h-[40px] rounded-lg border px-3 text-xs font-semibold cursor-pointer transition ${on ? 'border-cyan-glow bg-cyan-glow/15 text-cyan-glow' : 'border-border-hairline bg-surface-2 text-ink-secondary'}`;
+                b.className = `min-h-[44px] rounded-lg border px-3 text-xs font-semibold cursor-pointer transition ${on ? 'border-cyan-glow bg-cyan-glow/15 text-cyan-glow' : 'border-border-hairline bg-surface-2 text-ink-secondary'}`;
             });
             document.querySelectorAll('[data-fleet-item]').forEach((el) => el.classList.toggle('hidden', activeFilter !== 'ALL' && el.dataset.mode !== activeFilter));
             Object.values(markers).forEach((entry) => {
@@ -150,37 +136,31 @@ export function initOperatorFleetMap(options = {}) {
         });
     });
 
-    document.getElementById('ftLockFollowBtn')?.addEventListener('click', function () {
-        lockFollow = !lockFollow;
-        this.textContent = lockFollow ? 'Following' : 'Lock Follow';
-        this.classList.toggle('is-active', lockFollow);
-    });
-    document.getElementById('ftExitFocusBtn')?.addEventListener('click', () => focusEntity(null));
+    exitFocus?.addEventListener('click', () => focusEntity(null));
 
     const openSocket = typeof options.connectFleetSocket === 'function' ? options.connectFleetSocket : connectFleetSocket;
-    openSocket({
+    const disconnect = openSocket({
         pusherKey: options.pusherKey || '',
         pusherHost: options.pusherHost || '',
         pusherPort: options.pusherPort || '6001',
-        statusBadgeEl: document.getElementById('fleetStreamStatusBadge'),
         pollIntervalMs: 2500,
         onEvent(data) {
             const key = `booking_${data.cargo_booking_id || data.leg_id || 'live'}`;
             const ent = byKey.get(key);
-            if (ent) {
-                ent.lat = Number(data.latitude ?? ent.lat);
-                ent.lng = Number(data.longitude ?? ent.lng);
-                ent.heading = Number(data.heading_degrees ?? ent.heading);
-                ent.speed = Number(data.speed_knots ?? ent.speed);
-                ent.mode = normalizeMode(data.transport_mode || ent.mode);
-                ent.progress_pct = data.fraction !== undefined ? Math.round(Number(data.fraction) * 100) : ent.progress_pct;
-                if (focusedKey === key) renderCard(ent);
-            }
-            upsertMarker(key, data.latitude, data.longitude, data.transport_mode || 'SEA', data.heading_degrees || 0, data.carrier_name || 'FastCargo', `${data.corridor || ''} · ${data.status || 'IN_TRANSIT'}`);
+            if (!ent) return;
+            ent.lat = Number(data.latitude ?? ent.lat);
+            ent.lng = Number(data.longitude ?? ent.lng);
+            ent.heading = Number(data.heading_degrees ?? ent.heading);
+            ent.speed = data.speed_knots ?? ent.speed;
+            ent.carrier_name = data.carrier_name || ent.carrier_name;
+            ent.status = data.status || ent.status;
+            ent.mode = normalizeMode(data.transport_mode || ent.mode);
+            ent.progress_pct = data.fraction !== undefined ? Math.round(Number(data.fraction) * 100) : ent.progress_pct;
+            upsertMarker(ent);
         },
     });
 
-    window.addEventListener('resize', () => map.resize());
+    map.once('remove', () => disconnect?.());
     return map;
 }
 

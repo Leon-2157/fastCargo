@@ -4,6 +4,7 @@
     let selectedBookingId = null;
     const markersByBooking = {};
     const boundsByBooking = {};
+    const popupUpdates = {};
     let map = null;
     let maplibregl = null;
     let icons = null;
@@ -20,7 +21,9 @@
       if (!map || !layersReady) return;
       const filterExpr = selectedBookingId ? ['==', ['get', 'bookingId'], selectedBookingId] : null;
       ['fc-trk-sea', 'fc-trk-air', 'fc-trk-truck', 'fc-trk-pins'].forEach(function (layerId) {
-        if (map.getLayer(layerId)) map.setFilter(layerId, filterExpr);
+        const mode = { 'fc-trk-sea': 'SEA', 'fc-trk-air': 'AIR', 'fc-trk-truck': 'TRUCK' }[layerId];
+        const modeFilter = mode ? ['==', ['get', 'mode'], mode] : null;
+        if (map.getLayer(layerId)) map.setFilter(layerId, filterExpr && modeFilter ? ['all', filterExpr, modeFilter] : filterExpr || modeFilter);
       });
     }
 
@@ -37,6 +40,7 @@
 
     function showAllShipments() {
       selectedBookingId = null;
+      if (map) window.FastCargoMapsCore.setMapDimensionMode(map, map.getContainer(), '3d');
       applyFilterToMap();
       Object.values(markersByBooking).forEach(function (marker) {
         marker.getElement()?.classList.remove('d-none');
@@ -56,9 +60,11 @@
         return;
       }
       selectedBookingId = bookingId;
+      if (map) window.FastCargoMapsCore.setMapDimensionMode(map, map.getContainer(), '2d');
       applyFilterToMap();
 
       Object.entries(markersByBooking).forEach(function (entry) {
+        if (entry[0] !== bookingId && entry[1].getPopup()?.isOpen()) entry[1].togglePopup();
         entry[1].getElement()?.classList.toggle('d-none', entry[0] !== bookingId);
       });
       document.querySelectorAll('[data-shipment-card]').forEach(function (el) {
@@ -71,10 +77,7 @@
       if (banner && activeItem) banner.textContent = 'Focused: ' + activeItem.tracking_number;
 
       fitLngLatBounds(boundsByBooking[bookingId], 11);
-      const focusedMarker = markersByBooking[bookingId];
-      if (focusedMarker && !focusedMarker.getPopup()?.isOpen()) {
-        focusedMarker.togglePopup();
-      }
+
     };
 
     function initCustomerFleetGlobe() {
@@ -84,20 +87,24 @@
 
       maplibregl = core.maplibregl;
       allBounds = new maplibregl.LngLatBounds();
-      map = core.createGlobeMap('trackingMap', { center: [107.0, -1.5], zoom: 4.5, pitch: 20 });
+      map = core.createGlobeMap(document.getElementById('trackingMap'), { center: [107.0, -1.5], zoom: 4.5, pitch: 20 });
 
       shipments.forEach(function (s) {
         const localBounds = new maplibregl.LngLatBounds();
         if (Array.isArray(s.segments) && s.segments.length > 0) {
           s.segments.forEach(function (seg) {
-            if (!Array.isArray(seg.from) || !Array.isArray(seg.to)) return;
-            const fromLl = toLngLat(seg.from);
-            const toLl = toLngLat(seg.to);
+            const coords = seg.coordinates || [];
+            if (coords.length < 2) return;
             allRoutesGeo.features.push({
               type: 'Feature',
-              properties: { bookingId: s.id, mode: icons ? icons.normalizeMode(seg.mode) : 'SEA' },
-              geometry: { type: 'LineString', coordinates: [fromLl, toLl] }
+              properties: { bookingId: s.id, mode: icons ? icons.normalizeMode(seg.transport_mode) : 'SEA' },
+              geometry: { type: 'LineString', coordinates: coords }
             });
+            coords.forEach(function (point) {
+              localBounds.extend(point);
+              allBounds.extend(point);
+            });
+          });
             localBounds.extend(fromLl).extend(toLl);
             allBounds.extend(fromLl).extend(toLl);
           });
@@ -134,19 +141,11 @@
         allBounds.extend(posLl);
         boundsByBooking[s.id] = localBounds;
 
-        const popupHtml = core.buildStandardPopup({
-          title: s.tracking_number,
-          subtitle: s.origin_code + ' -> ' + s.dest_code,
-          status: String(s.cargo_status || '').replace(/_/g, ' '),
-          meta: 'Mode: ' + (s.transport_mode || 'SEA'),
-          detail_url: s.detail_url,
-          detail_label: 'Open Telemetry'
+        const marker = icons.createVehicleMarker(map, posLl, s.transport_mode || 'SEA', s.heading || 0);
+        popupUpdates[s.id] = icons.bindVehiclePopup(marker, { ...s, route: s.route_label, latitude: posLl[1], longitude: posLl[0] });
+        marker.getElement().addEventListener('click', function () {
+          if (selectedBookingId !== s.id) window.selectShipment(s.id);
         });
-
-        const marker = icons
-          ? icons.createVehicleMarker(map, posLl, s.transport_mode || 'SEA', s.heading || 0)
-          : new maplibregl.Marker().setLngLat(posLl).addTo(map);
-        marker.setPopup(new maplibregl.Popup({ offset: 14 }).setHTML(popupHtml));
         markersByBooking[s.id] = marker;
       });
 
@@ -180,6 +179,7 @@
             if (marker && icons && Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lng))) {
               icons.smoothMoveMarker(marker, [Number(item.lng), Number(item.lat)], Number(item.heading || 0), 850);
             }
+            popupUpdates[bId]?.(item);
             const statusEl = document.querySelector('[data-list-status="' + bId + '"]');
             if (statusEl && item.status) {
               statusEl.textContent = String(item.status).replace(/_/g, ' ');
@@ -193,13 +193,13 @@
           pusherKey: @json((string) config('broadcasting.connections.pusher.key', '')),
           pusherHost: @json((string) config('broadcasting.connections.pusher.options.host', '')),
           pusherPort: @json((string) config('broadcasting.connections.pusher.options.port', '6001')),
-          statusBadgeEl: document.getElementById('customerTrackingStreamBadge'),
           pollFn: pollCustomerActiveTelemetry,
           pollIntervalMs: 2500,
           onEvent: function (data) {
             const bId = String(data.cargo_booking_id || '');
             const marker = markersByBooking[bId];
             if (!marker || !Number.isFinite(Number(data.latitude)) || !Number.isFinite(Number(data.longitude))) return;
+            popupUpdates[bId]?.(data);
             icons.smoothMoveMarker(marker, [Number(data.longitude), Number(data.latitude)], Number(data.heading_degrees || 0), 850);
           }
         });

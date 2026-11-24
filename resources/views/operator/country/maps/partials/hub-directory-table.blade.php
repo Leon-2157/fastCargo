@@ -1,6 +1,6 @@
 <x-ui.card
   id="hub-directory-panel"
-  title="{{ $countryCode }} Hub Directory ({{ $hubs->count() }})"
+  title="{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }} Hub Directory ({{ $hubs->count() }})"
   subtitle="Approved hubs can be toggled Active / Inactive non-destructively."
   icon="globe"
   padding="p-4 sm:p-5"
@@ -76,7 +76,7 @@
           <x-ui.empty-state
             icon="globe"
             title="No hubs registered"
-            description="No hubs registered for {{ $countryCode }} yet."
+            description="No hubs registered for {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }} yet."
           />
         </td>
       </tr>

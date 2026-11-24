@@ -5,7 +5,7 @@
 @section('content')
 <div class="space-y-5 min-w-0">
   <x-layout.page-header
-    title="National Operator Profile ({{ $countryCode }})"
+    title="National Operator Profile ({{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }})"
     subtitle="Manage your Country Desk contact details and active fallback duty status."
     :badge="$profile?->is_on_duty ? 'ON DUTY' : 'OFF DUTY'"
     :badge-tone="$profile?->is_on_duty ? 'emerald' : 'slate'"
@@ -72,7 +72,7 @@
           </div>
           <div class="fc-surface-elevated p-3.5 flex items-center justify-between gap-2">
             <dt class="text-ink-muted">Country Code</dt>
-            <dd><x-ui.badge tone="indigo" size="xs" class="font-mono">{{ $countryCode }}</x-ui.badge></dd>
+            <dd><x-ui.badge tone="indigo" size="xs" class="font-mono">{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }}</x-ui.badge></dd>
           </div>
           <div class="fc-surface-elevated p-3.5 flex items-center justify-between gap-2">
             <dt class="text-ink-muted">Duty Status</dt>

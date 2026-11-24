@@ -12,7 +12,7 @@
   $gatewayCountryCodes = collect($aseanGateways)->pluck('country')->filter()->unique()->values();
 @endphp
 
-{{-- Ambient Non-Interactive 3D Earth Globe & Deep Space Parallax Starfield Backdrop --}}
+{{-- Ambient landing backdrop --}}
 <div class="pointer-events-none fixed inset-0 top-[68px] z-0 overflow-hidden" aria-hidden="true">
   <div
     id="landingGlobeMap"
@@ -102,7 +102,7 @@
           </ul>
         </div>
 
-        <aside class="lg:col-span-5" aria-label="ASEAN 3D Globe Telemetry Legend">
+        <aside class="lg:col-span-5" aria-label="ASEAN network overview">
           <div class="fc-glass-panel fc-spacex-frame rounded-xl p-4 sm:p-5 space-y-4">
             <span class="fc-corner-tl" aria-hidden="true"></span>
             <span class="fc-corner-tr" aria-hidden="true"></span>
@@ -185,16 +185,16 @@
         <span class="fc-corner-br" aria-hidden="true"></span>
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 class="font-display text-xs sm:text-sm font-semibold uppercase tracking-wider text-ink-primary">{{ __('landing.gateways_heading', ['count' => count($aseanGateways)]) }}</h3>
-          <span class="font-mono text-xs text-ink-muted">{{ $gatewayCountryCodes->implode(' · ') ?: 'ASEAN' }}</span>
+          <span class="font-mono text-xs text-ink-muted">{{ $gatewayCountryCodes->map(fn ($code) => app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($code))->filter()->implode(' · ') ?: 'ASEAN' }}</span>
         </div>
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5">
           @foreach($aseanGateways as $gw)
             <div class="fc-surface-elevated p-2.5 space-y-0.5 min-w-0">
               <div class="flex items-center justify-between gap-1">
                 <span class="font-mono text-xs font-bold text-cyan-glow">{{ $gw['code'] }}</span>
-                <span class="font-mono text-[10px] text-ink-muted">{{ $gw['country'] }}</span>
+                <span class="font-mono text-[10px] text-ink-muted">{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($gw['country']) }}</span>
               </div>
-              <div class="text-xs font-semibold text-ink-primary truncate">{{ $gw['city'] }}</div>
+              <div class="text-xs font-semibold text-ink-primary truncate">{{ $gw['city'] }} - {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($gw['country']) }}</div>
               <div class="text-[11px] text-ink-muted truncate">{{ $gw['hub'] }}</div>
               <div class="font-mono text-[10px] text-emerald-glow">{{ $gw['modes'] }}</div>
             </div>
@@ -240,7 +240,9 @@
             <x-ui.input id="operator_phone" name="phone" label="Direct Phone / WhatsApp Number" :value="old('phone')" :error="$errors->first('phone')" placeholder="+628123456789" autocomplete="tel" required />
             <x-ui.input id="operator_hub_name" name="hub_name" label="Hub / Organization Name" :value="old('hub_name')" :error="$errors->first('hub_name')" placeholder="PT Nusantara Logistik Hub" autocomplete="organization" required />
           </div>
-          <x-ui.input id="operator_city" name="city" label="Operating City & Country" :value="old('city')" :error="$errors->first('city')" placeholder="Batam / Riau Islands, Indonesia" autocomplete="address-level2" required />
+          <x-ui.input id="operator_city" name="city" label="Operating City & Country" :value="old('city')" :error="$errors->first('city')" placeholder="Batam / Riau Islands, Indonesia" autocomplete="off" list="operator_cities" required />
+          <input id="operator_country_code" type="hidden" name="country_code" value="{{ old('country_code') }}">
+          <datalist id="operator_cities"></datalist>
 
           <div class="pt-1 space-y-1.5 text-center">
             <x-ui.button type="submit" variant="primary" size="lg" class="w-full">{{ __('landing.submit_application') }}</x-ui.button>
@@ -261,4 +263,5 @@
 @push('scripts')
   @include('landing.partials.deck-script')
   @include('landing.partials.estimator-script')
+  @include('landing.partials.operator-city-autocomplete')
 @endpush

@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>@yield('title', __('landing.title'))</title>
   <meta name="description" content="FastCargo is the modern freight & multi-modal logistics operating system across 10 ASEAN countries. Multi-currency, escrow settlement, and real-time fleet telemetry.">
   <meta name="theme-color" content="#050811">
@@ -13,6 +14,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="FastCargo">
 
+  <script>window.__fcCountryStates = @js(app(\App\Modules\Shared\Services\ActiveServiceCountryService::class)->mapCountryStatesPayload());</script>
   @vite(['resources/css/app.css', 'resources/js/app.js'])
   <link rel="stylesheet" href="/assets/vendor/fontawesome/css/all.min.css">
   @stack('styles')

@@ -56,7 +56,7 @@
           >
             <option value="">All Countries ({{ $countryCodes->count() }})</option>
             @foreach($countryCodes as $cc)
-              <option value="{{ $cc }}" @selected($selectedCountry === $cc)>{{ $cc }}</option>
+              <option value="{{ $cc }}" @selected($selectedCountry === $cc)>{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($cc) }}</option>
             @endforeach
           </select>
           @if($selectedCountry)

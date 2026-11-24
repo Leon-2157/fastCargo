@@ -21,7 +21,6 @@
           <h1 class="font-display text-lg sm:text-xl font-semibold tracking-tight text-ink-primary">
             Routes &amp; Cargo Map
           </h1>
-          <x-ui.badge status="live" size="xs" pulse>3D SATELLITE</x-ui.badge>
         </div>
         <p class="mt-0.5 text-xs text-ink-secondary">
           Live cross-border cargo corridors and on-duty Hub Officer station markers.

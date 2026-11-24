@@ -166,6 +166,8 @@ export function attachSpaceStarfield(map, container) {
     const cleanup = () => {
         if (rafId) cancelAnimationFrame(rafId);
         if (resizeObserver) resizeObserver.disconnect();
+        map.off?.('move', syncCameraParallax);
+        map.off?.('remove', cleanup);
         canvas.remove();
     };
 
@@ -200,6 +202,7 @@ export function attachTrackpadControls(map, container) {
         event.stopPropagation();
 
         if (typeof map.panBy === 'function') {
+            map.fire('fc-user-pan');
             map.panBy([dx, dy], { animate: false });
         }
     };

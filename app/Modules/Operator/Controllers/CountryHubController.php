@@ -6,6 +6,7 @@ use App\Modules\Shared\Models\AdmOperatorInvitation;
 use App\Modules\Shared\Models\OpsOperatorProfile;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Services\AuditLogService;
+use App\Modules\Shared\Services\Geo\IslandReachabilityService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -39,6 +40,10 @@ class CountryHubController extends Controller
             if ($relId && Port::where('id', $relId)->where('country_code', $countryCode)->doesntExist()) {
                 return back()->withErrors([$relField => "Referenced hub {$relId} does not belong to country {$countryCode}."])->withInput();
             }
+        }
+
+        if (app(IslandReachabilityService::class)->locateCountry((float) $validated['latitude'], (float) $validated['longitude']) !== $countryCode) {
+            return back()->withErrors(['latitude' => 'Choose a land location in your operating country.'])->withInput();
         }
 
         $hubId = strtoupper(trim($validated['id']));

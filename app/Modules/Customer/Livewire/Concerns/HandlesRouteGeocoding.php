@@ -12,32 +12,35 @@ use Throwable;
 
 trait HandlesRouteGeocoding
 {
-    public function setOriginCoordinates(float $lat, float $lng, string $address = '', ?string $countryCode = null): void
+    public function setOriginCoordinates(float $lat, float $lng, string $address = '', ?string $countryCode = null): bool
     {
         $this->assignPinCoordinates('origin', $lat, $lng, $address, $countryCode);
+
+        return true;
     }
 
-    public function setDestinationCoordinates(float $lat, float $lng, string $address = '', ?string $countryCode = null): void
+    public function setDestinationCoordinates(float $lat, float $lng, string $address = '', ?string $countryCode = null): bool
     {
         $this->assignPinCoordinates('destination', $lat, $lng, $address, $countryCode);
+
+        return true;
     }
 
     public function updatedOriginPortId(): void
     {
         $this->syncPortCoordinates('origin');
-        $this->recalculateSummary();
-        $this->dispatchPreviewUpdate();
+        $this->resetRouteSelection();
     }
 
     public function updatedDestinationPortId(): void
     {
         $this->syncPortCoordinates('destination');
-        $this->recalculateSummary();
-        $this->dispatchPreviewUpdate();
+        $this->resetRouteSelection();
     }
 
     public function updatedServiceTier(): void
     {
+        $this->resetErrorBag('serviceTier');
         $this->recalculateSummary();
         $this->dispatchPreviewUpdate();
     }
@@ -57,7 +60,7 @@ trait HandlesRouteGeocoding
     {
         $activePortIds = Port::serviceable()->pluck('id')->all();
 
-        if (count($activePortIds) < 2) {
+        if ($activePortIds === []) {
             throw ValidationException::withMessages([
                 'originPortId' => 'Both Origin and Destination hubs must have active operational coverage before a booking can be placed.',
             ]);
@@ -185,43 +188,40 @@ trait HandlesRouteGeocoding
         $this->dispatch('wizard-route-preview-updated', $this->buildPreviewPayload());
     }
 
-    public static function estimateTransitDays(string $scope, string $tier): int
+    public function clearRouteAddress(string $target): void
     {
-        return match ($scope) {
-            'SAME_HUB' => 1,
-            'SAME_PROVINCE' => $tier === OpsCargoBooking::SERVICE_TIER_EXPRESS ? 1 : 2,
-            'INTER_PROVINCE_DOMESTIC' => $tier === OpsCargoBooking::SERVICE_TIER_EXPRESS ? 1 : 3,
-            default => $tier === OpsCargoBooking::SERVICE_TIER_EXPRESS ? 2 : 5,
+        match ($target) {
+            'origin' => [$this->originPortId, $this->originLat, $this->originLng, $this->originCountry,
+                $this->originAddress, $this->originHubDistanceKm, $this->originExceedsRadius] = [null, null, null, null, '', 0.0, false],
+            'dest' => [$this->destinationPortId, $this->destinationLat, $this->destinationLng, $this->destinationCountry,
+                $this->destinationAddress, $this->destinationHubDistanceKm, $this->destinationExceedsRadius] = [null, null, null, null, '', 0.0, false],
+            default => throw ValidationException::withMessages(['serviceTier' => 'Invalid address target.']),
         };
+
+        $this->resetRouteSelection();
     }
 
-    protected function resolveCurrentScope(): string
+    private function resetRouteSelection(): void
     {
-        $originHub = $this->originPortId ? Port::find($this->originPortId) : null;
-        $destHub = $this->destinationPortId ? Port::find($this->destinationPortId) : null;
-        if (! $originHub || ! $destHub) {
-            return 'CROSS_BORDER';
-        }
-        if ($originHub->id === $destHub->id) {
-            return 'SAME_HUB';
-        }
-        if ($originHub->country_code !== $destHub->country_code) {
-            return 'CROSS_BORDER';
-        }
-
-        return strcasecmp((string) $originHub->city, (string) $destHub->city) === 0
-            ? 'SAME_PROVINCE'
-            : 'INTER_PROVINCE_DOMESTIC';
+        $this->serviceTier = '';
+        $this->resetErrorBag(['serviceTier', 'originPortId', 'destinationPortId']);
+        $this->recalculateSummary();
+        $this->dispatchPreviewUpdate();
     }
 
     private function assignPinCoordinates(string $target, float $lat, float $lng, string $address, ?string $countryCode): void
     {
-        $match = app(RoutingEngineService::class)->resolveNearestHub($lat, $lng, $countryCode);
+        $match = app(RoutingEngineService::class)->resolveNearestHub($lat, $lng, $countryCode, $target === 'dest');
         $trimmedAddress = trim($address);
+        $lat = round($lat, 6);
+        $lng = round($lng, 6);
+        [$previousLat, $previousLng, $previousHub] = $target === 'origin'
+            ? [$this->originLat, $this->originLng, $this->originPortId]
+            : [$this->destinationLat, $this->destinationLng, $this->destinationPortId];
 
         if ($target === 'origin') {
-            $this->originLat = round($lat, 6);
-            $this->originLng = round($lng, 6);
+            $this->originLat = $lat;
+            $this->originLng = $lng;
             if ($trimmedAddress !== '') {
                 $this->originAddress = $trimmedAddress;
             }
@@ -230,8 +230,8 @@ trait HandlesRouteGeocoding
             $this->originHubDistanceKm = $match['distance_km'];
             $this->originExceedsRadius = $match['exceeds_radius'];
         } else {
-            $this->destinationLat = round($lat, 6);
-            $this->destinationLng = round($lng, 6);
+            $this->destinationLat = $lat;
+            $this->destinationLng = $lng;
             if ($trimmedAddress !== '') {
                 $this->destinationAddress = $trimmedAddress;
             }
@@ -241,7 +241,8 @@ trait HandlesRouteGeocoding
             $this->destinationExceedsRadius = $match['exceeds_radius'];
         }
 
-        $this->recalculateSummary();
-        $this->dispatchPreviewUpdate();
+        if ($previousLat !== $lat || $previousLng !== $lng || $previousHub !== $match['hub']->id) {
+            $this->resetRouteSelection();
+        }
     }
 }

@@ -4,6 +4,7 @@
 @import './components/surfaces.css' layer(components);
 @import './components/forms-tables.css' layer(components);
 @import './maps/globe-hud.css' layer(components);
+@import './maps/route-maps.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';

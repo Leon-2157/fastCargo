@@ -36,6 +36,7 @@ class OpsCargoBooking extends Model
         'recipient_phone',
         'total_weight_kg',
         'total_volume_cbm',
+        'total_distance_km',
         'declared_goods_value',
         'currency',
         'cargo_status',
@@ -47,6 +48,7 @@ class OpsCargoBooking extends Model
     protected function casts(): array
     {
         return [
+            'total_distance_km' => 'decimal:2',
             'delivery_slot_confirmed_at' => 'datetime',
             'delivery_preference_sent_at' => 'datetime',
             'total_weight_kg' => 'decimal:2',

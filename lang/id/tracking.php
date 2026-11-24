@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'weather_unavailable' => 'Data cuaca tidak tersedia',
     'public_portal' => 'Portal Publik FastCargo',
     'shipment_prefix' => 'Pengiriman',
     'international_waybill' => 'Resi Internasional',

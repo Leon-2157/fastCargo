@@ -70,6 +70,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">
         <div class="lg:col-span-8 space-y-5 min-w-0">
             @include('operator.cargo_bookings.partials.specifications-and-packing')
+            <x-maps.corridor-map map-id="operatorBookingMap" title="Shipment Route &amp; Live Position" :initial-status="$booking->cargo_status" />
             @include('operator.cargo_bookings.partials.legs-and-milestones')
         <x-warehouse.dwell-time :booking="$booking" />
             <x-customs.documents :booking="$booking" operator />
@@ -83,3 +84,10 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+  @include('components.maps.corridor-map-init', [
+      'mapElementId' => 'operatorBookingMap',
+      'pollUrl' => route('operator.bookings.live', $booking->id, false),
+  ])
+@endpush

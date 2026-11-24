@@ -39,7 +39,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-1 px-3.5 py-2.5">
                 <span class="text-ink-muted font-medium">Corridor</span>
                 <span class="sm:col-span-2 font-mono text-ink-primary">
-                    {{ $booking->origin_hub_id }} &rarr; {{ $booking->destination_hub_id }} ({{ $booking->service_tier }} &middot; {{ $booking->shipmentLegs->count() }} Legs)
+                    {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($booking->originHub) }} &rarr; {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($booking->destinationHub) }} ({{ $booking->service_tier }} &middot; {{ $booking->shipmentLegs->count() }} Legs)
                 </span>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-1 px-3.5 py-2.5">
@@ -58,8 +58,12 @@
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-1 px-3.5 py-2.5">
                 <span class="text-ink-muted font-medium">Estimated Transit</span>
-                <span class="sm:col-span-2 font-mono text-ink-primary">{{ $transitDays }} Business Days</span>
+                <span class="sm:col-span-2 font-mono text-ink-primary">{{ trans_choice('booking.tier_eta', $transitDays, ['days' => $transitDays]) }}</span>
             </div>
+            @if ($booking->total_distance_km !== null)
+                <p class="text-xs text-ink-primary">{{ __('booking.total_distance', ['km' => number_format((float) $booking->total_distance_km, 2)]) }}</p>
+                <p class="text-xs text-ink-secondary">{{ $booking->shipmentLegs->filter(fn ($leg) => $leg->distance_km !== null)->map(fn ($leg) => number_format((float) $leg->distance_km, 2).' km')->implode(' · ') }}</p>
+            @endif
         </div>
 
         <div class="flex flex-wrap items-center justify-end gap-2.5 pt-1">

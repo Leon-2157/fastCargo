@@ -1,6 +1,6 @@
 <x-ui.card
   id="propose-hub-panel"
-  title="Propose New Hub in {{ $countryCode }}"
+  title="Propose New Hub in {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }}"
   subtitle="Requires Central Admin approval before serviceable activation."
   icon="map"
   class="bg-surface-1/90 backdrop-blur-xl"
@@ -11,6 +11,7 @@
 
   <div class="space-y-4">
     <x-maps.coordinate-picker
+      :jurisdiction-country="$countryCode"
       id="proposeHubMapPicker"
       lat-input-id="propose_hub_lat"
       lng-input-id="propose_hub_lng"
@@ -19,7 +20,7 @@
       :center-lng="$countryCenter['lng']"
       :center-zoom="$countryCenter['zoom']"
       height-class="min-h-[280px]"
-      hint="Click on the 3D satellite globe or drag the cyan pin to position the hub and preview its service radius."
+      hint="Click on the map or drag the cyan pin to position the hub and preview its service radius."
     />
 
     <form method="POST" action="{{ route('operator.country.hubs.propose') }}" class="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
@@ -129,7 +130,7 @@
       </div>
 
       <div class="sm:col-span-6 min-w-0">
-        <label for="propose_sea_gw" class="fc-label">Sea Gateway in {{ $countryCode }}</label>
+        <label for="propose_sea_gw" class="fc-label">Sea Gateway in {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }}</label>
         <select id="propose_sea_gw" name="parent_sea_gateway_id" class="fc-select min-h-[44px] text-xs">
           <option value="">Optional</option>
           @foreach($gateways as $gw)
@@ -139,7 +140,7 @@
       </div>
 
       <div class="sm:col-span-6 min-w-0">
-        <label for="propose_air_gw" class="fc-label">Air Gateway in {{ $countryCode }}</label>
+        <label for="propose_air_gw" class="fc-label">Air Gateway in {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }}</label>
         <select id="propose_air_gw" name="parent_air_gateway_id" class="fc-select min-h-[44px] text-xs">
           <option value="">Optional</option>
           @foreach($gateways as $gw)
@@ -149,7 +150,7 @@
       </div>
 
       <div class="sm:col-span-6 min-w-0">
-        <label for="propose_land_gw" class="fc-label">Land Gateway in {{ $countryCode }}</label>
+        <label for="propose_land_gw" class="fc-label">Land Gateway in {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }}</label>
         <select id="propose_land_gw" name="parent_land_gateway_id" class="fc-select min-h-[44px] text-xs">
           <option value="">Optional</option>
           @foreach($gateways as $gw)

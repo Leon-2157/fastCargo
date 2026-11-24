@@ -33,7 +33,7 @@
         </td>
         <td>
           <div class="flex flex-wrap items-center gap-1.5">
-            <x-ui.badge tone="slate" size="xs" class="font-mono">{{ $hub->country_code }}</x-ui.badge>
+            <x-ui.badge tone="slate" size="xs" class="font-mono">{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($hub->country_code) }}</x-ui.badge>
             <x-ui.badge tone="indigo" size="xs">{{ $hub->hub_tier }}</x-ui.badge>
           </div>
         </td>
@@ -44,7 +44,7 @@
           @if($pjhNames->isNotEmpty())
             <span class="text-ink-primary">{{ $pjhNames->implode(', ') }}</span>
           @else
-            <span class="text-ink-muted">Fallback to {{ $hub->country_code }} ON</span>
+            <span class="text-ink-muted">Fallback to {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($hub->country_code) }} ON</span>
           @endif
         </td>
         <td>

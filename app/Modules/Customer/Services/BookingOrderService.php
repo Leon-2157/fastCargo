@@ -38,11 +38,12 @@ class BookingOrderService
             $this->compliance->assertAllowed($this->compliance->screen(
                 $cargo['hs_code'], array_column($items, 'item_name'), array_column($plan['legs'], 'transport_mode'), $to->country_code,
             ));
-            $route = $from->id !== $to->id ? $this->findRoute($from, $to, $plan, $transitDays) : null;
+            $route = $from->id !== $to->id ? $this->findRoute($from, $to, $plan, $plan['transit_days'] ?? $transitDays) : null;
             $booking = OpsCargoBooking::create([
                 ...$cargo,
                 'tracking_number' => 'RPN-'.date('Ymd').'-'.Str::upper(Str::random(4)),
                 'shipper_id' => $user->id,
+                'total_distance_km' => $plan['total_distance_km'] ?? null,
                 'route_id' => $route?->id,
                 'booking_type' => 'RETAIL_LCL',
                 'service_tier' => $plan['service_tier'],

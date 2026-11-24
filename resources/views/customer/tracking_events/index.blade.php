@@ -17,15 +17,6 @@
         <span>Show All Shipments</span>
       </button>
 
-      <span
-        id="customerTrackingStreamBadge"
-        class="fc-badge fc-badge-amber min-h-[44px] px-3"
-        role="status"
-        aria-live="polite"
-      >
-        <span class="h-2 w-2 rounded-full bg-amber-glow" aria-hidden="true"></span>
-        <span>Reconnecting Telemetry Stream...</span>
-      </span>
     </x-slot:actions>
   </x-layout.page-header>
 
@@ -116,7 +107,7 @@
           id="trackingMap"
           class="fc-globe-canvas w-full min-h-[380px] sm:min-h-[480px] lg:min-h-[600px]"
           tabindex="0"
-          aria-label="Active shipments 3D satellite globe"
+          aria-label="Active shipments map"
         ></div>
       </x-ui.card>
     </div>

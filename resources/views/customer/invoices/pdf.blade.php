@@ -80,12 +80,20 @@
         <div><strong>Payment Due Date:</strong> {{ \Carbon\Carbon::parse($invoice->due_date)->format('d F Y') }}</div>
         @if($invoice->booking)
           @php
-            $pdfOriginId = $invoice->booking->route?->origin_port_id ?? $invoice->booking->origin_hub_id ?? '-';
-            $pdfDestId = $invoice->booking->route?->destination_port_id ?? $invoice->booking->destination_hub_id ?? '-';
+            $pdfOriginId = app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($invoice->booking->originHub ?? $invoice->booking->route?->originPort) ?: '—';
+            $pdfDestId = app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($invoice->booking->destinationHub ?? $invoice->booking->route?->destinationPort) ?: '—';
             $pdfMode = $invoice->booking->route?->transport_mode ?? ($invoice->booking->service_tier === 'EXPRESS' ? 'AIR / EXPRESS' : 'MULTI-LEG');
           @endphp
           <div style="margin-top: 4px;"><strong>Tracking Consignment:</strong> {{ $invoice->booking->tracking_number }}</div>
           <div><strong>Corridor:</strong> {{ $pdfOriginId }} &rarr; {{ $pdfDestId }} ({{ $pdfMode }})</div>
+          @if ($invoice->booking->total_distance_km !== null)
+            <div><strong>{{ __('booking.total_distance', ['km' => number_format((float) $invoice->booking->total_distance_km, 2)]) }}</strong></div>
+            @foreach ($invoice->booking->shipmentLegs as $leg)
+              @if ($leg->distance_km !== null)
+                <div>{{ $leg->sequence_order }}. {{ str_replace('_', ' ', $leg->leg_type) }} · {{ number_format((float) $leg->distance_km, 2) }} km</div>
+              @endif
+            @endforeach
+          @endif
           <div><strong>Total Load:</strong> {{ number_format($invoice->booking->total_weight_kg, 1) }} KG / {{ number_format($invoice->booking->total_volume_cbm, 3) }} CBM</div>
         @endif
       </td>

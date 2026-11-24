@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Modules\Customer\Livewire\BookingWizard;
 use App\Modules\Shared\Livewire\AiChatWidget;
+use App\Modules\Shared\Services\ActiveServiceCountryService;
 use App\Modules\Shared\Services\MailSettingsService;
 use App\Modules\Shared\Services\WebsocketHttpBroadcaster;
 use Illuminate\Foundation\Auth\User;
@@ -26,6 +27,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        ActiveServiceCountryService::observeChanges();
+
         // Apply dynamic SMTP/Mail settings from database.
         MailSettingsService::apply();
 

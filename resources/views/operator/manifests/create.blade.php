@@ -38,7 +38,7 @@
                         >
                             @foreach ($ports as $port)
                                 <option value="{{ $port->id }}" @selected(old('origin_port_id') === $port->id)>
-                                    [{{ $port->id }}] {{ $port->name }} ({{ $port->city }}, {{ $port->country_code }})
+                                    [{{ $port->id }}] {{ $port->name }} ({{ $port->city }}, {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($port->country_code) }})
                                 </option>
                             @endforeach
                         </x-ui.select>
@@ -51,7 +51,7 @@
                         >
                             @foreach ($ports as $port)
                                 <option value="{{ $port->id }}" @selected(old('destination_port_id') === $port->id)>
-                                    [{{ $port->id }}] {{ $port->name }} ({{ $port->city }}, {{ $port->country_code }})
+                                    [{{ $port->id }}] {{ $port->name }} ({{ $port->city }}, {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($port->country_code) }})
                                 </option>
                             @endforeach
                         </x-ui.select>

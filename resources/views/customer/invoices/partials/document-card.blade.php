@@ -120,12 +120,30 @@
     </tr>
   </x-ui.table>
 
+  @php
+    $fxService = app(\App\Modules\Shared\Services\ExchangeRateService::class);
+    $activeDisplayCurrency = $fxService->activeCurrency();
+    $invoiceDisplayCurrency = $activeDisplayCurrency !== 'IDR'
+        ? $activeDisplayCurrency
+        : strtoupper((string) ($invoice->currency_code ?? 'IDR'));
+    $invoiceConverted = $invoiceDisplayCurrency !== 'IDR'
+        ? $fxService->convertFromIdr((float) $invoice->total_invoice_amount, $invoiceDisplayCurrency)
+        : null;
+  @endphp
+
   <div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border-strong bg-cyan-glow/10 px-4 py-3">
     <span class="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
       Grand Total Payable
     </span>
-    <span class="font-mono text-lg font-semibold text-cyan-glow tabular-nums">
-      IDR {{ number_format($invoice->total_invoice_amount, 0, ',', '.') }}
-    </span>
+    <div class="text-right">
+      <div class="font-mono text-lg font-semibold text-cyan-glow tabular-nums">
+        IDR {{ number_format($invoice->total_invoice_amount, 0, ',', '.') }}
+      </div>
+      @if ($invoiceConverted)
+        <div class="font-mono text-xs text-ink-secondary tabular-nums">
+          &approx; {{ $invoiceConverted['formatted'] }} (Settlement in IDR)
+        </div>
+      @endif
+    </div>
   </div>
 </x-ui.card>

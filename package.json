@@ -17,6 +17,7 @@
         "@laravel/multiplex": "^0.4.1"
     },
     "dependencies": {
-        "maplibre-gl": "^5.24.1"
+        "maplibre-gl": "^5.24.1",
+        "versor": "^0.2.0"
     }
 }

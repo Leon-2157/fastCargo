@@ -6,6 +6,7 @@ use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsManifest;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\Port;
+use App\Modules\Shared\Services\CountryDirectoryService;
 use App\Modules\Shared\Services\LiveTelemetryCacheService;
 use App\Modules\Shared\Services\Maps\RouteGeometryService;
 use Illuminate\Routing\Controller;
@@ -131,8 +132,9 @@ class FleetTelemetryController extends Controller
                 'kind' => 'manifest',
                 'mode' => OpsShipmentLeg::MODE_SEA,
                 'title' => $m->manifest_number,
+                'carrier_name' => $m->vessel_or_vehicle_name,
                 'subtitle' => $m->vessel_or_vehicle_name.' ('.$m->voyage_number.')',
-                'route' => $m->origin_port_id.' -> '.$m->destination_port_id,
+                'route' => app(CountryDirectoryService::class)->formatHubLabel($m->originPort).' → '.app(CountryDirectoryService::class)->formatHubLabel($m->destinationPort),
                 'status' => $m->status,
                 'lat' => $lat,
                 'lng' => $lng,
@@ -140,7 +142,7 @@ class FleetTelemetryController extends Controller
                 'speed' => (float) ($tel?->speed_knots ?? 18.5),
                 'progress_pct' => $m->status === 'ARRIVED' ? 100 : ($m->status === 'SAILING' ? 50 : 0),
                 'detail_url' => route('operator.manifests.show', $m->id, false),
-                'overview_geometry' => ['segments' => [['transport_mode' => 'SEA', 'status' => $m->status === 'SAILING' ? 'IN_TRANSIT' : 'PENDING', 'coordinates' => [[$oLng, $oLat], [$dLng, $dLat]]]]],
+                'overview_geometry' => ['segments' => [['transport_mode' => 'SEA', 'status' => $m->status === 'SAILING' ? 'IN_TRANSIT' : 'PENDING', 'coordinates' => $seaGeom['coordinates']]]],
                 'detailed_geometry' => ['segments' => [['transport_mode' => 'SEA', 'status' => $m->status === 'SAILING' ? 'IN_TRANSIT' : 'PENDING', 'coordinates' => $seaGeom['coordinates']]], 'hubs' => [['id' => $m->origin_port_id, 'name' => $m->originPort->name, 'lat' => $oLat, 'lng' => $oLng], ['id' => $m->destination_port_id, 'name' => $m->destinationPort->name, 'lat' => $dLat, 'lng' => $dLng]]],
             ];
         }
@@ -168,7 +170,7 @@ class FleetTelemetryController extends Controller
                 'mode' => $mode,
                 'title' => $b->tracking_number,
                 'subtitle' => $b->cargo_status,
-                'route' => ($orig?->id ?? '-').' -> '.($dest?->id ?? '-'),
+                'route' => app(CountryDirectoryService::class)->formatHubLabel($orig).' → '.app(CountryDirectoryService::class)->formatHubLabel($dest),
                 'status' => $b->cargo_status,
                 'lat' => $lat,
                 'lng' => $lng,

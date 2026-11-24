@@ -4,6 +4,7 @@ namespace App\Modules\Customer\Controllers;
 
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsShipmentLeg;
+use App\Modules\Shared\Services\CountryDirectoryService;
 use App\Modules\Shared\Services\LiveTelemetryCacheService;
 use App\Modules\Shared\Services\Maps\RouteGeometryService;
 use Illuminate\Http\JsonResponse;
@@ -24,7 +25,7 @@ class TrackingController extends Controller
 
         $activeShipments = OpsCargoBooking::where('shipper_id', $user->id)
             ->paidSettled()
-            ->whereNotIn('cargo_status', [OpsCargoBooking::STATUS_DELIVERED, OpsCargoBooking::STATUS_CANCELLED])
+            ->whereNotIn('cargo_status', [OpsCargoBooking::STATUS_DELIVERED, OpsCargoBooking::STATUS_CANCELLED, OpsCargoBooking::STATUS_FAILED])
             ->with([
                 'originHub',
                 'destinationHub',
@@ -61,24 +62,8 @@ class TrackingController extends Controller
                 ?? $s->route?->transport_mode
                 ?? ($s->service_tier === OpsCargoBooking::SERVICE_TIER_EXPRESS ? OpsShipmentLeg::MODE_AIR : OpsShipmentLeg::MODE_SEA);
 
-            $segments = [];
-            foreach ($s->shipmentLegs as $leg) {
-                if (! $leg->fromHub || ! $leg->toHub) {
-                    continue;
-                }
-                $from = $leg->leg_type === OpsShipmentLeg::TYPE_FIRST_MILE && $s->origin_lat && $s->origin_lng
-                    ? [(float) $s->origin_lat, (float) $s->origin_lng]
-                    : [(float) $leg->fromHub->latitude, (float) $leg->fromHub->longitude];
-                $to = $leg->leg_type === OpsShipmentLeg::TYPE_LAST_MILE && $s->destination_lat && $s->destination_lng
-                    ? [(float) $s->destination_lat, (float) $s->destination_lng]
-                    : [(float) $leg->toHub->latitude, (float) $leg->toHub->longitude];
-                $segments[] = [
-                    'from' => $from,
-                    'to' => $to,
-                    'mode' => $leg->transport_mode,
-                    'label' => "Leg #{$leg->sequence_order}: {$leg->leg_type} ({$leg->transport_mode})",
-                ];
-            }
+            $segments = app(RouteGeometryService::class)->buildBookingGeometryPayload($s)['segments'];
+            $directory = app(CountryDirectoryService::class);
 
             return [
                 'id' => $s->id,
@@ -92,6 +77,10 @@ class TrackingController extends Controller
                 'transport_mode' => $mode,
                 'heading' => (float) ($live['heading_degrees'] ?? 0.0),
                 'segments' => $segments,
+                'route_label' => $directory->formatHubLabel($originHub).' → '.$directory->formatHubLabel($destHub),
+                'carrier_name' => $live['carrier_name'] ?? null,
+                'speed_knots' => $live['speed_knots'] ?? null,
+                'fraction' => $live['fraction'] ?? null,
                 'detail_url' => route('customer.tracking.show', $s->id, false),
             ];
         })->values()->all();

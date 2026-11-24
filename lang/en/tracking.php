@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'weather_unavailable' => 'Weather data unavailable',
     'public_portal' => 'FastCargo Public Portal',
     'shipment_prefix' => 'Shipment',
     'international_waybill' => 'International Waybill',

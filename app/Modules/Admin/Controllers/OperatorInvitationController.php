@@ -2,10 +2,12 @@
 
 namespace App\Modules\Admin\Controllers;
 
+use App\Modules\Admin\Services\InitialGatewayService;
 use App\Modules\Shared\Models\AdmOperatorInvitation;
 use App\Modules\Shared\Models\OpsOperatorProfile;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Services\AuditLogService;
+use App\Modules\Shared\Services\CountryDirectoryService;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -116,7 +118,7 @@ class OperatorInvitationController extends Controller
     /**
      * Approve operator application, generate a 7-day onboarding token, and queue WhatsApp notification.
      */
-    public function approve(Request $request, string $id): RedirectResponse
+    public function approve(Request $request, string $id, InitialGatewayService $gateway): RedirectResponse
     {
         $invitation = AdmOperatorInvitation::findOrFail($id);
 
@@ -135,18 +137,19 @@ class OperatorInvitationController extends Controller
             ?? $invitation->assigned_scope_level
             ?? OpsOperatorProfile::SCOPE_HUB_OPERATOR;
 
-        if ($scopeLevel === OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR) {
-            $countryCode = strtoupper(trim((string) ($validated['assigned_country_code'] ?? $invitation->assigned_country_code ?? '')));
-            if (! preg_match('/^[A-Z]{2}$/', $countryCode)) {
-                return back()->withErrors(['assigned_country_code' => 'A valid 2-letter ISO country code is required for Country Operator (ON).'])->withInput();
-            }
-            $hubId = null;
-        } else {
-            $hubId = $validated['assigned_hub_id'] ?? $invitation->assigned_hub_id;
-            $hubCountry = $hubId ? Port::where('id', $hubId)->value('country_code') : null;
-            $rawCc = $validated['assigned_country_code'] ?? $invitation->assigned_country_code ?? $hubCountry ?? 'ID';
-            $countryCode = strtoupper(trim((string) $rawCc));
+        $isHubOfficer = $scopeLevel === OpsOperatorProfile::SCOPE_HUB_OPERATOR;
+        $hubId = $isHubOfficer ? ($validated['assigned_hub_id'] ?? $invitation->assigned_hub_id) : null;
+        $hubCountry = $hubId ? Port::whereKey($hubId)->value('country_code') : null;
+        $rawCountry = $validated['assigned_country_code'] ?? $invitation->assigned_country_code ?? $hubCountry ?? ($isHubOfficer ? 'ID' : null);
+        $countryCode = app(CountryDirectoryService::class)->code($rawCountry);
+        if (! $countryCode) {
+            return back()->withErrors(['assigned_country_code' => 'Choose a valid country.'])->withInput();
         }
+
+        $initialize = $request->boolean('initialize_gateway')
+            || ($isHubOfficer && ! $hubId && Port::where('country_code', $countryCode)->doesntExist());
+        $gatewayId = $gateway->assign($invitation, $countryCode, $hubId, $initialize);
+        $hubId = $isHubOfficer ? ($gatewayId ?? Port::activeApproved()->where('country_code', $countryCode)->orderBy('id')->value('id')) : null;
 
         $previousStatus = $invitation->status;
         $roleTier = $validated['assigned_role_tier']

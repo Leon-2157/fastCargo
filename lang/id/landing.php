@@ -14,7 +14,7 @@ return [
     'pill_telemetry' => 'Telemetri IoT Langsung',
     'pill_ai' => 'Agen AI Logistik 24/7',
     'pill_qris' => 'Pembayaran QRIS Langsung',
-    'globe_card_title' => 'Bola Dunia Satelit 3D ASEAN',
+    'globe_card_title' => 'Peta Jaringan ASEAN',
     'network_online' => 'JARINGAN ONLINE',
     'asean_nations' => 'Negara ASEAN',
     'cargo_modes' => 'Moda Kargo',

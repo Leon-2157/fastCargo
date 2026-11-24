@@ -1,224 +1,177 @@
 import maplibregl from 'maplibre-gl';
-import { createGlobeMap, escapeHtml } from './globe-core.js';
+import { createFlatMap, escapeHtml } from './globe-core.js';
 import { createVehicleMarker, normalizeMode, smoothMoveMarker } from './vehicle-markers.js';
-import { connectFleetSocket, ensureCornerStatusBadge } from './telemetry-socket.js';
-import { createTrailGeoJson, mountTrailLayers, renderFocusHubDots, startRouteAnimator, updateTrailLayers } from './route-animator.js';
+import { bindVehiclePopup } from './vehicle-popup.js';
+import { connectFleetSocket } from './telemetry-socket.js';
+import { applyFocusTrail, createTrailGeoJson, mountTrailLayers, startRouteAnimator, updateTrailLayers } from './route-animator.js';
 
-const CORRIDOR_SOURCE = 'fc-live-corridor-src';
-const TERMINAL_STATUSES = new Set(['DELIVERED', 'CANCELLED', 'FAILED']);
+const sourceId = 'fc-live-corridor-src';
+const terminal = new Set(['DELIVERED', 'CANCELLED', 'FAILED']);
+const toLngLat = ([lat, lng]) => [Number(lng), Number(lat)];
 
-function formatDms(deg, isLat) {
-    const abs = Math.abs(deg);
-    const d = Math.floor(abs);
-    const minFloat = (abs - d) * 60;
-    const m = Math.floor(minFloat);
-    const s = Math.floor((minFloat - m) * 60);
-    return `${d}\u00B0${String(m).padStart(2, '0')}'${String(s).padStart(2, '0')}" ${isLat ? (deg >= 0 ? 'N' : 'S') : (deg >= 0 ? 'E' : 'W')}`;
+function pin(map, point, title, address, end = false) {
+    const dot = document.createElement('button');
+    dot.type = 'button';
+    dot.className = 'fc-corridor-pin';
+    dot.style.setProperty('--pin-color', end ? '#f43f5e' : '#10b981');
+    dot.setAttribute('aria-label', title);
+    const marker = new maplibregl.Marker({ element: dot }).setLngLat(point)
+        .setPopup(new maplibregl.Popup({ offset: 12 }).setHTML('<strong>' + escapeHtml(title) + '</strong>' +
+            (address && address !== title ? '<p>' + escapeHtml(address) + '</p>' : ''))).addTo(map);
+    return marker;
 }
 
-function compassLabel(heading) {
-    const sectors = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
-    const h = ((Math.round(Number(heading) || 0) % 360) + 360) % 360;
-    return `${h}\u00B0 ${sectors[Math.round(h / 22.5) % 16]}`;
-}
-
-const toLngLat = (latLng) => [Number(latLng[1]), Number(latLng[0])];
-
-function resolveSegments(options, origin, currentPos, destination) {
-    if (Array.isArray(options.routeGeometry?.segments) && options.routeGeometry.segments.length > 0) {
-        return options.routeGeometry.segments;
-    }
-    if (Array.isArray(options.legSegments) && options.legSegments.length > 0) {
-        return options.legSegments.filter((s) => Array.isArray(s?.from) && Array.isArray(s?.to)).map((s, idx) => ({
-            sequence_order: idx + 1, transport_mode: normalizeMode(s.mode), status: 'PENDING', coordinates: [toLngLat(s.from), toLngLat(s.to)],
-        }));
-    }
-    return [{ sequence_order: 1, transport_mode: 'SEA', status: 'IN_TRANSIT', coordinates: [toLngLat(origin), toLngLat(currentPos), toLngLat(destination)] }];
+function historySegments(segments, status) {
+    if (status === 'DELIVERED') return segments.map((segment) => ({ ...segment, status: 'COMPLETED' }));
+    const stopIndex = segments.findIndex((segment) => ['FAILED', 'CANCELLED', 'IN_TRANSIT', 'ARRIVED_HUB'].includes(segment.status));
+    return (stopIndex >= 0 ? segments.slice(0, stopIndex + 1) : segments.filter(({ status: state }) => state === 'COMPLETED'))
+        .map((segment) => ({ ...segment, status: 'PENDING', color: status === 'FAILED' ? '#fb7185' : '#94a3b8' }));
 }
 
 export function initLiveCorridorMap(options = {}) {
-    const mapId = options.mapElementId || 'shipmentMap';
-    const el = document.getElementById(mapId);
+    const el = document.getElementById(options.mapElementId || 'shipmentMap');
     if (!el) return null;
-
-    const origin = options.origin || [-6.105, 106.8847];
-    const destination = options.destination || [1.2654, 103.8198];
-    const currentPos = options.currentPos || origin;
-    const maskLocalCoords = Boolean(options.maskLocalCoords);
+    const origin = toLngLat(options.origin || [-6.105, 106.8847]);
+    const destination = toLngLat(options.destination || [1.2654, 103.8198]);
+    const current = toLngLat(options.currentPos || options.origin || [-6.105, 106.8847]);
+    const map = createFlatMap(el, { center: origin, zoom: 5 });
+    const masked = Boolean(options.maskLocalCoords);
     const bookingId = String(options.bookingId || '');
-    const segments = resolveSegments(options, origin, currentPos, destination);
-    const hubs = Array.isArray(options.routeGeometry?.hubs) ? options.routeGeometry.hubs : [];
-
-    const map = createGlobeMap(el, {
-        center: [(Number(origin[1]) + Number(destination[1])) / 2, (Number(origin[0]) + Number(destination[0])) / 2],
-        zoom: 5,
-        pitch: 22,
-        scrollZoom: options.scrollWheelZoom !== false,
-    });
-
-    const fullBounds = new maplibregl.LngLatBounds();
-    segments.forEach((s) => (s.coordinates || []).forEach((c) => fullBounds.extend(c)));
-
-    const activeSeg = segments.find((s) => ['IN_TRANSIT', 'ARRIVED_HUB'].includes(String(s.status || '').toUpperCase()));
-    const activeIdx = activeSeg ? segments.indexOf(activeSeg) : -1;
+    const route = (options.originLabel || 'Pickup') + ' → ' + (options.destinationLabel || 'Delivery');
+    const segments = options.routeGeometry?.segments?.length ? options.routeGeometry.segments
+        : options.legSegments?.map((leg) => ({ transport_mode: leg.mode, status: 'PENDING', coordinates: [toLngLat(leg.from), toLngLat(leg.to)] }))
+            || [{ transport_mode: options.defaultMovingMode, status: 'PENDING', coordinates: [origin, destination] }];
+    const bounds = new maplibregl.LngLatBounds();
     const activeBounds = new maplibregl.LngLatBounds();
-    (activeSeg?.coordinates || []).forEach((c) => activeBounds.extend(c));
+    const activeIndex = segments.findIndex(({ status }) => ['IN_TRANSIT', 'ARRIVED_HUB'].includes(status));
+    segments.forEach(({ coordinates }) => coordinates?.forEach((point) => bounds.extend(point)));
+    segments[activeIndex]?.coordinates?.forEach((point) => activeBounds.extend(point));
+    const hubDots = [];
 
-    const fitInitialBounds = (preferFull = false) => {
-        const b = !preferFull && !activeBounds.isEmpty() ? activeBounds : fullBounds;
-        if (!b.isEmpty()) map.fitBounds(b, { padding: 48, maxZoom: 10, duration: 550 });
+    let status = String(options.bookingStatus || options.initialSnapshot?.cargo_status || 'BOOKED').toUpperCase();
+    let marker;
+    let visibleMode;
+    let updatePopup;
+    let lastFrame;
+    let disconnect;
+    let animator;
+    const originMarker = pin(map, origin, options.originLabel || 'Pickup', masked ? null : options.originAddress);
+    const destinationMarker = pin(map, destination, options.destinationLabel || 'Delivery', masked ? null : options.destinationAddress, true);
+
+    const renderTrail = () => {
+        const history = terminal.has(status);
+        const trail = history ? historySegments(segments, status) : segments;
+        updateTrailLayers(map, sourceId, createTrailGeoJson(trail, history ? -1 : activeIndex, segments[activeIndex]?.status === 'ARRIVED_HUB' ? 1 : 0));
+        const fit = history || activeBounds.isEmpty() ? bounds : activeBounds;
+        if (!fit.isEmpty()) map.fitBounds(fit, { padding: 48, maxZoom: 10, duration: 550 });
+        if (status === 'DELIVERED') {
+            destinationMarker.getElement().classList.add('fc-corridor-delivered');
+            destinationMarker.getElement().textContent = '✓';
+        }
     };
 
-    let trailReady = false;
     map.on('load', () => {
-        mountTrailLayers(map, CORRIDOR_SOURCE);
-        trailReady = true;
-        updateTrailLayers(map, CORRIDOR_SOURCE, createTrailGeoJson(segments, activeIdx, activeSeg?.status === 'ARRIVED_HUB' ? 1 : 0));
-        fitInitialBounds(false);
+        mountTrailLayers(map, sourceId);
+        applyFocusTrail(map, sourceId, options.routeGeometry, hubDots);
+        renderTrail();
     });
 
-    const addHubMarker = (latLng, color, label) => {
-        const dot = document.createElement('div');
-        dot.style.cssText = `width:12px;height:12px;border-radius:9999px;background:${color};border:2px solid #F8FAFC;box-shadow:0 0 8px ${color};`;
-        return new maplibregl.Marker({ element: dot }).setLngLat(toLngLat(latLng)).setPopup(new maplibregl.Popup({ offset: 10 }).setHTML(`<div>${escapeHtml(label)}</div>`)).addTo(map);
+    const updatePositionPopup = (frame, point) => {
+        const hub = frame.leg_type === 'LAST_MILE' || frame.status === 'ARRIVED_HUB' ? destination : origin;
+        const [lng, lat] = masked ? hub : point;
+        updatePopup?.({ ...frame, latitude: lat, longitude: lng, tracking_number: options.trackingNumber || frame.tracking_number, route });
     };
 
-    renderFocusHubDots(map, hubs, []);
-    addHubMarker(origin, '#10B981', options.originLabel || 'Origin Hub');
-    addHubMarker(destination, '#F43F5E', options.destinationLabel || 'Destination Hub');
-
-    let vehicleMarker = null;
-    let currentMode = null;
-    let lockFollow = false;
-
-    const lockBtn = document.querySelector(`[data-corridor-lock-follow="${mapId}"]`);
-    const fitBtn = document.querySelector(`[data-corridor-fit-route="${mapId}"]`);
-    lockBtn?.addEventListener('click', () => {
-        lockFollow = !lockFollow;
-        lockBtn.classList.toggle('is-active', lockFollow);
-        lockBtn.setAttribute('aria-pressed', String(lockFollow));
-        const pos = vehicleMarker?.getLngLat?.();
-        if (lockFollow && pos) map.easeTo({ center: [pos.lng, pos.lat], zoom: Math.max(map.getZoom(), 7), duration: 400 });
-    });
-    fitBtn?.addEventListener('click', () => {
-        lockFollow = false;
-        lockBtn?.classList.remove('is-active');
-        lockBtn?.setAttribute('aria-pressed', 'false');
-        fitInitialBounds(true);
-    });
-
-    const resolveMaskedLatLng = (frame) => {
-        if (maskLocalCoords) {
-            const legType = String(frame.leg_type || '').toUpperCase();
-            if (legType === 'FIRST_MILE') return [Number(origin[0]), Number(origin[1])];
-            if (legType === 'LAST_MILE') return [Number(destination[0]), Number(destination[1])];
-        }
-        return [Number(frame.latitude), Number(frame.longitude)];
-    };
-
-    const updateHud = (frame, overridePos = null, overrideFrac = null) => {
-        const hudEl = document.getElementById('liveTelemetryHud');
-        if (hudEl) hudEl.classList.remove('d-none');
+    const applyFrame = (frame) => {
+        if (!frame || frame.latitude == null || frame.longitude == null || terminal.has(status)) return;
         const mode = normalizeMode(frame.transport_mode);
-        const speed = Number(frame.speed_knots || (mode === 'AIR' ? 420 : mode === 'TRUCK' ? 42 : 18.5));
-        const [lat, lng] = overridePos ? [overridePos[1], overridePos[0]] : resolveMaskedLatLng(frame);
-
-        const setTxt = (id, v) => { const node = document.getElementById(id); if (node) node.textContent = v; };
-        setTxt('aisHudTitle', mode === 'TRUCK' ? 'Road GPS Telemetry' : mode === 'AIR' ? 'Air Cargo Telemetry' : 'Maritime AIS Telemetry');
-        setTxt('aisHudSpeed', `${speed.toFixed(1)}${mode === 'TRUCK' ? ' km/h' : ' kts'}`);
-        setTxt('aisHudHeading', compassLabel(frame.heading_degrees || 0));
-        if (Number.isFinite(lat) && Number.isFinite(lng)) setTxt('aisHudCoords', `${formatDms(lat, true)}, ${formatDms(lng, false)}`);
-
-        const step = Number(frame.step || 0);
-        const total = Math.max(1, Number(frame.total_steps || 1));
-        const pct = overrideFrac !== null ? Math.min(100, Math.round(overrideFrac * 100)) : (step > 0 ? Math.min(100, Math.round((step / total) * 100)) : frame.status === 'ARRIVED_HUB' ? 100 : 25);
-        const bar = document.getElementById('aisHudProgressBar');
-        if (bar) bar.style.width = `${pct}%`;
-        setTxt('aisHudProgress', `${pct}% Completed`);
-        setTxt('aisHudRemaining', step > 0 ? `Step ${step}/${total} (${frame.corridor || ''})` : frame.corridor || 'Live Transit');
-    };
-
-    let lastFrame = null;
-    const animator = startRouteAnimator({
-        map,
-        sourceId: CORRIDOR_SOURCE,
-        segments,
-        getMarker: () => vehicleMarker,
-        getLockFollow: () => lockFollow,
-        onFrame: (sample) => {
-            if (lastFrame && trailReady) updateHud({ ...lastFrame, heading_degrees: sample.heading }, sample.lngLat, sample.fraction);
-        },
-    });
-
-    const applyTelemetryFrame = (frame) => {
-        if (!frame || !Number.isFinite(Number(frame.latitude)) || !Number.isFinite(Number(frame.longitude))) return;
+        const isLocal = ['FIRST_MILE', 'LAST_MILE'].includes(frame.leg_type);
+        const point = masked && isLocal ? (frame.leg_type === 'LAST_MILE' ? destination : origin) : [Number(frame.longitude), Number(frame.latitude)];
+        if (!point.every(Number.isFinite)) return;
         lastFrame = frame;
-        const mode = normalizeMode(frame.transport_mode);
         const heading = Number(frame.heading_degrees || 0);
-        const [lat, lng] = resolveMaskedLatLng(frame);
-        const lngLat = [lng, lat];
-
-        if (!vehicleMarker || currentMode !== mode) {
-            vehicleMarker?.remove();
-            currentMode = mode;
-            vehicleMarker = createVehicleMarker(map, lngLat, mode, heading);
+        if (!marker || visibleMode !== mode) {
+            marker?.remove();
+            marker = createVehicleMarker(map, point, mode, heading);
+            marker.getElement().classList.add('vessel-sonar-ping');
+            updatePopup = bindVehiclePopup(marker);
+            visibleMode = mode;
         } else if (!frame.geometry) {
-            smoothMoveMarker(vehicleMarker, lngLat, heading, 850);
+            smoothMoveMarker(marker, point, heading);
         }
-
-        vehicleMarker.setPopup(new maplibregl.Popup({ offset: 14 }).setHTML(
-            `<strong>${escapeHtml(frame.carrier_name || `FastCargo ${mode}`)}</strong><br>${escapeHtml(frame.corridor || '')}<br>Mode: ${escapeHtml(mode)} &bull; ${escapeHtml(frame.status || 'IN_TRANSIT')}`
-        ));
-        if (!maskLocalCoords || !['FIRST_MILE', 'LAST_MILE'].includes(String(frame.leg_type || '').toUpperCase())) {
-            animator.syncFrame(frame);
-        }
-        updateHud(frame);
+        if (!masked || !isLocal) animator?.syncFrame(frame);
+        updatePositionPopup(frame, point);
     };
 
-    const updateStatusBadges = (snapshot) => {
+    const closeLive = () => {
+        disconnect?.();
+        animator?.stop();
+        marker?.remove();
+        marker = null;
+    };
+
+    const applySnapshot = (snapshot) => {
         if (!snapshot) return;
-        const badgeEl = document.getElementById('liveBookingStatusBadge');
-        if (badgeEl && snapshot.cargo_status) badgeEl.textContent = String(snapshot.cargo_status).replace(/_/g, ' ');
+        if (snapshot.cargo_status) {
+            status = snapshot.cargo_status;
+            const badge = document.getElementById('liveBookingStatusBadge');
+            if (badge) badge.textContent = status.replaceAll('_', ' ');
+        }
         (snapshot.legs || []).forEach((leg) => {
-            const legBadge = document.querySelector(`[data-leg-status-id="${leg.id}"]`);
-            if (!legBadge) return;
-            legBadge.textContent = leg.status;
-            legBadge.className = `fc-badge ${leg.status === 'COMPLETED' ? 'fc-badge-emerald' : leg.status === 'IN_TRANSIT' ? 'fc-badge-cyan' : leg.status === 'ARRIVED_HUB' ? 'fc-badge-amber' : 'fc-badge-slate'}`;
+            const seg = segments.find(({ leg_id }) => leg_id === leg.id);
+            if (seg) seg.status = leg.status;
+            const badge = document.querySelector('[data-leg-status-id="' + CSS.escape(leg.id) + '"]');
+            if (badge) badge.textContent = leg.status.replaceAll('_', ' ');
         });
+        if (terminal.has(status)) {
+            closeLive();
+            if (map.getSource(sourceId)) renderTrail();
+            return;
+        }
+        applyFrame(snapshot.live);
     };
 
-    if (options.initialSnapshot?.live) applyTelemetryFrame(options.initialSnapshot.live);
-    else if (options.defaultMovingMode) applyTelemetryFrame({ transport_mode: options.defaultMovingMode, latitude: currentPos[0], longitude: currentPos[1], heading_degrees: 0, status: options.bookingStatus || 'IN_TRANSIT', carrier_name: `FastCargo ${options.defaultMovingMode}`, corridor: `${options.originCode || 'Origin'} -> ${options.destCode || 'Dest'}` });
-    else addHubMarker(currentPos, '#F43F5E', `Current Station: ${options.bookingStatus || 'BOOKED'}`);
-
-    let isTerminalStatus = TERMINAL_STATUSES.has(String(options.bookingStatus || ''));
-    let stopSocket = () => {};
-    const pollLiveSnapshot = async () => {
-        if (isTerminalStatus || !options.pollUrl || document.visibilityState === 'hidden') return null;
+    const poll = async () => {
+        if (!options.pollUrl || document.visibilityState === 'hidden' || terminal.has(status)) return;
         try {
-            const resp = await fetch(options.pollUrl, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
-            if (!resp.ok) return null;
-            const snapshot = await resp.json();
-            updateStatusBadges(snapshot);
-            if (snapshot?.live) applyTelemetryFrame(snapshot.live);
-            if (snapshot && TERMINAL_STATUSES.has(String(snapshot.cargo_status || ''))) { isTerminalStatus = true; stopSocket?.(); animator.stop(); }
-            return snapshot;
-        } catch { return null; }
+            const response = await fetch(options.pollUrl, { headers: { Accept: 'application/json' } });
+            if (response.ok) applySnapshot(await response.json());
+        } catch {
+            // The next poll can recover transient network failures.
+        }
     };
 
-    stopSocket = connectFleetSocket({
-        pusherKey: options.pusherKey,
-        pusherHost: options.pusherHost,
-        pusherPort: options.pusherPort,
-        statusBadgeEl: ensureCornerStatusBadge(el.parentElement),
-        pollFn: !isTerminalStatus && options.pollUrl ? () => (document.visibilityState !== 'hidden' ? pollLiveSnapshot() : null) : null,
-        pollIntervalMs: 1500,
-        onEvent(data) {
-            if (bookingId && String(data?.cargo_booking_id || '') !== bookingId) return;
-            applyTelemetryFrame(data);
-        },
-    });
+    if (!terminal.has(status)) {
+        animator = startRouteAnimator({
+            map, sourceId, segments, getMarker: () => marker,
+            onFrame(sample) {
+                if (!lastFrame) return;
+                updatePositionPopup({ ...lastFrame, fraction: sample.fraction, heading_degrees: sample.heading }, sample.lngLat);
+            },
+        });
+        applyFrame(options.initialSnapshot?.live || {
+            transport_mode: options.defaultMovingMode, latitude: current[1], longitude: current[0], status,
+        });
+        disconnect = connectFleetSocket({
+            pusherKey: masked ? '' : options.pusherKey,
+            useEcho: !masked,
+            pusherHost: options.pusherHost,
+            pusherPort: options.pusherPort,
+            pollFn: options.pollUrl ? poll : null,
+            pollIntervalMs: 1500,
+            onEvent(frame) {
+                if (!bookingId || String(frame?.cargo_booking_id) === bookingId) applyFrame(frame);
+            },
+        });
+    } else if (status !== 'DELIVERED') {
+        pin(map, current, status.replaceAll('_', ' '), null, true);
+    }
 
+    map.once('remove', () => {
+        closeLive();
+        originMarker.remove();
+        destinationMarker.remove();
+    });
     return map;
 }
 

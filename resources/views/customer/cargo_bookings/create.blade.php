@@ -6,8 +6,7 @@
 <div class="space-y-5 min-w-0">
     <x-layout.page-header
         title="New Cross-Border Consignment"
-        subtitle="Pin pickup and delivery locations on the 3D ASEAN globe, classify cargo, and settle escrow via QRIS."
-        badge="3D Globe Planner"
+        subtitle="Pin pickup and delivery locations on the ASEAN map, classify cargo, and settle escrow via QRIS."
         badge-tone="cyan"
     >
         <x-slot:breadcrumbs>

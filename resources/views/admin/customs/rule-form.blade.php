@@ -18,7 +18,7 @@
         <select class="fc-input" name="country_code">
             <option value="">All countries</option>
             @foreach (\App\Modules\Shared\Models\CountryTaxProfile::COUNTRIES as $country)
-                <option @selected($rule?->country_code === $country)>{{ $country }}</option>
+                <option value="{{ $country }}" @selected($rule?->country_code === $country)>{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($country) }}</option>
             @endforeach
         </select>
     </label>

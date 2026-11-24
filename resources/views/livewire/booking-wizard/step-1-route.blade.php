@@ -49,7 +49,7 @@
                 </div>
             </div>
 
-            <div class="fc-surface-elevated p-4 flex-1 flex flex-col justify-between gap-3 min-w-0">
+            <div class="fc-surface-elevated p-4 flex-1 flex flex-col gap-3 min-w-0">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <span class="text-xs font-semibold uppercase tracking-wider text-ink-secondary">
                         {{ __('booking.service_tier') }}
@@ -59,79 +59,56 @@
                     @endif
                 </div>
 
-                <div class="space-y-3">
-                    <div>
-                        <input type="radio" class="peer sr-only" name="serviceTier" id="tierRegular"
-                            value="REGULAR" wire:model.live="serviceTier" @disabled(!$addressesReady)>
-                        <label for="tierRegular"
-                            class="flex flex-col gap-2 w-full cursor-pointer rounded-xl border border-border-subtle bg-surface-0/80 px-4 py-3 text-left transition hover:border-cyan-glow/50 hover:bg-surface-2/80 peer-checked:border-cyan-glow peer-checked:bg-cyan-glow/12 peer-checked:shadow-glow-cyan peer-focus-visible:ring-2 peer-focus-visible:ring-cyan-glow peer-disabled:cursor-not-allowed peer-disabled:opacity-50">
-                            <div class="flex w-full items-center justify-between gap-3">
-                                <div class="min-w-0">
+                <div class="my-auto grid gap-3 {{ $plannedLegs === [] ? 'auto-rows-fr' : '' }}">
+                    @foreach ([
+                        ['value' => 'REGULAR', 'id' => 'tierRegular', 'icon' => 'ship', 'description' => 'regular_desc', 'accent' => 'text-cyan-glow', 'style' => 'hover:border-cyan-glow/50 peer-checked:border-cyan-glow peer-checked:bg-cyan-glow/12 peer-checked:shadow-glow-cyan peer-focus-visible:ring-cyan-glow'],
+                        ['value' => 'EXPRESS', 'id' => 'tierExpress', 'icon' => 'plane', 'description' => 'express_desc', 'accent' => 'text-indigo-glow', 'style' => 'hover:border-indigo-glow/50 peer-checked:border-indigo-glow peer-checked:bg-indigo-glow/12 peer-checked:shadow-glow-indigo peer-focus-visible:ring-indigo-glow'],
+                    ] as $tier)
+                        @php
+                            $expressLocked = $tier['value'] === 'EXPRESS' && $hasDangerousGoods;
+                            $showDetails = $addressesReady && $serviceTier === $tier['value'] && $plannedLegs !== [];
+                        @endphp
+                        <div wire:key="{{ $tier['id'] }}">
+                            <input type="radio" class="peer sr-only" name="serviceTier" id="{{ $tier['id'] }}"
+                                value="{{ $tier['value'] }}" wire:model.live="serviceTier"
+                                wire:loading.attr="disabled" wire:target="clearRouteAddress,setOriginCoordinates,setDestinationCoordinates"
+                                @disabled(!$addressesReady || $expressLocked)>
+                            <label for="{{ $tier['id'] }}"
+                                class="flex h-full min-w-0 flex-col justify-center gap-2 rounded-xl border border-border-subtle bg-surface-0/80 px-4 py-3 text-left cursor-pointer transition hover:bg-surface-2/80 peer-focus-visible:ring-2 peer-disabled:cursor-not-allowed peer-disabled:opacity-50 {{ $tier['style'] }}">
+                                <div>
                                     <div class="flex items-center gap-2 font-display text-sm font-semibold text-ink-primary">
-                                        <x-icon name="ship" :size="16" class="text-cyan-glow" />
-                                        <span>REGULAR</span>
+                                        <x-icon :name="$tier['icon']" :size="16" :class="$tier['accent']" />
+                                        <span>{{ $tier['value'] }}</span>
                                     </div>
-                                    <p class="mt-0.5 text-xs text-ink-muted">{{ __('booking.regular_desc') }}</p>
-                                </div>
-                                <div class="text-right shrink-0">
-                                    <div class="font-mono tabular-nums text-xs font-semibold text-cyan-glow">
-                                        {{ $regularEtaDays !== null ? 'Est. ~' . $regularEtaDays . ' ' . ($regularEtaDays === 1 ? 'Day' : 'Days') : 'Est. -- Days' }}
-                                    </div>
-                                    @if(!empty($tierComparisons['REGULAR']))
-                                        <div class="font-mono tabular-nums text-[11px] text-ink-secondary">
-                                            Est. IDR {{ number_format($tierComparisons['REGULAR']['total_idr'], 0, ',', '.') }}
-                                        </div>
-                                    @endif
-                                </div>
-                            </div>
-                            @if(!empty($tierComparisons['REGULAR']['chain']))
-                                <div class="flex flex-wrap items-center gap-1 pt-1 border-t border-border-subtle text-[10px] font-mono text-ink-secondary">
-                                    @foreach($tierComparisons['REGULAR']['chain'] as $step)
-                                        <span class="rounded bg-surface-2 px-1.5 py-0.5 text-cyan-glow">{{ $step['mode'] }}: {{ $step['hub'] }}</span>
-                                        @if(!$loop->last)<span aria-hidden="true">&rarr;</span>@endif
-                                    @endforeach
-                                </div>
-                            @endif
-                        </label>
-                    </div>
-
-                    <div>
-                        <input type="radio" class="peer sr-only" name="serviceTier" id="tierExpress"
-                            value="EXPRESS" wire:model.live="serviceTier" @disabled(!$addressesReady || $hasDangerousGoods)>
-                        <label for="tierExpress"
-                            class="flex flex-col gap-2 w-full cursor-pointer rounded-xl border border-border-subtle bg-surface-0/80 px-4 py-3 text-left transition hover:border-indigo-glow/50 hover:bg-surface-2/80 peer-checked:border-indigo-glow peer-checked:bg-indigo-glow/12 peer-focus-visible:ring-2 peer-focus-visible:ring-indigo-glow peer-disabled:cursor-not-allowed peer-disabled:opacity-50">
-                            <div class="flex w-full items-center justify-between gap-3">
-                                <div class="min-w-0">
-                                    <div class="flex items-center gap-2 font-display text-sm font-semibold text-ink-primary">
-                                        <x-icon name="plane" :size="16" class="text-indigo-glow" />
-                                        <span>EXPRESS</span>
-                                    </div>
-                                    <p class="mt-0.5 text-xs text-ink-muted">{{ __('booking.express_desc') }}</p>
-                                    @if ($hasDangerousGoods)
+                                    <p class="mt-0.5 text-xs text-ink-secondary">{{ __('booking.'.$tier['description']) }}</p>
+                                    @if ($expressLocked)
                                         <p class="mt-1 text-xs font-semibold text-crimson-glow">{{ __('booking.dg_locked') }}</p>
                                     @endif
                                 </div>
-                                <div class="text-right shrink-0">
-                                    <div class="font-mono tabular-nums text-xs font-semibold text-indigo-glow">
-                                        {{ $expressEtaDays !== null ? 'Est. ~' . $expressEtaDays . ' ' . ($expressEtaDays === 1 ? 'Day' : 'Days') : 'Est. -- Days' }}
-                                    </div>
-                                    @if(!empty($tierComparisons['EXPRESS']))
-                                        <div class="font-mono tabular-nums text-[11px] text-ink-secondary">
-                                            Est. IDR {{ number_format($tierComparisons['EXPRESS']['total_idr'], 0, ',', '.') }}
+                                @if ($showDetails)
+                                    <div class="border-t border-border-subtle pt-2"
+                                        wire:loading.remove wire:target="clearRouteAddress,setOriginCoordinates,setDestinationCoordinates">
+                                        <div class="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs font-semibold tabular-nums">
+                                            <span class="{{ $tier['accent'] }}">{{ trans_choice('booking.tier_eta', $transitDays, ['days' => $transitDays]) }}</span>
+                                            <span class="text-ink-primary">{{ __('booking.tier_estimate', ['amount' => number_format($grandTotal, 0, ',', '.')]) }}</span>
                                         </div>
-                                    @endif
-                                </div>
-                            </div>
-                            @if(!empty($tierComparisons['EXPRESS']['chain']))
-                                <div class="flex flex-wrap items-center gap-1 pt-1 border-t border-border-subtle text-[10px] font-mono text-ink-secondary">
-                                    @foreach($tierComparisons['EXPRESS']['chain'] as $step)
-                                        <span class="rounded bg-surface-2 px-1.5 py-0.5 text-indigo-glow">{{ $step['mode'] }}: {{ $step['hub'] }}</span>
-                                        @if(!$loop->last)<span aria-hidden="true">&rarr;</span>@endif
-                                    @endforeach
-                                </div>
-                            @endif
-                        </label>
-                    </div>
+                                        <p class="mt-1 text-xs text-ink-primary">{{ __('booking.total_distance', ['km' => number_format($totalDistanceKm, 2)]) }}</p>
+                                        @if ($usesSampleCargo)
+                                            <p class="mt-1 text-xs text-ink-secondary">{{ __('booking.tier_estimate_sample') }}</p>
+                                        @endif
+                                        <div class="mt-2 flex flex-wrap items-center gap-1 text-xs font-mono">
+                                            @foreach ($plannedLegs as $leg)
+                                                <span class="max-w-full break-words rounded bg-surface-2 px-1.5 py-0.5 {{ $tier['accent'] }}">{{ $leg['transport_mode'] }}: {{ $leg['from_hub_name'] }} &rarr; {{ $leg['to_hub_name'] }} · {{ number_format($leg['distance_km'], 2) }} km</span>
+                                                @if (!$loop->last)
+                                                    <span aria-hidden="true" class="text-ink-secondary">&rarr;</span>
+                                                @endif
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                @endif
+                            </label>
+                        </div>
+                    @endforeach
                 </div>
 
                 @error('serviceTier')
@@ -140,14 +117,14 @@
             </div>
         </div>
 
-        {{-- Right Column: Interactive 3D Globe Route Flight-Planner --}}
+        {{-- Right Column: Route map --}}
         <div class="lg:col-span-7 flex flex-col min-w-0">
             <div class="fc-surface-elevated flex-1 flex flex-col overflow-hidden min-w-0">
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-border-subtle px-4 py-3 bg-surface-0/60">
                     <div class="flex items-center gap-2 text-xs font-semibold text-cyan-glow">
                         <x-icon name="route" :size="16" />
                         <span>
-                            @if ($originPortId && $destinationPortId && $serviceTier !== '')
+                            @if ($plannedLegs !== [])
                                 {{ __('booking.route_preview') }} ({{ str_replace('_', ' ', $routeScope) }})
                             @else
                                 {{ __('booking.route_preview') }}
@@ -192,7 +169,7 @@
     </div>
 
     <div class="flex justify-end pt-2 border-t border-border-subtle">
-        <x-ui.button type="button" variant="primary" size="md" wire:click="nextStep" wire:loading.attr="disabled" wire:target="nextStep">
+        <x-ui.button type="button" variant="primary" size="md" wire:click="nextStep" wire:loading.attr="disabled" wire:target="nextStep,clearRouteAddress,setOriginCoordinates,setDestinationCoordinates,serviceTier">
             <span>{{ __('booking.continue_step_2') }}</span>
             <i class="fas fa-arrow-right text-xs" aria-hidden="true"></i>
         </x-ui.button>

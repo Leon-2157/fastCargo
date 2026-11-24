@@ -1,4 +1,5 @@
 @props([
+    'minimal' => false,
     'mapId' => 'cockpitMap',
     'title' => 'ASEAN Operations Map',
     'payload' => [],
@@ -7,6 +8,7 @@
 ])
 
 <x-maps.cockpit-map
+  :minimal="$minimal"
   :map-id="$mapId"
   :title="$title"
   :payload="$payload"

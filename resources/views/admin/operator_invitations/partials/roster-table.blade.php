@@ -34,7 +34,7 @@
           <td class="min-w-0">
             <x-ui.badge tone="indigo" size="xs">{{ $scopeBadge }}</x-ui.badge>
             <div class="mt-1 text-xs text-ink-muted">
-              {{ $inv->assigned_country_code ?: 'ID' }} &middot; {{ $inv->assignedHub?->id ?? $inv->hub_name }} ({{ $inv->city }})
+              {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($inv->assigned_country_code) ?: '—' }} &middot; {{ $inv->assignedHub?->id ?? $inv->hub_name }} ({{ $inv->city }})
             </div>
           </td>
           <td>

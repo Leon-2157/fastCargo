@@ -57,7 +57,7 @@
           <label for="estOriginHub" class="fc-label text-[11px]">Origin Hub</label>
           <select id="estOriginHub" name="origin_hub_id" class="fc-select min-h-[44px] text-xs" required>
             @foreach ($estimatorHubs as $hub)
-              <option value="{{ $hub->id }}">{{ $hub->id }} — {{ $hub->city }} ({{ $hub->country_code }})</option>
+              <option value="{{ $hub->id }}">{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($hub) }}</option>
             @endforeach
           </select>
         </div>
@@ -65,7 +65,7 @@
           <label for="estDestHub" class="fc-label text-[11px]">Destination Hub</label>
           <select id="estDestHub" name="destination_hub_id" class="fc-select min-h-[44px] text-xs" required>
             @foreach ($estimatorHubs as $hub)
-              <option value="{{ $hub->id }}" @selected($loop->index === 1)>{{ $hub->id }} — {{ $hub->city }} ({{ $hub->country_code }})</option>
+              <option value="{{ $hub->id }}" @selected($loop->index === 1)>{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($hub) }}</option>
             @endforeach
           </select>
         </div>
@@ -110,6 +110,7 @@
         </div>
         <div class="text-right space-y-1">
           <div id="estEtaLabel" class="font-mono text-xs font-semibold text-emerald-glow tabular-nums">—</div>
+          <div id="estDistance" class="text-xs text-ink-secondary"></div>
           <div id="estModeMeta" class="font-mono text-[11px] text-ink-secondary">—</div>
         </div>
       </div>

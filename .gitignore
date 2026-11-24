@@ -41,3 +41,5 @@ Thumbs.db
 *.sql.gz
 *.bak
 /storage/backups/
+/storage/app/geo/*.sqlite*
+/storage/app/geo/tmp/

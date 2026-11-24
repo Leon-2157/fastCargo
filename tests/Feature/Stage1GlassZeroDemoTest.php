@@ -62,13 +62,14 @@ class Stage1GlassZeroDemoTest extends TestCase
         $response->assertDontSee('Demo:');
     }
 
-    public function test_public_tracking_renders_starfield_and_sat_link_hud(): void
+    public function test_public_tracking_renders_shipment_route(): void
     {
         $response = $this->get('http://fastcargo.local/track/RPN-20261106-001');
 
         $response->assertStatus(200);
         $response->assertSee('data-global-starfield', false);
-        $response->assertSee('SAT-LINK // ONLINE');
+        $response->assertSee('id="shipmentMap"', false);
+        $response->assertDontSee('SAT-LINK // ONLINE');
         $response->assertSee('fc-spacex-frame', false);
         $response->assertDontSee('Demo:');
     }

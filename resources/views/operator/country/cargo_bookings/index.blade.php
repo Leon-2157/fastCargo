@@ -10,7 +10,7 @@
 
 <div class="space-y-5 min-w-0">
   <x-layout.page-header
-    title="Paid Shipments Involving {{ $countryCode }}"
+    title="Paid Shipments Involving {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }}"
     subtitle="Only paid & settled consignments appear here. Unpaid checkouts are automatically excluded."
     :badge="$bookings->total() . ' Settled'"
     badge-tone="cyan"
@@ -83,7 +83,7 @@
       <x-ui.empty-state
         icon="box"
         title="No paid shipments found"
-        description="No paid shipments found for {{ $countryCode }} matching the active filter."
+        description="No paid shipments found for {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }} matching the active filter."
       />
     @else
       <x-ui.table :card-mobile="true">
@@ -137,7 +137,7 @@
                 <x-ui.badge :tone="$countryInvTone" size="xs">{{ $countryInvStatus }}</x-ui.badge>
                 <x-ui.badge :status="$booking->cargo_status" size="xs" dot>{{ $booking->cargo_status }}</x-ui.badge>
                 @if($readyActions > 0)
-                  <x-ui.badge tone="amber" size="xs">{{ $readyActions }} {{ $countryCode }} Leg Action</x-ui.badge>
+                  <x-ui.badge tone="amber" size="xs">{{ $readyActions }} {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }} Leg Action</x-ui.badge>
                 @endif
               </div>
             </td>

@@ -65,7 +65,7 @@ export function createTrailGeoJson(segments = [], activeIndex = -1, activeFracti
         const coords = Array.isArray(seg?.coordinates) ? seg.coordinates : [];
         if (coords.length < 2) return;
         const mode = normalizeMode(seg.transport_mode || seg.mode);
-        const color = MODE_COLORS[mode] || '#38BDF8';
+        const color = seg.color || MODE_COLORS[mode] || '#38BDF8';
         const status = String(seg.status || '').toUpperCase();
 
         if (idx === activeIndex && activeFraction > 0 && activeFraction < 1) {
@@ -79,7 +79,7 @@ export function createTrailGeoJson(segments = [], activeIndex = -1, activeFracti
             return;
         }
 
-        const state = status === 'COMPLETED' || (activeIndex >= 0 && idx < activeIndex)
+        const state = status === 'COMPLETED' || (idx === activeIndex && activeFraction >= 1) || (activeIndex >= 0 && idx < activeIndex)
             ? 'passed'
             : (idx === activeIndex || status === 'IN_TRANSIT' || status === 'ARRIVED_HUB' ? 'active' : 'pending');
         features.push({
@@ -129,7 +129,7 @@ export function renderFocusHubDots(map, hubs = [], markerStore = []) {
         dot.style.cssText = 'width:11px;height:11px;border-radius:9999px;background:#38BDF8;border:2px solid #F8FAFC;box-shadow:0 0 8px rgba(56,189,248,0.85);';
         const marker = new maplibregl.Marker({ element: dot })
             .setLngLat([Number(hub.lng), Number(hub.lat)])
-            .setPopup(new maplibregl.Popup({ offset: 10 }).setHTML(`<strong>${escapeHtml(hub.id || '')}</strong><br>${escapeHtml(hub.name || hub.city || '')}`))
+            .setPopup(new maplibregl.Popup({ offset: 10 }).setHTML(`<strong>${escapeHtml(hub.label || hub.name || hub.city || '')}</strong><br>${escapeHtml([hub.type, hub.status].filter(Boolean).join(' · '))}`))
             .addTo(map);
         markerStore.push(marker);
     });

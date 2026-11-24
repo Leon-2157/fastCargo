@@ -1,6 +1,9 @@
 import maplibregl from 'maplibre-gl';
 import { createGeoJsonCircle, createGlobeMap } from './globe-core.js';
 
+import { reverseGeocode } from './geocoder.js';
+import { openCountryStatusPopup } from './country-geofence-layer.js';
+
 const RADIUS_SOURCE_ID = 'fc-picker-radius-src';
 const RADIUS_FILL_LAYER = 'fc-picker-radius-fill';
 const RADIUS_LINE_LAYER = 'fc-picker-radius-line';
@@ -100,21 +103,43 @@ export function initCoordinatePicker(container) {
         }
     };
 
+    let pending;
+    const validatePosition = async (lat, lng, panMap = false) => {
+        pending?.abort();
+        pending = new AbortController();
+        const { signal } = pending;
+        const jurisdiction = container.dataset.jurisdictionCountry;
+        let message;
+        try {
+            const result = await reverseGeocode(lat, lng, { signal, scope: 'world_operator_apply' });
+            if (signal.aborted) return;
+            if (result?.allowed && (!jurisdiction || jurisdiction === result.countryCode)) {
+                updatePosition(lat, lng, true, panMap);
+                return;
+            }
+            message = result?.message || (document.documentElement.lang.startsWith('id')
+                ? 'Pilih lokasi darat di negara yang ditetapkan.' : 'Choose a land location in the assigned country.');
+        } catch {
+            if (signal.aborted) return;
+            message = document.documentElement.lang.startsWith('id') ? 'Pencarian alamat tidak tersedia.' : 'Address lookup unavailable.';
+        }
+        syncInputs(currentCoords[1], currentCoords[0]);
+        openCountryStatusPopup(map, [lng, lat], { message });
+    };
+
     marker.on('dragend', () => {
         const pos = marker.getLngLat();
-        currentCoords = [pos.lng, pos.lat];
-        updateRadiusPolygon();
-        syncInputs(pos.lat, pos.lng);
+        marker.setLngLat(currentCoords);
+        validatePosition(pos.lat, pos.lng);
     });
 
     map.on('click', (evt) => {
-        if (!evt?.lngLat) return;
-        updatePosition(evt.lngLat.lat, evt.lngLat.lng, true);
+        if (evt?.lngLat) validatePosition(evt.lngLat.lat, evt.lngLat.lng);
     });
 
     if (latInput && lngInput) {
         const onCoordChange = () => {
-            updatePosition(Number(latInput.value), Number(lngInput.value), false, true);
+            validatePosition(Number(latInput.value), Number(lngInput.value), true);
         };
         latInput.addEventListener('change', onCoordChange);
         lngInput.addEventListener('change', onCoordChange);
@@ -131,9 +156,10 @@ export function initCoordinatePicker(container) {
     return {
         map,
         marker,
-        setPosition: (lat, lng) => updatePosition(Number(lat), Number(lng), true, true),
+        setPosition: (lat, lng) => validatePosition(Number(lat), Number(lng), true),
         destroy: () => {
             window.removeEventListener('resize', handleResize);
+            pending?.abort();
             delete container.dataset.fcPickerInit;
             map.remove();
         },

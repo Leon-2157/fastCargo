@@ -12,51 +12,27 @@
             <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter fleet by transport mode">
                 @foreach (['ALL', 'SEA', 'AIR', 'TRUCK'] as $modeFilter)
                     <button type="button" data-fleet-mode-filter="{{ $modeFilter }}"
-                        class="min-h-[40px] rounded-lg border px-3 text-xs font-semibold cursor-pointer transition {{ $modeFilter === 'ALL' ? 'border-cyan-glow bg-cyan-glow/15 text-cyan-glow' : 'border-border-hairline bg-surface-2 text-ink-secondary' }}">
+                        class="min-h-[44px] rounded-lg border px-3 text-xs font-semibold cursor-pointer transition {{ $modeFilter === 'ALL' ? 'border-cyan-glow bg-cyan-glow/15 text-cyan-glow' : 'border-border-hairline bg-surface-2 text-ink-secondary' }}">
                         {{ $modeFilter }}
                     </button>
                 @endforeach
             </div>
-            <span id="fleetStreamStatusBadge" class="fc-badge fc-badge-amber min-h-[44px] px-3" role="status" aria-live="polite">
-                <span class="h-2 w-2 rounded-full bg-amber-glow" aria-hidden="true"></span>
-                <span>Reconnecting Telemetry Stream...</span>
-            </span>
         </x-slot:actions>
     </x-layout.page-header>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch min-w-0">
         <div class="lg:col-span-9 relative flex flex-col min-w-0">
-            <x-ui.card title="ASEAN Live Fleet 3D Satellite Globe" icon="globe" padding="p-0" class="flex-1 flex flex-col overflow-hidden">
+            <x-ui.card title="ASEAN Fleet Map" icon="globe" padding="p-0" class="flex-1 flex flex-col overflow-hidden">
                 <x-slot:actions>
+                    <x-ui.button id="ftExitFocusBtn" variant="secondary" size="sm" class="min-h-11" hidden>Show All Vehicles</x-ui.button>
                     <x-ui.badge tone="cyan" size="sm" class="font-mono tabular-nums">
                         {{ $activeManifests->count() }} Manifests &bull; {{ $activeBookings->count() }} Active Cargo
                     </x-ui.badge>
                 </x-slot:actions>
 
                 <div class="relative">
-                    <div id="fleetMap" class="fc-globe-canvas w-full min-h-[380px] sm:min-h-[500px] lg:min-h-[600px]" tabindex="0" aria-label="Live fleet 3D satellite globe"></div>
+                    <div id="fleetMap" class="fc-globe-canvas w-full min-h-[380px] sm:min-h-[500px] lg:min-h-[600px]" tabindex="0" aria-label="Live fleet map"></div>
 
-                    <aside id="fleetTelemetryCard" class="d-none absolute bottom-4 left-4 z-20 w-80 max-w-[calc(100%-2rem)] fc-floating-hud fc-spacex-frame p-4 space-y-2 text-xs">
-                        <div class="flex items-center justify-between gap-2">
-                            <span id="ftCardTitle" class="font-mono font-bold text-cyan-glow">—</span>
-                            <div class="flex items-center gap-1.5">
-                                <x-ui.badge id="ftCardMode" tone="cyan" size="xs">SEA</x-ui.badge>
-                                <button type="button" id="ftExitFocusBtn" class="min-h-[28px] rounded border border-border-hairline bg-surface-2 px-1.5 text-[10px] font-semibold text-ink-secondary hover:text-ink-primary cursor-pointer" aria-label="Exit focus">&times;</button>
-                            </div>
-                        </div>
-                        <div id="ftCardRoute" class="font-mono text-ink-primary">—</div>
-                        <div class="grid grid-cols-2 gap-1.5 text-[11px] font-mono tabular-nums text-ink-secondary">
-                            <div>Speed: <span id="ftCardSpeed" class="text-ink-primary">—</span></div>
-                            <div>Heading: <span id="ftCardHeading" class="text-ink-primary">—</span></div>
-                            <div class="col-span-2">Coords: <span id="ftCardCoords" class="text-ink-primary">—</span></div>
-                            <div>Progress: <span id="ftCardProgress" class="text-emerald-glow">—</span></div>
-                            <div>SLA: <span id="ftCardSla" class="text-ink-primary">ON SCHEDULE</span></div>
-                        </div>
-                        <div class="flex items-center gap-2 pt-1">
-                            <button type="button" id="ftLockFollowBtn" class="min-h-[36px] flex-1 rounded-lg border border-cyan-glow/40 bg-cyan-glow/15 px-2.5 text-xs font-semibold text-cyan-glow cursor-pointer">Lock Follow</button>
-                            <a id="ftOpenDetailBtn" href="#" class="min-h-[36px] flex-1 inline-flex items-center justify-center rounded-lg border border-border-hairline bg-surface-2 px-2.5 text-xs font-semibold text-ink-primary hover:text-cyan-glow">Open Detail</a>
-                        </div>
-                    </aside>
                 </div>
             </x-ui.card>
         </div>

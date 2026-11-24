@@ -1,3 +1,6 @@
+@if ($booking->total_distance_km !== null)
+  <p class="text-sm text-ink-primary">{{ __('booking.total_distance', ['km' => number_format((float) $booking->total_distance_km, 2)]) }}</p>
+@endif
 @if($booking->shipmentLegs->isNotEmpty())
   <x-ui.card icon="route" :title="__('tracking.multi_leg_title')" :subtitle="__('tracking.multi_leg_subtitle')" telemetryCode="TRAJECTORY // LEGS">
     <div class="relative grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
@@ -51,7 +54,7 @@
 
           <div class="flex items-center justify-between gap-2 border-t border-border-subtle pt-2">
             <span class="font-mono text-xs text-ink-secondary break-words min-w-0">
-              {{ $leg->from_hub_id }} &rarr; {{ $leg->to_hub_id }}
+              {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($leg->fromHub) ?: 'Pickup' }} &rarr; {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($leg->toHub) ?: 'Delivery' }}{{ $leg->distance_km === null ? '' : ' · '.number_format((float) $leg->distance_km, 2).' km' }}
             </span>
             <x-ui.badge :tone="$modeTone" size="xs">
               <x-icon :name="$modeIcon" :size="12" />

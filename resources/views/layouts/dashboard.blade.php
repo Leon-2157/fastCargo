@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
   <meta name="theme-color" content="#050811">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="/assets/icons/fastcargo-icon.svg">
@@ -12,6 +13,7 @@
   <meta name="apple-mobile-web-app-title" content="FastCargo">
   <title>@yield('title', 'Dashboard') — FastCargo Enterprise</title>
 
+  <script>window.__fcCountryStates = @js(app(\App\Modules\Shared\Services\ActiveServiceCountryService::class)->mapCountryStatesPayload());</script>
   @vite(['resources/css/app.css', 'resources/js/app.js'])
   <link rel="stylesheet" href="/assets/vendor/fontawesome/css/all.min.css">
   @livewireStyles
@@ -27,7 +29,7 @@
       : false;
 @endphp
 
-<body id="page-top" data-global-starfield class="bg-canvas text-ink-primary min-h-dvh antialiased selection:bg-cyan-glow/30 selection:text-ink-primary">
+<body data-portal-role="{{ $currentRole }}" id="page-top" data-global-starfield class="bg-canvas text-ink-primary min-h-dvh antialiased selection:bg-cyan-glow/30 selection:text-ink-primary">
   <a
     href="#main"
     class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-surface-0 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-cyan-glow focus:ring-2 focus:ring-cyan-glow"
@@ -77,7 +79,11 @@
               </div>
             </div>
           @else
-            <div class="flex-1 fc-orbital-grid px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5 min-w-0">
+            <div @class([
+              'flex-1 fc-orbital-grid min-w-0',
+              'flex flex-col gap-3 p-3' => $__env->hasSection('align-dashboard-content'),
+              'px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5' => ! $__env->hasSection('align-dashboard-content'),
+            ])>
               @if ($successMessage)
                 <x-ui.alert type="success">{{ $successMessage }}</x-ui.alert>
               @endif
@@ -98,9 +104,11 @@
         </main>
       </div>
 
-      <footer class="border-t border-border-hairline bg-surface-0/85 px-4 sm:px-6 py-4 text-center text-xs text-ink-muted">
-        <span>Copyright © FastCargo 2026. ASEAN Unified Freight Operations.</span>
-      </footer>
+      @sectionMissing('hide-footer')
+        <footer class="border-t border-border-hairline bg-surface-0/85 px-4 sm:px-6 py-4 text-center text-xs text-ink-muted">
+          <span>Copyright © FastCargo 2026. ASEAN Unified Freight Operations.</span>
+        </footer>
+      @endif
     </div>
   </div>
 

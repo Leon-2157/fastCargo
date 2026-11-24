@@ -1,103 +1,12 @@
 import maplibregl from 'maplibre-gl';
-import { MARKER_STYLES, buildLegendItems, buildStandardPopup, createGeoJsonCircle, createGlobeMap, escapeHtml } from './globe-core.js';
-import { createVehicleMarker, normalizeMode, smoothMoveMarker } from './vehicle-markers.js';
-import { connectFleetSocket } from './telemetry-socket.js';
+import { buildLegendItems, createGlobeMap, setMapDimensionMode } from './globe-core.js';
+import { renderHubAnchor, renderNetworkItem, renderTrackingItem, subscribeFleetTelemetry } from './cockpit-scene.js';
+export { renderHubAnchor, renderNetworkItem, renderTrackingItem };
 import { applyFocusTrail, mountTrailLayers } from './route-animator.js';
 
 const controllers = {};
 let globalBindingsAdded = false;
 const fc = (features = []) => ({ type: 'FeatureCollection', features });
-const nodeFeat = (id, coordinates, radius, fill, opacity, popupHtml) => ({ type: 'Feature', properties: { id, radius, fill, opacity, popupHtml }, geometry: { type: 'Point', coordinates } });
-
-export function renderHubAnchor(hubAnchor, scene, bounds) {
-    if (!hubAnchor || !Number.isFinite(Number(hubAnchor.lat)) || !Number.isFinite(Number(hubAnchor.lng))) return;
-    const lngLat = [Number(hubAnchor.lng), Number(hubAnchor.lat)];
-    bounds.extend(lngLat);
-    if (Number(hubAnchor.radius_km) > 0) {
-        const poly = createGeoJsonCircle(lngLat, Number(hubAnchor.radius_km), 64);
-        poly.properties = { fill: '#38BDF8', fillOpacity: 0.08, stroke: '#38BDF8', strokeOpacity: 0.55 };
-        scene.circles.push(poly);
-    }
-    const popupHtml = `<div class="fc-map-popup" style="min-width:190px;"><div style="font-weight:700;color:#F8FAFC;">${escapeHtml(hubAnchor.name)}</div><div style="font-size:12px;color:#94A3B8;">${escapeHtml(hubAnchor.id)} &middot; ${escapeHtml(hubAnchor.city)}</div><div style="margin-top:6px;"><span class="fc-badge fc-badge-cyan">Assigned Station Hub</span></div></div>`;
-    scene.nodes.push(nodeFeat(`anchor:${hubAnchor.id || 'hub'}`, lngLat, MARKER_STYLES.hub_anchor.radius, MARKER_STYLES.hub_anchor.fill, 1, popupHtml));
-}
-
-export function renderNetworkItem(item, scene, bounds, state, focusCountry) {
-    const [lat, lng] = [Number(item?.lat), Number(item?.lng)];
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-    const lngLat = [lng, lat];
-    const isForeign = Boolean(focusCountry && item.country_code && String(item.country_code).toUpperCase() !== String(focusCountry).toUpperCase());
-    if (!isForeign) bounds.extend(lngLat);
-    const style = MARKER_STYLES[item.marker_type] || MARKER_STYLES.hub_anchor;
-    if (item.kind === 'hub' && Number(item.radius_km) > 0 && item.marker_type !== 'inactive_hub') {
-        const circle = createGeoJsonCircle(lngLat, Number(item.radius_km), 64);
-        circle.properties = { fill: style.fill, fillOpacity: isForeign ? 0.02 : 0.08, stroke: style.fill, strokeOpacity: isForeign ? 0.25 : 0.65 };
-        scene.circles.push(circle);
-    }
-    const popupHtml = buildStandardPopup(item);
-    scene.nodes.push(nodeFeat(String(item.id), lngLat, style.radius, style.fill, isForeign ? 0.4 : 1, popupHtml));
-    return (state.markersById[String(item.id)] = { lngLat, popupHtml, marker: null });
-}
-
-export function renderTrackingItem(item, scene, bounds, state, focusCountry, map) {
-    const [lat, lng] = [Number(item?.lat), Number(item?.lng)];
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-    const lngLat = [lng, lat];
-    bounds.extend(lngLat);
-    const isDimmed = Boolean((focusCountry && item.country_code && String(item.country_code).toUpperCase() !== String(focusCountry).toUpperCase()) || (state.focusedBookingId && String(item.id) !== String(state.focusedBookingId)));
-    const geomSegments = item.route_geometry?.segments;
-    if (Array.isArray(geomSegments) && geomSegments.length > 0 && String(item.id) !== String(state.focusedBookingId)) {
-        geomSegments.forEach((seg) => {
-            if (!Array.isArray(seg.coordinates) || seg.coordinates.length < 2) return;
-            seg.coordinates.forEach((c) => bounds.extend(c));
-            const color = seg.transport_mode === 'TRUCK' ? '#F59E0B' : seg.transport_mode === 'AIR' ? '#818CF8' : '#38BDF8';
-            scene.routes.push({ type: 'Feature', properties: { color, opacity: isDimmed ? 0.18 : 0.78 }, geometry: { type: 'LineString', coordinates: seg.coordinates } });
-        });
-    } else if (item.origin && item.destination && String(item.id) !== String(state.focusedBookingId)) {
-        const [orig, dest] = [[Number(item.origin.lng), Number(item.origin.lat)], [Number(item.destination.lng), Number(item.destination.lat)]];
-        bounds.extend(orig).extend(dest);
-        scene.routes.push({ type: 'Feature', properties: { color: item.marker_type === 'manifest' ? '#38BDF8' : '#818CF8', opacity: isDimmed ? 0.18 : 0.82 }, geometry: { type: 'LineString', coordinates: [orig, lngLat, dest] } });
-    }
-    const popupHtml = buildStandardPopup(item);
-    if (map && (item.is_moving || (item.marker_type === 'manifest' && item.transport_mode))) {
-        const marker = createVehicleMarker(map, lngLat, item.transport_mode || 'SEA', item.heading || 0);
-        marker.setPopup(new maplibregl.Popup({ offset: 14 }).setHTML(popupHtml));
-        marker.getElement()?.addEventListener('click', () => { if (item.kind === 'cargo') state.onFocusClick?.(item.id); });
-        scene.markers.push(marker);
-        return (state.markersById[String(item.id)] = { lngLat, popupHtml, marker, item });
-    }
-    const style = MARKER_STYLES[item.marker_type] || MARKER_STYLES.cargo;
-    scene.nodes.push(nodeFeat(String(item.id), lngLat, style.radius, style.fill, isDimmed ? 0.25 : 1, popupHtml));
-    return (state.markersById[String(item.id)] = { lngLat, popupHtml, marker: null, item });
-}
-
-function subscribeFleetTelemetry(map, state, updatedAtEl, root, refreshSilently) {
-    if (!map || state.echoSubscribed) return;
-    state.echoSubscribed = true;
-    state.liveFleetMarkers = state.liveFleetMarkers || {};
-    const onEvent = (data) => {
-        if (!data || !Number.isFinite(Number(data.latitude)) || !Number.isFinite(Number(data.longitude))) return;
-        const lngLat = [Number(data.longitude), Number(data.latitude)];
-        const mode = normalizeMode(data.transport_mode);
-        const heading = Number(data.heading_degrees || 0);
-        const key = `fleet_${data.leg_id || data.manifest_id || data.cargo_booking_id || data.device_id || 'live'}`;
-        if (state.liveFleetMarkers[key]) smoothMoveMarker(state.liveFleetMarkers[key], lngLat, heading, 850);
-        else {
-            const m = createVehicleMarker(map, lngLat, mode, heading);
-            m.setPopup(new maplibregl.Popup({ offset: 14 }).setHTML(`<strong>${escapeHtml(data.carrier_name || `FastCargo ${mode}`)}</strong><br>${escapeHtml(data.corridor || '')}<br>Mode: ${escapeHtml(mode)} &bull; Status: ${escapeHtml(data.status || 'IN_TRANSIT')}`));
-            state.liveFleetMarkers[key] = m;
-        }
-        const tracked = data.cargo_booking_id ? state.markersById[String(data.cargo_booking_id)] : null;
-        if (tracked) {
-            tracked.lngLat = lngLat;
-            if (tracked.marker) smoothMoveMarker(tracked.marker, lngLat, heading, 850);
-            if (state.lockFollow && (!state.focusedBookingId || String(state.focusedBookingId) === String(data.cargo_booking_id))) map.easeTo({ center: lngLat, duration: 250 });
-        }
-        if (updatedAtEl) updatedAtEl.textContent = ` · Live GPS (${mode}): ${data.corridor || data.carrier_name || 'Transit'}`;
-    };
-    connectFleetSocket({ pusherKey: root?.dataset?.pusherKey || '', pusherHost: root?.dataset?.pusherHost || '', pusherPort: root?.dataset?.pusherPort || '6001', statusBadgeEl: root?.querySelector('[data-telemetry-status-badge]') || null, pollFn: typeof refreshSilently === 'function' ? refreshSilently : null, pollIntervalMs: 2500, onEvent, onStatus: (connected) => { state.wsConnected = Boolean(connected); } });
-}
-
 export function initCockpitMap(root) {
     const mapId = root?.dataset?.cockpitMapRoot;
     if (!mapId || (root.dataset.fcCockpitInit === '1' && controllers[mapId])) return controllers[mapId] || null;
@@ -107,6 +16,9 @@ export function initCockpitMap(root) {
 
     const reducedMotion = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
     const state = { payload: JSON.parse(payloadNode.textContent || '{}'), activeLayer: null, markersById: {}, activeMarkers: [], focusHubMarkers: [], focusedBookingId: null, lockFollow: false };
+    const directFocus = state.payload.role === 'customer';
+    let requestVersion = 0;
+    let pendingRequests = 0;
     state.activeLayer = state.payload.default_layer || Object.keys(state.payload.layers || {})[0] || 'cargo';
 
     const center = state.payload.country_center || { lat: -1.5, lng: 107.0, zoom: 5 };
@@ -168,7 +80,9 @@ export function initCockpitMap(root) {
 
     const refreshData = async (shouldFitBounds = true) => {
         const baseUrl = root.dataset.refreshUrl;
-        if (!baseUrl) return;
+        if (!baseUrl || (!shouldFitBounds && pendingRequests > 0)) return;
+        pendingRequests += 1;
+        const version = ++requestVersion;
         const url = state.focusedBookingId ? `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}focus_booking_id=${encodeURIComponent(state.focusedBookingId)}` : baseUrl;
         if (shouldFitBounds) loadingEl?.classList.remove('d-none');
         errorEl?.classList.add('d-none');
@@ -176,14 +90,23 @@ export function initCockpitMap(root) {
             const resp = await fetch(url, { headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' });
             if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
             const nextPayload = await resp.json();
+            if (version !== requestVersion) return;
             if (!nextPayload?.layers) throw new Error('Malformed map payload');
             state.payload = nextPayload;
             updateCounts();
-            renderLayer(state.activeLayer, shouldFitBounds);
+            renderLayer(state.activeLayer, shouldFitBounds && !state.lockFollow);
+            if (directFocus && state.lockFollow) {
+                const entry = state.markersById[state.focusedBookingId];
+                if (entry) map.easeTo({ center: entry.lngLat, zoom: Math.max(map.getZoom(), 7.5), duration: reducedMotion ? 0 : 250 });
+            }
         } catch (err) {
+            if (version !== requestVersion) return;
             if (shouldFitBounds && errorTextEl) errorTextEl.textContent = `Failed to refresh map telemetry (${err?.message || 'network error'}).`;
             if (shouldFitBounds) errorEl?.classList.remove('d-none');
-        } finally { loadingEl?.classList.add('d-none'); }
+        } finally {
+            pendingRequests -= 1;
+            if (version === requestVersion) loadingEl?.classList.add('d-none');
+        }
     };
 
     const syncFocusedRow = (bookingId, scrollIntoView = false) => {
@@ -201,12 +124,29 @@ export function initCockpitMap(root) {
         });
     };
 
-    const focusBooking = async (bookingId, fromMapClick = false) => {
+    const focusBooking = async (bookingId, fromMapClick = false, mode = 'route') => {
+        if (directFocus) state.lockFollow = mode === 'vehicle';
         state.focusedBookingId = bookingId ? String(bookingId) : null;
+        if (state.payload.mode === 'customer_tracking') setMapDimensionMode(map, mapCanvas, bookingId ? '2d' : '3d');
         syncFocusedRow(state.focusedBookingId, fromMapClick);
         await refreshData(true);
     };
-    state.onFocusClick = (id) => focusBooking(id, true);
+    state.onFocusClick = (id, mode = 'route') => focusBooking(id, true, mode);
+
+    const releaseFocus = () => {
+        if (!directFocus || !state.focusedBookingId) return;
+        requestVersion += 1;
+        state.focusedBookingId = null;
+        state.lockFollow = false;
+        state.payload.focused_booking = null;
+        if (state.payload.mode === 'customer_tracking') setMapDimensionMode(map, mapCanvas, '3d');
+        map.stop();
+        loadingEl?.classList.add('d-none');
+        renderLayer(state.activeLayer, false);
+        refreshData(false);
+    };
+    map.on('dragstart', releaseFocus);
+    map.on('fc-user-pan', releaseFocus);
 
     map.on('load', () => {
         ['fc-cockpit-circles', 'fc-cockpit-routes', 'fc-cockpit-nodes'].forEach((id) => map.addSource(id, { type: 'geojson', data: fc() }));
@@ -223,10 +163,19 @@ export function initCockpitMap(root) {
             activePopup?.remove();
             activePopup = new maplibregl.Popup({ offset: 12 }).setLngLat(feat.geometry.coordinates).setHTML(feat.properties.popupHtml).addTo(map);
             const entry = state.markersById[String(feat.properties.id)];
-            if (entry?.item?.kind === 'cargo') focusBooking(entry.item.id, true);
+            if (!directFocus && entry?.item?.kind === 'cargo') focusBooking(entry.item.id, true);
         });
         map.on('mouseenter', 'fc-cockpit-nodes-circle', () => { map.getCanvas().style.cursor = 'pointer'; });
         map.on('mouseleave', 'fc-cockpit-nodes-circle', () => { map.getCanvas().style.cursor = ''; });
+        if (directFocus) {
+            map.addLayer({ id: 'fc-cockpit-routes-hit', type: 'line', source: 'fc-cockpit-routes', paint: { 'line-width': 18, 'line-opacity': 0 } });
+            map.on('click', 'fc-cockpit-routes-hit', (ev) => {
+                const id = ev.features?.[0]?.properties?.bookingId;
+                if (id) focusBooking(id, true, 'route');
+            });
+            map.on('mouseenter', 'fc-cockpit-routes-hit', () => { map.getCanvas().style.cursor = 'pointer'; });
+            map.on('mouseleave', 'fc-cockpit-routes-hit', () => { map.getCanvas().style.cursor = ''; });
+        }
         layersReady = true;
         applyScene(pendingScene);
     });

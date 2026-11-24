@@ -100,7 +100,8 @@ class FastCargoEndToEndTest extends TestCase
             ->get('http://customer.fastcargo.local/');
 
         $response->assertStatus(200);
-        $response->assertSee('Customer Cargo Cockpit');
+        $response->assertSee('data-cockpit-map-root="customerCockpitMap"', false);
+        $response->assertDontSee('Live 3D ASEAN corridor tracking');
     }
 
     /**

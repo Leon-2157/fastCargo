@@ -47,7 +47,7 @@
         </td>
         <td>
           <div class="flex flex-wrap items-center gap-1.5">
-            <x-ui.badge tone="indigo" size="xs" class="font-mono">{{ $cc }}</x-ui.badge>
+            <x-ui.badge tone="indigo" size="xs" class="font-mono">{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($cc) }}</x-ui.badge>
             <x-ui.badge tone="cyan" size="xs">{{ $pending->hub_tier }}</x-ui.badge>
           </div>
           @if($pending->parentHub)
@@ -67,7 +67,7 @@
               {{ number_format($nearestDist, 1) }} km away (existing radius {{ number_format((float) $nearestHub->service_radius_km, 0) }} km)
             </div>
           @else
-            <span class="text-ink-muted">First hub in {{ $cc }}</span>
+            <span class="text-ink-muted">First hub in {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($cc) }}</span>
           @endif
         </td>
         <td class="text-xs">

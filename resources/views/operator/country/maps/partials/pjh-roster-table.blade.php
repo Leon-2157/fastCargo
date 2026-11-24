@@ -1,6 +1,6 @@
 <x-ui.card
   id="pjh-roster-panel"
-  title="{{ $countryCode }} Hub Officers (PJH) Monitor ({{ $pjhOperators->count() }})"
+  title="{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }} Hub Officers (PJH) Monitor ({{ $pjhOperators->count() }})"
   icon="users"
   padding="p-4 sm:p-5"
   class="bg-surface-1/90 backdrop-blur-xl"
@@ -51,7 +51,7 @@
           <x-ui.empty-state
             icon="users"
             title="No Hub Officers assigned"
-            description="No Hub Officers assigned in {{ $countryCode }} yet."
+            description="No Hub Officers assigned in {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }} yet."
           />
         </td>
       </tr>

@@ -77,40 +77,8 @@
 @endsection
 
 @push('scripts')
-<script>
-  (function () {
-    const bootCorridorMap = () => {
-      if (!window.FastCargoLiveCorridorMap || typeof window.FastCargoLiveCorridorMap.init !== 'function') {
-        return;
-      }
-      window.FastCargoLiveCorridorMap.init({
-        mapElementId: 'shipmentMap',
-        bookingId: @json($booking->id),
-        bookingStatus: @json($booking->cargo_status),
-        origin: [{{ $originLat }}, {{ $originLng }}],
-        destination: [{{ $destLat }}, {{ $destLng }}],
-        currentPos: [{{ $originLat }}, {{ $originLng }}],
-        originCode: @json($pubOriginHub?->id ?? 'Origin'),
-        destCode: @json($pubDestHub?->id ?? 'Dest'),
-        originLabel: @json('Origin Hub: ' . ($pubOriginHub?->id ?? '') . ' - ' . ($pubOriginHub?->name ?? '')),
-        destinationLabel: @json('Destination Hub: ' . ($pubDestHub?->id ?? '') . ' - ' . ($pubDestHub?->name ?? '')),
-        legSegments: @json($publicSegments),
-        routeGeometry: @json($routeGeometry ?? null),
-        defaultMovingMode: @json($pubDefaultMode),
-        initialSnapshot: @json($liveSnapshot),
-        maskLocalCoords: true,
-        pollUrl: @json(route('tracking.public.live', $booking->tracking_number, false)),
-        pusherKey: @json((string) config('broadcasting.connections.pusher.key', '')),
-        pusherHost: @json((string) config('broadcasting.connections.pusher.options.host', '')),
-        pusherPort: @json((string) config('broadcasting.connections.pusher.options.port', '6001'))
-      });
-    };
-
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', bootCorridorMap, { once: true });
-    } else {
-      bootCorridorMap();
-    }
-  })();
-</script>
+  @include('components.maps.corridor-map-init', [
+      'publicMap' => true,
+      'pollUrl' => route('tracking.public.live', $booking->tracking_number, false),
+  ])
 @endpush

@@ -212,8 +212,11 @@ class CockpitMapsTest extends TestCase
 
         $viewResponse->assertStatus(200)
             ->assertSee('My Consignment Corridor Map')
-            ->assertSee('data-layer-switch="active"', false)
-            ->assertSee('data-layer-switch="all"', false);
+            ->assertDontSee('data-layer-switch=', false)
+            ->assertDontSee('data-map-stats', false)
+            ->assertDontSee('data-map-description', false)
+            ->assertDontSee('data-map-exit-focus', false)
+            ->assertSee('data-portal-role="customer"', false);
 
         $jsonResponse = $this->actingAs($customer, 'customer')
             ->getJson('http://customer.fastcargo.local/map-data');

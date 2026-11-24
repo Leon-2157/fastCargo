@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'distance_label' => 'Jarak',
+    'total_distance' => 'Total jarak: :km km',
+    'distance_surcharge' => 'Biaya di luar radius layanan',
     'eyebrow' => 'PERENCANA RUTE // PEMESANAN',
     'wizard_title' => 'Wizard Pemesanan Multi-Leg FastCargo',
     'step_of' => 'Langkah :current dari :total',
@@ -15,6 +18,9 @@ return [
     'delivery_placeholder' => 'Ketik kota atau jalan tujuan di ASEAN, lalu pilih atau tekan Enter...',
     'service_tier' => 'Tingkat Prioritas Layanan',
     'enter_both_addresses' => 'Masukkan kedua alamat terlebih dahulu',
+    'tier_eta' => 'Est. ~:days hari',
+    'tier_estimate' => 'Est. Rp :amount',
+    'tier_estimate_sample' => 'Estimasi awal untuk 10 kg dan 0,1 m³. Harga diperbarui sesuai detail kargo.',
     'regular_desc' => 'Konsolidasi Darat & Laut (Umum, Reefer & DG)',
     'express_desc' => 'Koridor Prioritas Udara (Maks 2.000 kg, Non-DG)',
     'dg_locked' => 'Terkunci: Barang Berbahaya wajib menggunakan jalur laut/darat REGULAR.',
@@ -22,7 +28,7 @@ return [
     'pin_pickup' => 'Pin: Jemput',
     'pin_delivery' => 'Tujuan',
     'select_pickup_delivery' => 'Pilih Jemput & Tujuan',
-    'globe_hint' => 'Klik di mana saja pada bola dunia 3D untuk menandai lokasi Penjemputan atau Tujuan, atau seret pin.',
+    'globe_hint' => 'Klik di mana saja pada peta untuk menandai lokasi Penjemputan atau Tujuan, atau seret pin.',
     'continue_step_2' => 'Lanjut ke Langkah 2',
     'dg_policy_title' => 'Kebijakan Keselamatan Barang Berbahaya',
     'dg_policy_desc' => 'Hanya jalur laut/darat REGULAR yang tersedia untuk kargo IMO / Berbahaya. Prioritas udara EXPRESS dibatasi.',
@@ -34,11 +40,12 @@ return [
     'proceed_payment' => 'Lanjut ke Pembayaran',
     'shipping_details' => 'Detail Pengiriman',
     'qris_payment' => 'Pembayaran QRIS',
-    'awaiting_payment' => 'Menunggu Pembayaran',
+    'awaiting_payment' => 'Menunggu konfirmasi',
     'payment_confirmed' => 'Pembayaran Dikonfirmasi',
     'payment_settled' => 'Pembayaran Lunas!',
-    'checking_payment' => 'Menunggu pembayaran (cek setiap 4 detik)',
+    'checking_payment' => 'Menunggu konfirmasi',
+    'payment_failed' => 'Pembayaran gagal',
+    'regenerate_qris_failed' => 'Kode QR baru gagal dibuat. Coba buat ulang.',
     'regenerate_qris' => 'Buat Ulang Kode QR',
     'consignment_created' => 'Pengiriman Berhasil Dibuat!',
 ];
-

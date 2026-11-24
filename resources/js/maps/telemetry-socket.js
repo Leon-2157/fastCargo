@@ -1,44 +1,7 @@
-export function updateStreamBadge(badgeEl, connected, meta = {}) {
-    if (!badgeEl) return;
-    const isOnline = Boolean(connected);
-    const state = meta.state || (isOnline ? 'online' : 'reconnecting');
-    const label = isOnline
-        ? 'Live AIS Stream Online'
-        : state === 'offline'
-            ? 'Offline — Reconnecting Telemetry Stream...'
-            : 'Reconnecting Telemetry Stream...';
+export function updateStreamBadge() {}
 
-    if (badgeEl.dataset.cornerBadge === '1' || badgeEl.hasAttribute('data-fc-stream-badge')) {
-        badgeEl.style.background = isOnline ? 'rgba(6, 78, 59, 0.92)' : 'rgba(120, 53, 15, 0.92)';
-        badgeEl.style.border = `1px solid ${isOnline ? '#10B981' : '#F59E0B'}`;
-        badgeEl.style.color = isOnline ? '#ECFDF5' : '#FEF3C7';
-        badgeEl.innerHTML =
-            `<span style="display:inline-block;width:8px;height:8px;border-radius:9999px;background:${isOnline ? '#10B981' : '#F59E0B'};flex-shrink:0;"></span>` +
-            `<span>${label}</span>`;
-        return;
-    }
-
-    badgeEl.className = `fc-badge ${isOnline ? 'fc-badge-emerald' : 'fc-badge-amber'}`;
-    badgeEl.innerHTML =
-        `<span style="display:inline-block;width:7px;height:7px;border-radius:9999px;background:${isOnline ? '#10B981' : '#F59E0B'};" aria-hidden="true"></span>` +
-        `<span>${label}</span>`;
-}
-
-export function ensureCornerStatusBadge(containerEl) {
-    if (!containerEl) return null;
-    const existing = containerEl.querySelector('[data-fc-stream-badge]');
-    if (existing) return existing;
-    if (window.getComputedStyle(containerEl).position === 'static') {
-        containerEl.style.position = 'relative';
-    }
-    const badge = document.createElement('div');
-    badge.setAttribute('data-fc-stream-badge', '1');
-    badge.setAttribute('role', 'status');
-    badge.setAttribute('aria-live', 'polite');
-    badge.dataset.cornerBadge = '1';
-    updateStreamBadge(badge, false, { state: 'reconnecting' });
-    containerEl.appendChild(badge);
-    return badge;
+export function ensureCornerStatusBadge() {
+    return null;
 }
 
 function buildPusherWsUrl(key, configuredHost, configuredPort) {
@@ -67,11 +30,12 @@ export function connectFleetSocket(options = {}) {
         onStatus(connected, meta);
     };
 
-    if (window.Echo) {
+    if (window.Echo && options.useEcho !== false) {
         try {
-            window.Echo.channel('cargo-fleet-telemetry').listen('.fleet.location.updated', onEvent);
+            const channel = window.Echo.channel('cargo-fleet-telemetry');
+            channel.listen('.fleet.location.updated', onEvent);
             emitStatus(true, { state: 'online', attempt: 0, online: navigator.onLine });
-            return () => {};
+            return () => channel.stopListening('.fleet.location.updated', onEvent);
         } catch {
             // Fall back to direct Pusher v7 WebSocket when Echo channel binding throws.
         }

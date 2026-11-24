@@ -86,10 +86,13 @@ export function createIcon(rawMode, heading = DEFAULT_HEADING) {
 }
 
 export function createVehicleMarker(map, lngLat, rawMode, heading = DEFAULT_HEADING, options = {}) {
-    const icon = createIcon(rawMode, heading);
+    const icon = createIcon(rawMode, 0);
     const marker = new maplibregl.Marker({
         element: icon.element,
         anchor: 'center',
+        rotationAlignment: 'map',
+        pitchAlignment: 'map',
+        rotation: Number(heading) || 0,
         ...options,
     }).setLngLat(lngLat);
 
@@ -100,13 +103,8 @@ export function createVehicleMarker(map, lngLat, rawMode, heading = DEFAULT_HEAD
 }
 
 export function setMarkerHeading(marker, heading) {
-    if (!marker || typeof marker.getElement !== 'function') {
-        return;
-    }
-    const el = marker.getElement();
-    const rotator = el ? el.querySelector('.fc-vehicle-rotator') : null;
-    if (rotator && Number.isFinite(Number(heading))) {
-        rotator.style.transform = `rotate(${Number(heading)}deg)`;
+    if (marker && Number.isFinite(Number(heading))) {
+        marker.setRotation(Number(heading));
     }
 }
 

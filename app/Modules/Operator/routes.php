@@ -76,6 +76,7 @@ Route::middleware(['auth:operator', 'auth.session'])->group(function () {
         Route::prefix('bookings')->name('operator.bookings.')->group(function () {
             Route::get('/', [BookingOpsController::class, 'index'])->name('index');
             Route::get('/{booking}', [BookingOpsController::class, 'show'])->name('show');
+            Route::get('/{booking}/live', [BookingOpsController::class, 'live'])->name('live');
             Route::get('/{booking}/label', [BookingOpsController::class, 'downloadLabel'])->name('label');
             Route::get('/{booking}/customs/{document}', [CustomsDocumentController::class, 'operatorDownload'])->name('customs.download');
             Route::put('/{booking}/customs/{document}', [CustomsDocumentController::class, 'review'])->name('customs.review');

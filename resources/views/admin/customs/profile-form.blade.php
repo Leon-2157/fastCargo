@@ -5,7 +5,7 @@
     @else
         <label class="grid gap-1 text-sm">Country
             <select class="fc-input" name="country_code" required>
-                @foreach ($availableCountries as $country)<option>{{ $country }}</option>@endforeach
+                @foreach ($availableCountries as $country)<option value="{{ $country }}">{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($country) }}</option>@endforeach
             </select>
         </label>
     @endif

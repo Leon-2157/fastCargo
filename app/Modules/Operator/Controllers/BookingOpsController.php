@@ -9,9 +9,12 @@ use App\Modules\Shared\Models\OpsManifestItem;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\OpsTrackingEvent;
 use App\Modules\Shared\Services\Documents\ShipmentDocumentGenerator;
+use App\Modules\Shared\Services\LiveTelemetryCacheService;
 use App\Modules\Shared\Services\ManifestCapacityService;
+use App\Modules\Shared\Services\Maps\RouteGeometryService;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
@@ -110,7 +113,18 @@ class BookingOpsController extends Controller
             'profile' => $profile,
             'booking' => $booking,
             'openManifests' => $openManifests,
+            'routeGeometry' => app(RouteGeometryService::class)->buildBookingGeometryPayload($booking),
+            'liveSnapshot' => app(LiveTelemetryCacheService::class)->buildBookingSnapshot($booking),
         ]);
+    }
+
+    public function live(string $booking, LiveTelemetryCacheService $telemetry): JsonResponse
+    {
+        $shipment = $this->scopedBookingsQuery()
+            ->with(['shipmentLegs', 'originHub', 'destinationHub', 'route.originPort', 'route.destinationPort'])
+            ->findOrFail($booking);
+
+        return response()->json($telemetry->buildBookingSnapshot($shipment));
     }
 
     public function approve(Request $request, string $id)

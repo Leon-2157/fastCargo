@@ -43,6 +43,7 @@ class LiveTelemetryCacheService
         if ($maskLocalCoords && ! empty($payload['is_local_delivery'])) {
             $payload['latitude'] = $payload['masked_latitude'] ?? $payload['latitude'];
             $payload['longitude'] = $payload['masked_longitude'] ?? $payload['longitude'];
+            unset($payload['geometry']);
         }
 
         unset($payload['masked_latitude'], $payload['masked_longitude']);

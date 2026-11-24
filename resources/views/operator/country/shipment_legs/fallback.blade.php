@@ -5,7 +5,7 @@
 @section('content')
 <div class="space-y-5 min-w-0">
   <x-layout.page-header
-    title="{{ $countryCode }} Empty-Hub Fallback Queue"
+    title="{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }} Empty-Hub Fallback Queue"
     subtitle="Shipments originating at active hubs without an on-duty PJH officer, routed to your Country Desk."
     :badge="$fallbackBookings->total() . ' Assigned'"
     badge-tone="amber"
@@ -24,7 +24,7 @@
     <x-ui.alert
       type="warning"
       :dismissible="false"
-      title="Active {{ $countryCode }} Hubs Currently Without On-Duty PJH ({{ $uncoveredHubs->count() }})"
+      title="Active {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }} Hubs Currently Without On-Duty PJH ({{ $uncoveredHubs->count() }})"
     >
       <span class="font-mono text-xs">
         {{ $uncoveredHubs->map(fn ($h) => "{$h->id} ({$h->city})")->implode(', ') }}

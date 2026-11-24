@@ -23,11 +23,14 @@
     </x-slot:actions>
 
     <div class="space-y-4">
+        @if ($booking->total_distance_km !== null)
+            <p class="text-sm text-ink-primary">{{ __('booking.total_distance', ['km' => number_format((float) $booking->total_distance_km, 2)]) }}</p>
+        @endif
         <div class="grid grid-cols-1 sm:grid-cols-11 gap-3 items-center rounded-xl border border-border-hairline bg-surface-0/80 p-4 text-center">
             <div class="sm:col-span-4 space-y-1 min-w-0">
                 <x-ui.badge tone="slate" size="xs" class="font-mono">{{ $showOrigId }}</x-ui.badge>
                 <h4 class="font-display text-base font-bold text-ink-primary truncate">{{ $showOrigHub?->name ?? 'Origin Hub' }}</h4>
-                <p class="text-xs text-ink-muted">{{ $showOrigHub?->city }}, {{ $showOrigHub?->country_code }}</p>
+                <p class="text-xs text-ink-muted">{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($showOrigHub) }}</p>
             </div>
 
             <div class="sm:col-span-3 flex flex-col items-center justify-center gap-1">
@@ -38,7 +41,7 @@
             <div class="sm:col-span-4 space-y-1 min-w-0">
                 <x-ui.badge tone="cyan" size="xs" class="font-mono">{{ $showDestId }}</x-ui.badge>
                 <h4 class="font-display text-base font-bold text-ink-primary truncate">{{ $showDestHub?->name ?? 'Destination Hub' }}</h4>
-                <p class="text-xs text-ink-muted">{{ $showDestHub?->city }}, {{ $showDestHub?->country_code }}</p>
+                <p class="text-xs text-ink-muted">{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($showDestHub) }}</p>
             </div>
         </div>
 
@@ -87,6 +90,7 @@
                     <th>Mode</th>
                     <th>Segment</th>
                     <th>Leg Fee</th>
+                    <th>{{ __('booking.distance_label') }}</th>
                     <th>Status</th>
                 </tr>
             </x-slot:head>
@@ -99,12 +103,13 @@
                     </td>
                     <td class="font-mono text-xs text-cyan-glow">{{ $leg->transport_mode }}</td>
                     <td class="font-mono text-xs text-ink-primary whitespace-nowrap">
-                        {{ $leg->from_hub_id ?? 'ORIGIN PIN' }} &rarr; {{ $leg->to_hub_id ?? 'DEST PIN' }}
+                        {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($leg->fromHub) ?: 'Pickup' }} &rarr; {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($leg->toHub) ?: 'Delivery' }}
                     </td>
                     <td class="font-mono tabular-nums text-ink-primary whitespace-nowrap">
                         IDR {{ number_format((float) $leg->leg_fee_idr, 0) }}
                     </td>
-                    <td>
+
+                    <td class="tabular-nums">{{ $leg->distance_km === null ? '—' : number_format((float) $leg->distance_km, 2).' km' }}</td>                    <td>
                         <x-ui.badge :status="$leg->status" size="xs" />
                     </td>
                 </tr>

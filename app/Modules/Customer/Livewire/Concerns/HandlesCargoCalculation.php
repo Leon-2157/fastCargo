@@ -4,7 +4,7 @@ namespace App\Modules\Customer\Livewire\Concerns;
 
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\Port;
-use App\Modules\Shared\Services\Maps\BaseMapBuilder;
+use App\Modules\Shared\Services\Maps\RouteGeometryService;
 use App\Modules\Shared\Services\RoutingEngineService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -107,6 +107,11 @@ trait HandlesCargoCalculation
         }
     }
 
+    protected function usesSampleCargo(): bool
+    {
+        return $this->currentStep === 1 && $this->totalWeight === 0.0 && $this->totalVolume === 0.0;
+    }
+
     public function recalculateSummary(): void
     {
         $totalWeight = 0.0;
@@ -138,9 +143,10 @@ trait HandlesCargoCalculation
         $validTier = in_array($this->serviceTier, [OpsCargoBooking::SERVICE_TIER_EXPRESS, OpsCargoBooking::SERVICE_TIER_REGULAR], true);
 
         if ($originHub && $destHub && $this->originLat !== null && $this->destinationLat !== null) {
-            $this->originHubDistanceKm = BaseMapBuilder::haversineKm($this->originLat, $this->originLng, (float) $originHub->latitude, (float) $originHub->longitude);
+            $geometry = app(RouteGeometryService::class);
+            $this->originHubDistanceKm = $geometry->resolveSegment('TRUCK', $this->originLat, $this->originLng, $originHub->latitude, $originHub->longitude)['distance_km'];
             $this->originExceedsRadius = $this->originHubDistanceKm > (float) ($originHub->service_radius_km ?? 50.0);
-            $this->destinationHubDistanceKm = BaseMapBuilder::haversineKm($this->destinationLat, $this->destinationLng, (float) $destHub->latitude, (float) $destHub->longitude);
+            $this->destinationHubDistanceKm = $geometry->resolveSegment('TRUCK', $destHub->latitude, $destHub->longitude, $this->destinationLat, $this->destinationLng)['distance_km'];
             $this->destinationExceedsRadius = $this->destinationHubDistanceKm > (float) ($destHub->service_radius_km ?? 50.0);
 
             if (! $validTier) {
@@ -149,10 +155,13 @@ trait HandlesCargoCalculation
                 return;
             }
 
+            $usesSampleCargo = $this->usesSampleCargo();
+
             try {
                 $plan = app(RoutingEngineService::class)->planRoute(
                     $originHub, $destHub, $this->serviceTier, $this->cargoType,
-                    max(0.1, $this->totalWeight), max(0.01, $this->totalVolume),
+                    $usesSampleCargo ? 10.0 : max(0.1, $this->totalWeight),
+                    $usesSampleCargo ? 0.1 : max(0.01, $this->totalVolume),
                     $this->originHubDistanceKm, $this->destinationHubDistanceKm, (float) ($this->declaredValue ?: 0)
                 );
 
@@ -162,25 +171,17 @@ trait HandlesCargoCalculation
                 $this->estimatedInsurance = $plan['insurance_idr'];
                 $this->handlingFee = $plan['handling_fee_idr'];
                 $this->grandTotal = $plan['total_fee_idr'];
-                $this->transitDays = self::estimateTransitDays($plan['scope'], $this->serviceTier);
+                $this->transitDays = $plan['transit_days'];
+                $this->totalDistanceKm = $plan['total_distance_km'];
+                $this->outOfRadiusSurcharge = $plan['out_of_radius_surcharge_idr'];
 
                 return;
-            } catch (ValidationException) {
-                // Keep live pricing estimate visible while the Step 2 conflict banner guides correction.
+            } catch (ValidationException $exception) {
+                $this->addError('serviceTier', $exception->validator->errors()->first());
             }
         }
 
-        if (! $originHub || ! $destHub || ! $validTier) {
-            $this->resetPricingSummary('PENDING');
-
-            return;
-        }
-
-        $base = $this->serviceTier === OpsCargoBooking::SERVICE_TIER_EXPRESS ? 4500000.0 : 2500000.0;
-        $weightCost = max($this->totalWeight * 2000.0, $this->totalVolume * 350000.0);
-        $this->estimatedFreight = round($base + $weightCost, 2);
-        $this->estimatedInsurance = round(max(50000.0, ($this->declaredValue ?: 0) * 0.005), 2);
-        $this->grandTotal = round($this->estimatedFreight + $this->estimatedInsurance + $this->handlingFee, 2);
+        $this->resetPricingSummary('PENDING');
     }
 
     protected function validateStepTwoFields(): void
@@ -257,6 +258,8 @@ trait HandlesCargoCalculation
     private function resetPricingSummary(string $scope): void
     {
         $this->plannedLegs = [];
+        $this->totalDistanceKm = 0;
+        $this->outOfRadiusSurcharge = 0;
         $this->routeScope = $scope;
         $this->estimatedFreight = 0.0;
         $this->estimatedInsurance = 0.0;

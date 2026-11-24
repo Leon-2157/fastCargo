@@ -52,6 +52,7 @@
 
           document.getElementById('estFormattedAmount').textContent = data.formatted_amount;
           document.getElementById('estIdrReference').textContent = data.display_currency !== 'IDR' ? 'Base IDR: ' + data.idr_formatted : '';
+          document.getElementById('estDistance').textContent = @js(__('booking.distance_label')) + ' · ' + new Intl.NumberFormat(document.documentElement.lang).format(data.total_distance_km) + ' km';
           document.getElementById('estEtaLabel').textContent = 'ETA ~' + data.eta_days + (data.eta_days === 1 ? ' Day' : ' Days') + ' (' + data.eta_hours + 'h)';
           document.getElementById('estModeMeta').textContent = data.service_tier + ' · ' + data.linehaul_mode + ' · ' + data.legs_count + ' Legs';
           document.getElementById('estBookRouteLink').href = data.book_url;

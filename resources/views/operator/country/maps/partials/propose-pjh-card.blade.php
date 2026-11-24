@@ -1,6 +1,6 @@
 <x-ui.card
   id="propose-pjh-panel"
-  title="Propose PJH Officer for {{ $countryCode }} Hub"
+  title="Propose PJH Officer for {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }} Hub"
   subtitle="Nominated Hub Officers enter the Admin queue as PENDING REVIEW."
   icon="users"
   class="bg-surface-1/90 backdrop-blur-xl"
@@ -48,7 +48,7 @@
     </div>
 
     <div>
-      <label for="pjh_hub_id" class="fc-label">Target Hub in {{ $countryCode }} <span class="text-crimson-glow">*</span></label>
+      <label for="pjh_hub_id" class="fc-label">Target Hub in {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }} <span class="text-crimson-glow">*</span></label>
       <select id="pjh_hub_id" name="assigned_hub_id" class="fc-select min-h-[44px] text-xs" required>
         <option value="">Select Hub...</option>
         @foreach($hubs as $hub)

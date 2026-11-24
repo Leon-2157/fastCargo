@@ -1,4 +1,5 @@
 @props([
+    'minimal' => false,
     'mapId' => 'cockpitMap',
     'title' => 'ASEAN Operations Map',
     'payload' => [],
@@ -28,6 +29,7 @@
   data-pusher-scheme="{{ $pusherScheme }}"
   aria-label="{{ $title }}"
 >
+  @unless ($minimal)
   <div class="px-4 py-3.5 border-b border-border-hairline bg-surface-0/75 flex flex-wrap items-center justify-between gap-3">
     <div class="min-w-0">
       <h2 class="font-display text-sm sm:text-base font-semibold text-ink-primary flex items-center gap-2">
@@ -103,6 +105,8 @@
     </button>
   </div>
 
+  @endunless
+
   <div class="relative flex-1 flex flex-col min-w-0 min-h-0">
     <div
       id="{{ $mapId }}"
@@ -148,6 +152,7 @@
     </div>
   </div>
 
+  @unless ($minimal)
   <div class="px-4 py-3 border-t border-border-hairline bg-surface-0/75 flex flex-wrap items-center justify-between gap-3">
     <div class="flex flex-wrap items-center gap-2 text-xs tabular-nums" data-map-stats>
       <span class="font-semibold text-ink-primary" data-map-mapped-summary>{{ count($initialLayer['items'] ?? []) }} mapped</span>
@@ -157,15 +162,11 @@
         @endif
       </span>
       <span class="text-ink-muted" data-map-updated-at>· Updated {{ $generatedAt }}</span>
-      @if ($showTelemetryBadge)
-        <span class="fc-badge fc-badge-amber" data-telemetry-status-badge role="status" aria-live="polite">
-          Reconnecting Telemetry Stream...
-        </span>
-      @endif
     </div>
 
     <div class="cockpit-legend" data-map-legend aria-label="Map marker legend"></div>
   </div>
+  @endunless
 </section>
 
 <script type="application/json" id="{{ $mapId }}-initial-payload">@json($payload)</script>

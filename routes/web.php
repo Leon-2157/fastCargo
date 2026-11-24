@@ -3,6 +3,7 @@
 use App\Modules\Landing\Controllers\DeliveryPreferenceController;
 use App\Modules\Landing\Controllers\TrackingPublicController;
 use App\Modules\Shared\Controllers\CurrencyController;
+use App\Modules\Shared\Controllers\GeoLookupController;
 use App\Modules\Shared\Controllers\LocaleController;
 use Illuminate\Support\Facades\Route;
 
@@ -14,6 +15,10 @@ Route::post('/currency/{currency}', [CurrencyController::class, 'switch'])
     ->where('currency', 'IDR|SGD|MYR|THB|USD|idr|sgd|myr|thb|usd')
     ->name('currency.switch');
 Route::view('/offline', 'offline')->name('offline');
+Route::prefix('geo')->name('geo.')->middleware('throttle:90,1')->group(function (): void {
+    Route::get('/search', [GeoLookupController::class, 'search'])->name('search');
+    Route::get('/reverse', [GeoLookupController::class, 'reverse'])->name('reverse');
+});
 
 // Each module owns its routes.php and is mounted per subdomain.
 Route::domain(config('app.domains.landing', 'fastcargo.local'))

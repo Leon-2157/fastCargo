@@ -490,11 +490,11 @@ class AuditRecommendationsAndFixesTest extends TestCase
         $this->assertStringContainsString('PARTIALLY REFUNDED', $pdfHtml);
         $this->assertStringContainsString('Hub Demurrage Settlement', $pdfHtml);
 
-        // Hub operator /fleet renders live WebSocket status badge & reconnect wiring cleanly
+        // Hub operator fleet renders the map and keeps live updates connected
         $this->flushSession()->actingAs($jktOperator, 'operator')
             ->get('http://operator.fastcargo.local/fleet')
             ->assertStatus(200)
-            ->assertSee('fleetStreamStatusBadge')
+            ->assertDontSee('fleetStreamStatusBadge')->assertSee('id="fleetMap"', false)
             ->assertSee('connectFleetSocket');
     }
 

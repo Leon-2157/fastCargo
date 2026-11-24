@@ -6,7 +6,7 @@
 @section('spatial-canvas')
   <x-cockpit-map
     map-id="countryRoutesMap"
-    title="{{ $countryCode }} Corridor & Fallback Cargo Map"
+    title="{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }} Corridor & Fallback Cargo Map"
     :payload="$mapPayload"
     :refresh-url="route('operator.country.maps.routes.data', [], false)"
     height-class="h-full min-h-[360px]"
@@ -26,12 +26,12 @@
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
               <h1 class="font-display text-lg sm:text-xl font-semibold tracking-tight text-ink-primary">
-                {{ $countryCode }} Routes &amp; Cargo Operations
+                {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }} Routes &amp; Cargo Operations
               </h1>
               <x-ui.badge status="country_operator" size="xs" dot>LIVE CORRIDORS</x-ui.badge>
             </div>
             <p class="mt-0.5 text-xs text-ink-secondary">
-              Domestic, export, and import shipments touching {{ $countryCode }} hubs, plus empty-hub fallback assignments.
+              Domestic, export, and import shipments touching {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }} hubs, plus empty-hub fallback assignments.
             </p>
           </div>
 

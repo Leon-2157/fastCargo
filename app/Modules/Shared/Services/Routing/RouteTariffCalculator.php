@@ -4,14 +4,17 @@ namespace App\Modules\Shared\Services\Routing;
 
 use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Models\OpsCargoBooking;
+use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\Route;
-use App\Modules\Shared\Services\Maps\BaseMapBuilder;
+use App\Modules\Shared\Services\Maps\RouteGeometryService;
 use App\Modules\Shared\Services\RoutingEngineService;
 use Illuminate\Support\Facades\Cache;
 
 class RouteTariffCalculator
 {
+    public const CORRIDOR_CACHE_KEY = 'tariff:corridors:v2';
+
     public const SETTINGS = [
         'regular_multiplier' => ['tariff.tier.regular_multiplier', RoutingEngineService::REGULAR_MULTIPLIER],
         'express_multiplier' => ['tariff.tier.express_multiplier', RoutingEngineService::EXPRESS_MULTIPLIER],
@@ -46,12 +49,16 @@ class RouteTariffCalculator
         $mode = strtoupper($mode);
         $mode = $mode === 'TRUCK' ? 'LAND' : $mode;
 
-        return Cache::remember('tariff:corridors', 60, fn () => Route::query()
+        $corridors = Cache::remember(self::CORRIDOR_CACHE_KEY, 60, fn (): array => Route::query()
             ->where('is_active', true)
             ->orderByDesc('updated_at')->orderBy('id')
             ->get()->unique(fn (Route $route) => "$route->origin_port_id:$route->destination_port_id:$route->transport_mode")
-            ->keyBy(fn (Route $route) => "$route->origin_port_id:$route->destination_port_id:$route->transport_mode"))
-            ->get("$origin:$destination:$mode");
+            ->keyBy(fn (Route $route) => "$route->origin_port_id:$route->destination_port_id:$route->transport_mode")
+            ->map(fn (Route $route): array => $route->getRawOriginal())->all());
+
+        $attributes = $corridors["$origin:$destination:$mode"] ?? null;
+
+        return $attributes === null ? null : (new Route)->newFromBuilder($attributes);
     }
 
     public function chargeableWeightKg(float $weightKg, float $volumeCbm): float
@@ -59,54 +66,51 @@ class RouteTariffCalculator
         return max(1.0, $weightKg, $volumeCbm * RoutingEngineService::VOLUMETRIC_KG_PER_CBM);
     }
 
-    public function firstLastMileFee(float $pinDistKm, float $chargeableKg): float
+    public static function outOfRadiusSurcharge(float $distanceKm, float $radiusKm = 50): float
     {
-        $cappedKm = min(max(0.0, $pinDistKm), 150.0);
-
-        return round(
-            RoutingEngineService::FIRST_LAST_MILE_BASE_IDR
-            + ($chargeableKg * 3500.0)
-            + ($cappedKm * RoutingEngineService::RATE_PER_KM_PIN_IDR),
-            2
-        );
+        return round(max(0, $distanceKm - $radiusKm) * 1500, 2);
     }
 
-    public function feederFee(Port $from, Port $to, float $chargeableKg): float
+    public function firstLastMileFee(float $pinDistKm, float $chargeableKg, float $radiusKm = 50): float
     {
-        $km = BaseMapBuilder::haversineKm(
-            (float) $from->latitude,
-            (float) $from->longitude,
-            (float) $to->latitude,
-            (float) $to->longitude
-        );
-        $cappedKm = min($km, 300.0);
+        $km = max(0, $pinDistKm);
 
-        return round(
-            RoutingEngineService::FEEDER_BASE_IDR
-            + ($chargeableKg * 2000.0)
-            + ($cappedKm * RoutingEngineService::FEEDER_RATE_PER_KM_IDR),
-            2
-        );
+        return round(25000 + ($km * 2500) + self::outOfRadiusSurcharge($km, $radiusKm) + ($km * $chargeableKg * 40), 2);
     }
 
-    public function linehaulFee(Port $from, Port $to, float $chargeableKg, float $multiplier, bool $crossBorder, ?string $mode = null): float
+    public function localCourierFee(float $km, float $chargeableKg, float $multiplier): float
     {
-        $km = BaseMapBuilder::haversineKm(
-            (float) $from->latitude,
-            (float) $from->longitude,
-            (float) $to->latitude,
-            (float) $to->longitude
-        );
-        $corridor = $mode !== null ? $this->corridor($from->id, $to->id, $mode) : null;
-        if ($corridor?->base_rate_per_kg !== null) {
-            return round((float) $corridor->base_rate_per_kg * $chargeableKg * $multiplier, 2);
-        }
+        return round((12500 + $km * 2500 + $chargeableKg * 750) * $multiplier, 2);
+    }
 
-        $base = $crossBorder ? 150000.0 : 75000.0;
-        $distanceComponent = min($km, 2500.0) * ($crossBorder ? 120.0 : 80.0);
-        $cargoComponent = $chargeableKg * ($crossBorder ? 18000.0 : 10000.0);
+    public function segmentDistance(Port $from, Port $to, string $mode): float
+    {
+        return app(RouteGeometryService::class)->resolveSegment($mode, $from->latitude, $from->longitude, $to->latitude, $to->longitude)['distance_km'];
+    }
 
-        return round(($base + $distanceComponent + $cargoComponent) * $multiplier, 2);
+    public function feederFee(float $km, float $chargeableKg): float
+    {
+        return round(35000 + ($km * 2200) + ($km * $chargeableKg * 28), 2);
+    }
+
+    public function linehaulFee(Port $from, Port $to, float $chargeableKg, float $multiplier, bool $crossBorder, ?string $mode = null, ?float $distanceKm = null): float
+    {
+        $mode = match (strtoupper((string) ($mode ?? 'SEA'))) {
+            'AIR' => OpsShipmentLeg::MODE_AIR,
+            'LAND', 'TRUCK' => OpsShipmentLeg::MODE_TRUCK,
+            default => OpsShipmentLeg::MODE_SEA,
+        };
+        $km = $distanceKm ?? $this->segmentDistance($from, $to, $mode);
+        [$base, $distanceRate, $weightRate, $weightDistanceRate] = match ($mode) {
+            OpsShipmentLeg::MODE_AIR => [$crossBorder ? 185000 : 110000, 1200, 8500, 26],
+            OpsShipmentLeg::MODE_TRUCK => [$crossBorder ? 95000 : 55000, 1800, 2000, 14],
+            default => [$crossBorder ? 120000 : 65000, 450, 2500, 8],
+        };
+
+        $configured = $this->corridor($from->id, $to->id, $mode)?->base_rate_per_kg;
+        $freight = $configured === null ? $base + $chargeableKg * ($weightRate + $km * $weightDistanceRate) : (float) $configured * $chargeableKg;
+
+        return round(($freight + $km * $distanceRate) * $multiplier, 2);
     }
 
     public function insuranceFee(float $declaredGoodsValue): float

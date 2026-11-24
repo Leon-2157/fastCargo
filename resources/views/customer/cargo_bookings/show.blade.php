@@ -37,7 +37,7 @@
 
     <x-maps.corridor-map
         map-id="shipmentMap"
-        title="Shipment 3D Corridor Trajectory"
+        title="Shipment Route & Live Position"
         height-class="min-h-[320px] sm:min-h-[380px]"
         :show-hud="$showHud"
         :initial-status="$booking->cargo_status"
@@ -133,8 +133,10 @@
       });
       @if (session('success') || $errors->hasAny(['category', 'description', 'photo']))
         document.querySelector('[data-fc-tab="epod"]')?.click();
-      } else if (window.location.hash === "#customs") {
+      @else
+      if (window.location.hash === "#customs") {
         document.querySelector('[data-fc-tab="cargo"]')?.click();
+      }
       @endif
     })();
   </script>

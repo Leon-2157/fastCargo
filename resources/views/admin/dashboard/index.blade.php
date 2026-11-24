@@ -51,7 +51,7 @@
               <div class="p-3.5 flex items-center justify-between gap-2">
                 <div class="min-w-0">
                   <div class="font-semibold text-ink-primary truncate">{{ $inv->applicant_name ?? $inv->email }}</div>
-                  <div class="text-ink-muted">Operator Application &middot; {{ $inv->country_code ?? 'ASEAN' }}</div>
+                  <div class="text-ink-muted">Operator Application &middot; {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($inv->assigned_country_code) ?: 'ASEAN' }}</div>
                 </div>
                 <x-ui.button :href="route('admin.invitations.show', $inv->id)" variant="secondary" size="sm">Review</x-ui.button>
               </div>

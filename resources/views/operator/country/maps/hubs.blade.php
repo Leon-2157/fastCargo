@@ -6,7 +6,7 @@
 @section('spatial-canvas')
   <x-cockpit-map
     map-id="countryHubsMap"
-    title="{{ $countryCode }} Hub Coverage & PJH Officer Positions"
+    title="{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }} Hub Coverage & PJH Officer Positions"
     :payload="$mapPayload"
     :refresh-url="route('operator.country.maps.hubs.data', [], false)"
     height-class="h-full min-h-[360px]"
@@ -21,12 +21,11 @@
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
               <h1 class="font-display text-lg sm:text-xl font-semibold tracking-tight text-ink-primary">
-                {{ $countryCode }} Hubs &amp; PJH Officer Network
+                {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) }} Hubs &amp; PJH Officer Network
               </h1>
-              <x-ui.badge status="country_operator" size="xs" dot>3D COVERAGE</x-ui.badge>
             </div>
             <p class="mt-0.5 text-xs text-ink-secondary">
-              Monitor hub status &amp; radius, propose new stations via 3D Map Picker, and nominate PJH officers for Admin approval.
+              Monitor hub status &amp; radius, propose new stations via the map, and nominate PJH officers for Admin approval.
             </p>
           </div>
 

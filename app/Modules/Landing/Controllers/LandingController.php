@@ -6,7 +6,6 @@ use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Services\ExchangeRateService;
 use App\Modules\Shared\Services\PublicPortalContextService;
-use App\Modules\Shared\Services\Routing\RouteTariffCalculator;
 use App\Modules\Shared\Services\RoutingEngineService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -38,7 +37,6 @@ class LandingController extends Controller
         Request $request,
         RoutingEngineService $routingEngine,
         ExchangeRateService $fx,
-        RouteTariffCalculator $tariffs,
     ): JsonResponse {
         $validated = $request->validate([
             'origin_hub_id' => ['required', 'string', 'exists:ports,id'],
@@ -72,15 +70,6 @@ class LandingController extends Controller
             max(0.01, round($weightKg / 200.0, 4))
         );
 
-        $route = $tariffs->corridor($originHub->id, $destHub->id, $plan['linehaul_mode']);
-
-        $etaDays = match (true) {
-            $originHub->id === $destHub->id => 1,
-            $tier === OpsCargoBooking::SERVICE_TIER_EXPRESS => max(1, (int) ($route?->transit_days ?? 1)),
-            default => max(2, (int) ($route?->transit_days ?? ($originHub->country_code === $destHub->country_code ? 2 : 4))),
-        };
-        $etaHours = $originHub->id === $destHub->id ? 12 : ($route?->estimated_transit_hours ?? $etaDays * 24);
-
         $displayCurrency = $fx->normalizeCurrency($validated['currency'] ?? $fx->activeCurrency());
         $converted = $fx->convertFromIdr((float) $plan['total_fee_idr'], $displayCurrency);
         $customerPortalUrl = rtrim((string) config('app.portal_urls.customer', 'http://customer.fastcargo.local:8080'), '/');
@@ -110,8 +99,9 @@ class LandingController extends Controller
             'formatted_amount' => $converted['formatted'],
             'idr_formatted' => $fx->formatAmount((float) $plan['total_fee_idr'], 'IDR'),
             'rate_to_idr' => $converted['rate_to_idr'],
-            'eta_days' => $etaDays,
-            'eta_hours' => $etaHours,
+            'eta_days' => $plan['transit_days'],
+            'eta_hours' => $plan['estimated_transit_hours'],
+            'total_distance_km' => $plan['total_distance_km'],
             'book_url' => $customerPortalUrl.'/bookings/create?origin='.urlencode($originHub->id).'&destination='.urlencode($destHub->id).'&tier='.urlencode($plan['service_tier']),
         ]);
     }

@@ -6,7 +6,11 @@ use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\Route;
+use App\Modules\Shared\Services\ActiveServiceCountryService;
+use App\Modules\Shared\Services\CountryDirectoryService;
+use App\Modules\Shared\Services\Geo\IslandReachabilityService;
 use App\Modules\Shared\Services\Maps\BaseMapBuilder;
+use App\Modules\Shared\Services\Maps\RouteGeometryService;
 use App\Modules\Shared\Services\RoutingEngineService;
 use Illuminate\Validation\ValidationException;
 use SplPriorityQueue;
@@ -27,6 +31,13 @@ class CorridorGraphResolver
         'MM' => ['TH', 'LA'],
         'VN' => ['KH', 'LA'],
     ];
+
+    public function __construct(
+        private ActiveServiceCountryService $countries,
+        private IslandReachabilityService $islands,
+        private RouteGeometryService $geometry,
+        private CountryDirectoryService $directory,
+    ) {}
 
     public function isLandConnected(string $countryA, string $countryB): bool
     {
@@ -60,49 +71,49 @@ class CorridorGraphResolver
         return false;
     }
 
-    /**
-     * Find closest serviceable hub to a coordinate pair using Haversine distance.
-     *
-     * @return array{hub: Port, distance_km: float, exceeds_radius: bool, surcharge_idr: float}
-     */
-    public function resolveNearestHub(float $lat, float $lng, ?string $preferredCountry = null): array
+    public function resolveNearestHub(float $lat, float $lng, ?string $preferredCountry = null, bool $delivery = false): array
     {
-        $query = Port::serviceable();
-        if ($preferredCountry) {
-            $countryHubs = (clone $query)->where('country_code', strtoupper(trim($preferredCountry)))->get();
-            $candidates = $countryHubs->isNotEmpty() ? $countryHubs : $query->get();
-        } else {
-            $candidates = $query->get();
+        $field = $delivery ? 'destinationPortId' : 'originPortId';
+        $country = $this->islands->locateCountry($lat, $lng);
+        if (! $country) {
+            throw ValidationException::withMessages([$field => __('Choose a pickup or delivery point on land.')]);
+        }
+        if ($preferredCountry && $this->directory->code($preferredCountry) !== $country) {
+            throw ValidationException::withMessages([$field => __('The selected address does not match the country at this point.')]);
+        }
+        $this->assertActiveCountry($country, $field);
+
+        $landmass = $this->islands->resolveLandmassGroup($country, $lat, $lng);
+        $hub = Port::serviceable()->where('country_code', $country)->orderBy('id')->get()
+            ->filter(fn (Port $hub): bool => $landmass === $this->islands->resolveLandmassGroup($country, $hub->latitude, $hub->longitude))
+            ->sortBy(fn (Port $hub): float => BaseMapBuilder::haversineKm($lat, $lng, $hub->latitude, $hub->longitude))
+            ->first();
+        if (! $hub) {
+            throw ValidationException::withMessages([$field => __('No serviceable hub is available on this island.')]);
         }
 
-        if ($candidates->isEmpty()) {
-            throw ValidationException::withMessages([
-                'originPortId' => 'No active serviceable hub is currently available in the network.',
-            ]);
-        }
-
-        $bestHub = null;
-        $bestDist = null;
-
-        foreach ($candidates as $hub) {
-            $dist = BaseMapBuilder::haversineKm($lat, $lng, (float) $hub->latitude, (float) $hub->longitude);
-            if ($bestDist === null || $dist < $bestDist) {
-                $bestDist = $dist;
-                $bestHub = $hub;
-            }
-        }
-
-        $radius = (float) ($bestHub->service_radius_km ?? 50.0);
-        $exceeds = $bestDist > $radius;
-        $extraKm = $exceeds ? max(0.0, $bestDist - $radius) : 0.0;
-        $surcharge = round($extraKm * RoutingEngineService::RATE_PER_KM_PIN_IDR, 2);
+        $distance = $delivery
+            ? $this->geometry->resolveSegment('TRUCK', $hub->latitude, $hub->longitude, $lat, $lng)
+            : $this->geometry->resolveSegment('TRUCK', $lat, $lng, $hub->latitude, $hub->longitude);
+        $km = $distance['distance_km'];
+        $radius = (float) ($hub->service_radius_km ?? 50);
 
         return [
-            'hub' => $bestHub,
-            'distance_km' => $bestDist,
-            'exceeds_radius' => $exceeds,
-            'surcharge_idr' => $surcharge,
+            'hub' => $hub, 'distance_km' => $km, 'exceeds_radius' => $km > $radius,
+            'surcharge_idr' => RouteTariffCalculator::outOfRadiusSurcharge($km, $radius),
         ];
+    }
+
+    private function assertActiveCountry(string $country, string $field): void
+    {
+        $state = $this->countries->state($country);
+        if ($state !== 'ACTIVE') {
+            $name = $this->directory->countryName($country);
+            $message = $state === 'SUSPENDED'
+                ? __('Shipping to :country is temporarily suspended.', ['country' => $name])
+                : __('Shipping to :country is not yet available.', ['country' => $name]);
+            throw ValidationException::withMessages([$field => $message]);
+        }
     }
 
     public function validateSafety(
@@ -113,6 +124,9 @@ class CorridorGraphResolver
         Port $destHub,
         ?string $requestedMode = null
     ): void {
+        $this->assertActiveCountry($originHub->country_code, 'originPortId');
+        $this->assertActiveCountry($destHub->country_code, 'destinationPortId');
+
         $tierUpper = strtoupper(trim($serviceTier));
         $cargoUpper = strtoupper(trim($cargoType));
 

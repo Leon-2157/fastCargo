@@ -1,50 +1,17 @@
 import maplibregl from 'maplibre-gl';
-import { createGlobeMap, escapeHtml } from './globe-core.js';
+import { createGlobeMap } from './globe-core.js';
+import { openCountryStatusPopup } from './country-geofence-layer.js';
 import { attachGeocoderInput, reverseGeocode } from './geocoder.js';
-
-const ROUTE_SRC = 'fc-wizard-route-src';
-const HUB_SRC = 'fc-wizard-hub-src';
-const MODE_STYLES = [
-    ['fc-wizard-sea', 'SEA', '#38BDF8', null],
-    ['fc-wizard-air', 'AIR', '#818CF8', [2, 3]],
-    ['fc-wizard-truck', 'TRUCK', '#F59E0B', [4, 3]],
-];
+import { drawWizardPreview, mountWizardLayers } from './wizard-map-scene.js';
 
 let activeMapState = null;
 let pendingPreviewPayload = null;
 let globalsBound = false;
-let countdownTimer = null;
 
 function parseOptCoord(raw) {
     if (raw === undefined || raw === null || raw === '') return null;
     const num = Number(raw);
     return Number.isFinite(num) ? num : null;
-}
-
-function buildArcCoords(fromLatLng, toLatLng, steps = 20) {
-    const [lat1, lng1, lat2, lng2] = [Number(fromLatLng[0]), Number(fromLatLng[1]), Number(toLatLng[0]), Number(toLatLng[1])];
-    const coords = [];
-    for (let i = 0; i <= steps; i += 1) {
-        const t = i / steps;
-        coords.push([lng1 + (lng2 - lng1) * t, lat1 + (lat2 - lat1) * t]);
-    }
-    return coords;
-}
-
-export function updateQrisCountdown() {
-    const wrap = document.getElementById('wizardQrisCountdownWrap');
-    const countdownEl = document.getElementById('wizardQrisCountdown');
-    const expiresTs = Number(wrap?.dataset?.expiresTs || 0);
-    if (!wrap || !countdownEl || !Number.isFinite(expiresTs) || expiresTs <= 0) return;
-
-    const remaining = Math.max(0, expiresTs - Math.floor(Date.now() / 1000));
-    if (remaining <= 0) {
-        countdownEl.textContent = 'EXPIRED';
-        countdownEl.classList.add('text-danger');
-        return;
-    }
-    countdownEl.classList.remove('text-danger');
-    countdownEl.textContent = `${String(Math.floor(remaining / 60)).padStart(2, '0')}:${String(remaining % 60).padStart(2, '0')}`;
 }
 
 export function initWizardRoutePlanner(rootEl = null) {
@@ -95,24 +62,36 @@ export function initWizardRoutePlanner(rootEl = null) {
     let layersReady = false;
     let queuedPayload = null;
 
-    const resolvePinLabel = (inputEl, rLat, rLng) => {
-        const current = inputEl ? String(inputEl.value || '').trim() : '';
-        if (current !== '' && !/^Pinned Location \(/.test(current)) return current;
-        const fallback = `Pinned Location (${rLat.toFixed(4)}, ${rLng.toFixed(4)})`;
-        if (inputEl) inputEl.value = fallback;
-        return fallback;
-    };
+    const pending = { origin: null, dest: null };
+    const inputFor = (mode) => document.getElementById(mode + 'PinGeocodeInput');
+    const previousPoint = (mode) => mode === 'origin' ? [origLat, origLng] : [destLat, destLng];
 
-    const tryReverseGeocodePin = (mode, rLat, rLng) => {
-        const input = document.getElementById(mode === 'origin' ? 'originPinGeocodeInput' : 'destPinGeocodeInput');
-        const current = input ? String(input.value || '').trim() : '';
-        if (current !== '' && !/^Pinned Location \(/.test(current)) return;
-        reverseGeocode(rLat, rLng).then((res) => {
-            if (!res?.label) return;
-            if (input) input.value = res.label;
-            applyPinCoordinates(mode, rLat, rLng, res.label, res.countryCode || null);
-        }).catch(() => {});
-    };
+    async function validatePin(mode, lat, lng, match = null) {
+        pending[mode]?.abort();
+        const controller = new AbortController();
+        pending[mode] = controller;
+        const { signal } = controller;
+        try {
+            const result = match || await reverseGeocode(lat, lng, { signal });
+            if (signal.aborted || !mapCanvas.isConnected) return;
+            if (result?.allowed === false) {
+                openCountryStatusPopup(map, [lng, lat], { name: result.country_name, state: result.reason, message: result.message });
+                return;
+            }
+            const method = mode === 'origin' ? 'setOriginCoordinates' : 'setDestinationCoordinates';
+            if (!result || await getWire()?.call(method, lat, lng, result.label, result.countryCode) !== true || signal.aborted) return;
+            if (inputFor(mode)) inputFor(mode).value = result.label;
+            ensureMarker(mode, lat, lng);
+            if (mode === 'origin' && destLat === null) setPinTarget('dest');
+        } catch {
+            if (!signal.aborted) openCountryStatusPopup(map, [lng, lat], { message: 'Address lookup is unavailable. Try again.' });
+        } finally {
+            if (!signal.aborted && markers[mode] && previousPoint(mode)[0] !== null) {
+                const [savedLat, savedLng] = previousPoint(mode);
+                markers[mode].setLngLat([savedLng, savedLat]);
+            }
+        }
+    }
 
     const ensureMarker = (mode, lat, lng) => {
         if (lat === null || lng === null) return;
@@ -135,45 +114,17 @@ export function initWizardRoutePlanner(rootEl = null) {
             const pos = marker.getLngLat();
             const rLat = Number(pos.lat.toFixed(6));
             const rLng = Number(pos.lng.toFixed(6));
-            const input = document.getElementById(mode === 'origin' ? 'originPinGeocodeInput' : 'destPinGeocodeInput');
-            applyPinCoordinates(mode, rLat, rLng, resolvePinLabel(input, rLat, rLng), null);
-            tryReverseGeocodePin(mode, rLat, rLng);
+            const [savedLat, savedLng] = previousPoint(mode);
+            marker.setLngLat([savedLng, savedLat]);
+            validatePin(mode, rLat, rLng);
         });
         markers[mode] = marker;
     };
 
-    function applyPinCoordinates(mode, lat, lng, label, countryCode) {
-        const rLat = Number(Number(lat).toFixed(6));
-        const rLng = Number(Number(lng).toFixed(6));
-        if (mode === 'origin') {
-            origLat = rLat;
-            origLng = rLng;
-        } else {
-            destLat = rLat;
-            destLng = rLng;
-        }
-        ensureMarker(mode, rLat, rLng);
-        const wire = getWire();
-        const method = mode === 'origin' ? 'setOriginCoordinates' : 'setDestinationCoordinates';
-        if (wire && typeof wire.call === 'function') {
-            wire.call(method, rLat, rLng, label || '', countryCode || null);
-        }
-    }
-
-    map.on('click', (ev) => {
-        if (!ev?.lngLat) return;
-        const mode = activePinTarget === 'dest' ? 'dest' : 'origin';
-        const rLat = Number(ev.lngLat.lat.toFixed(6));
-        const rLng = Number(ev.lngLat.lng.toFixed(6));
-        const inputEl = document.getElementById(mode === 'origin' ? 'originPinGeocodeInput' : 'destPinGeocodeInput');
-        const hadDest = destLat !== null && destLng !== null;
-        applyPinCoordinates(mode, rLat, rLng, resolvePinLabel(inputEl, rLat, rLng), null);
-        tryReverseGeocodePin(mode, rLat, rLng);
-        if (mode === 'origin' && !hadDest) setPinTarget('dest');
+    map.on('click', (event) => {
+        if (!event.lngLat || (map.getLayer('fc-wizard-hubs') && map.queryRenderedFeatures(event.point, { layers: ['fc-wizard-hubs'] }).length)) return;
+        validatePin(activePinTarget, Number(event.lngLat.lat.toFixed(6)), Number(event.lngLat.lng.toFixed(6)));
     });
-
-    attachGeocoderInput({ inputEl: 'originPinGeocodeInput', resultsEl: 'originPinGeocodeResults', onSelect: (m) => applyPinCoordinates('origin', m.lat, m.lng, m.label, m.countryCode) });
-    attachGeocoderInput({ inputEl: 'destPinGeocodeInput', resultsEl: 'destPinGeocodeResults', onSelect: (m) => applyPinCoordinates('dest', m.lat, m.lng, m.label, m.countryCode) });
 
     const renderRoutePreview = (payload = {}) => {
         queuedPayload = payload;
@@ -187,55 +138,55 @@ export function initWizardRoutePlanner(rootEl = null) {
             ensureMarker('origin', origLat, origLng);
             bounds.extend([origLng, origLat]);
             pointCount += 1;
+        } else {
+            origLat = origLng = null;
+            markers.origin?.remove();
+            markers.origin = null;
         }
         if (nextDest[0] !== null && nextDest[1] !== null) {
             [destLat, destLng] = nextDest;
             ensureMarker('dest', destLat, destLng);
             bounds.extend([destLng, destLat]);
             pointCount += 1;
+        } else {
+            destLat = destLng = null;
+            markers.dest?.remove();
+            markers.dest = null;
         }
 
-        const routeFeatures = (payload.segments || []).filter((s) => (Array.isArray(s?.coordinates) && s.coordinates.length >= 2) || (Array.isArray(s?.from) && Array.isArray(s?.to))).map((seg) => {
-            const coords = Array.isArray(seg.coordinates) && seg.coordinates.length >= 2 ? seg.coordinates : buildArcCoords(seg.from, seg.to);
-            coords.forEach((c) => { bounds.extend(c); pointCount += 1; });
-            return { type: 'Feature', properties: { mode: String(seg.mode || 'SEA').toUpperCase() }, geometry: { type: 'LineString', coordinates: coords } };
-        });
-
-        const hubFeatures = (payload.points || []).filter((pt) => pt.kind === 'hub' && Number.isFinite(Number(pt.lat)) && Number.isFinite(Number(pt.lng))).map((pt) => {
-            const lngLat = [Number(pt.lng), Number(pt.lat)];
-            bounds.extend(lngLat);
-            pointCount += 1;
-            return { type: 'Feature', properties: { color: pt.color || '#38BDF8', label: pt.label || 'Transit Hub' }, geometry: { type: 'Point', coordinates: lngLat } };
-        });
-
-        if (layersReady) {
-            map.getSource(ROUTE_SRC)?.setData({ type: 'FeatureCollection', features: routeFeatures });
-            map.getSource(HUB_SRC)?.setData({ type: 'FeatureCollection', features: hubFeatures });
-        }
-
-        if (pointCount >= 2 && !bounds.isEmpty()) map.fitBounds(bounds, { padding: 36, maxZoom: 9, duration: 500 });
-        else if (pointCount === 1 && !bounds.isEmpty()) map.flyTo({ center: bounds.getCenter(), zoom: 10.5, pitch: 24 });
-        else map.jumpTo({ center: [108.0, 1.5], zoom: 3.8, pitch: 18 });
-        setTimeout(() => map.resize(), 150);
+        drawWizardPreview(map, payload, bounds, pointCount, layersReady);
     };
 
+    const clearAddress = (target) => {
+        pending[target]?.abort();
+        const isOrigin = target === 'origin';
+        if ((isOrigin ? origLat : destLat) === null) return;
+
+        renderRoutePreview({
+            originLat: isOrigin ? null : origLat,
+            originLng: isOrigin ? null : origLng,
+            destLat: isOrigin ? destLat : null,
+            destLng: isOrigin ? destLng : null,
+        });
+        getWire()?.call('clearRouteAddress', target);
+    };
+
+    for (const target of ['origin', 'dest']) {
+        attachGeocoderInput({
+            inputEl: `${target}PinGeocodeInput`,
+            resultsEl: `${target}PinGeocodeResults`,
+            onInput: () => clearAddress(target),
+            onSelect: (match) => validatePin(target, match.lat, match.lng, match),
+        });
+    }
+
     map.on('load', () => {
-        map.addSource(ROUTE_SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-        map.addSource(HUB_SRC, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-        MODE_STYLES.forEach(([id, mode, color, dash]) => {
-            const paint = { 'line-color': color, 'line-width': 3.2, 'line-opacity': 0.9 };
-            if (dash) paint['line-dasharray'] = dash;
-            map.addLayer({ id, type: 'line', source: ROUTE_SRC, filter: ['==', ['get', 'mode'], mode], paint });
-        });
-        map.addLayer({ id: 'fc-wizard-hubs', type: 'circle', source: HUB_SRC, paint: { 'circle-radius': 6, 'circle-color': ['get', 'color'], 'circle-stroke-width': 2, 'circle-stroke-color': '#F8FAFC' } });
-        map.on('click', 'fc-wizard-hubs', (ev) => {
-            const feat = ev.features?.[0];
-            if (feat) new maplibregl.Popup({ offset: 10 }).setLngLat(feat.geometry.coordinates).setHTML(`<strong>${escapeHtml(feat.properties?.label || 'Transit Hub')}</strong>`).addTo(map);
-        });
+        mountWizardLayers(map);
         layersReady = true;
         if (queuedPayload) renderRoutePreview(queuedPayload);
     });
 
+    map.once('remove', () => Object.values(pending).forEach((request) => request?.abort()));
     activeMapState = { map, canvas: mapCanvas, renderRoutePreview };
     try {
         const initialPreview = pendingPreviewPayload || JSON.parse(root.dataset.initialPreview || '{}');
@@ -247,7 +198,6 @@ export function initWizardRoutePlanner(rootEl = null) {
 
 function syncWizardUi() {
     initWizardRoutePlanner(document.getElementById('bookingWizardGeoRoot'));
-    updateQrisCountdown();
 }
 
 function registerLivewireCommitHook() {
@@ -268,14 +218,13 @@ if (typeof window !== 'undefined' && !globalsBound) {
     window.addEventListener('wizard-step-changed', () => setTimeout(syncWizardUi, 50));
     document.addEventListener('DOMContentLoaded', () => {
         syncWizardUi();
-        if (!countdownTimer) countdownTimer = setInterval(updateQrisCountdown, 1000);
     });
     document.addEventListener('livewire:navigated', syncWizardUi);
     document.addEventListener('livewire:init', registerLivewireCommitHook);
     registerLivewireCommitHook();
 }
 
-const wizardApi = { init: initWizardRoutePlanner, updateQrisCountdown };
+const wizardApi = { init: initWizardRoutePlanner };
 if (typeof window !== 'undefined') {
     window.FastCargoWizardMap = wizardApi;
     window.FastCargoWizardPlanner = wizardApi;

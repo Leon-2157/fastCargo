@@ -34,22 +34,22 @@
               <option value="COUNTRY_OPERATOR" @selected($selectedScope === 'COUNTRY_OPERATOR')>COUNTRY_OPERATOR (National Operator / ON)</option>
             </x-ui.select>
 
-            <x-ui.input
-              id="assigned_country_code"
-              name="assigned_country_code"
-              label="ISO Country Code (2-Letter)"
-              :value="$selectedCc"
-              maxlength="2"
-              pattern="[A-Za-z]{2}"
-              class="uppercase font-mono"
-              required
-            />
+            @inject('countryDirectory', 'App\Modules\Shared\Services\CountryDirectoryService')
+            <x-ui.select id="assigned_country_code" name="assigned_country_code" label="Country" required>
+              @foreach($countryDirectory->allCountriesList() as $code => $country)
+                <option value="{{ $code }}" @selected($selectedCc === $code)>{{ $country }}</option>
+              @endforeach
+            </x-ui.select>
+            <label class="flex min-h-11 items-center gap-2 text-sm text-ink-primary">
+              <input type="checkbox" name="initialize_gateway" value="1" @checked(old('initialize_gateway'))>
+              Initialize gateway hub
+            </label>
 
             <x-ui.select id="assigned_hub_id" name="assigned_hub_id" label="Assign Operational Hub (PJH Only)">
-              <option value="">None / Default (IDJKT for PJH, Null for ON)</option>
+              <option value="">Select an existing hub</option>
               @foreach($hubs as $hub)
                 <option value="{{ $hub->id }}" @selected(old('assigned_hub_id', $invitation->assigned_hub_id) === $hub->id)>
-                  {{ $hub->country_code }} · {{ $hub->id }} — {{ $hub->name }} ({{ $hub->city }})
+                  {{ $countryDirectory->formatHubLabel($hub) }} · {{ $hub->id }}
                 </option>
               @endforeach
             </x-ui.select>

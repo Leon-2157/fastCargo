@@ -63,17 +63,11 @@
       </div>
 
       <div class="md:col-span-2">
-        <x-ui.input
-          id="invite_country_code"
-          name="assigned_country_code"
-          label="ISO Country (2-Letter)"
-          :value="old('assigned_country_code', 'ID')"
-          maxlength="2"
-          pattern="[A-Za-z]{2}"
-          placeholder="ID / JP"
-          class="uppercase font-mono"
-          required
-        />
+        <x-ui.select id="invite_country_code" name="assigned_country_code" label="Country" required>
+          @foreach (app(\App\Modules\Shared\Services\CountryDirectoryService::class)->allCountriesList() as $code => $country)
+            <option value="{{ $code }}" @selected(old('assigned_country_code', 'ID') === $code)>{{ $country }}</option>
+          @endforeach
+        </x-ui.select>
       </div>
 
       <div class="md:col-span-4">
@@ -85,7 +79,7 @@
           <option value="">Not applicable for Country Operator (ON)</option>
           @foreach($hubs as $hub)
             <option value="{{ $hub->id }}" @selected(old('assigned_hub_id') === $hub->id)>
-              {{ $hub->country_code }} · {{ $hub->id }} — {{ $hub->name }}
+              {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($hub->country_code) }} · {{ $hub->id }} — {{ $hub->name }}
             </option>
           @endforeach
         </x-ui.select>

@@ -95,6 +95,7 @@
                     </div>
 
                     <x-maps.coordinate-picker
+                        :jurisdiction-country="$booking->destinationHub?->country_code ?? $booking->route?->destinationPort?->country_code"
                         id="epodMiniMapPicker"
                         lat-input-id="epodLat"
                         lng-input-id="epodLng"
@@ -103,7 +104,7 @@
                         :center-zoom="12"
                         height-class="min-h-[240px]"
                         label="Delivery Handover GPS Pin"
-                        hint="Drag or click the pin on the 3D globe to fine-tune the final-mile handover GPS coordinate."
+                        hint="Drag or click the pin on the map to fine-tune the final-mile handover GPS coordinate."
                     />
 
                     <div class="space-y-2">

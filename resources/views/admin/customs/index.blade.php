@@ -33,7 +33,7 @@
             @endif
             @foreach ($profiles as $profile)
                 <details class="mb-3 rounded-lg border border-border-subtle p-3">
-                    <summary class="cursor-pointer text-ink-primary">{{ $profile->country_code }} · Tax {{ $profile->vat_gst_rate_pct }}% · Standard duty {{ $profile->default_duty_rate_pct }}%</summary>
+                    <summary class="cursor-pointer text-ink-primary">{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($profile->country_code) }} · Tax {{ $profile->vat_gst_rate_pct }}% · Standard duty {{ $profile->default_duty_rate_pct }}%</summary>
                     @include('admin.customs.profile-form')
                 </details>
             @endforeach

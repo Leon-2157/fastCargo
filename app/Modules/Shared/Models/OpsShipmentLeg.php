@@ -53,6 +53,7 @@ class OpsShipmentLeg extends Model
         'from_hub_id',
         'to_hub_id',
         'transport_mode',
+        'distance_km',
         'manifest_id',
         'assigned_operator_id',
         'leg_fee_idr',
@@ -77,6 +78,7 @@ class OpsShipmentLeg extends Model
     protected function casts(): array
     {
         return [
+            'distance_km' => 'decimal:2',
             'sequence_order' => 'integer',
             'leg_fee_idr' => 'decimal:2',
             'customs_cleared_at' => 'datetime',

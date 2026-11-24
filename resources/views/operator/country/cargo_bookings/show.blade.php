@@ -21,7 +21,7 @@
 <div class="space-y-5 min-w-0">
   <x-layout.page-header
     :title="'Consignment ' . $booking->tracking_number"
-    :subtitle="'Country Desk: ' . $countryCode . ' · Corridor: ' . ($originHub?->id ?? '-') . ' → ' . ($destHub?->id ?? '-')"
+    :subtitle="'Country Desk: ' . app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($countryCode) . ' · Corridor: ' . ($originHub?->id ?? '-') . ' → ' . ($destHub?->id ?? '-')"
   >
     <x-slot:breadcrumbs>
       <a href="{{ route('operator.country.bookings.index') }}" class="inline-flex min-h-[44px] sm:min-h-0 items-center text-cyan-glow hover:underline">
@@ -47,13 +47,7 @@
         height-class="min-h-[380px] sm:min-h-[460px]"
         :show-hud="$showHud"
         :initial-status="$booking->cargo_status"
-      >
-        <x-slot:headerActions>
-          <span class="hidden sm:inline fc-micro-label text-ink-muted">
-            SAT-LINK // CORRIDOR FEED
-          </span>
-        </x-slot:headerActions>
-      </x-maps.corridor-map>
+      />
 
       @include('operator.country.cargo_bookings.partials.leg-execution-table')
     </div>

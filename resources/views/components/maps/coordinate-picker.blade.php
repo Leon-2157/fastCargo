@@ -3,12 +3,13 @@
     'latInputId',
     'lngInputId',
     'radiusInputId' => null,
+    'jurisdictionCountry' => null,
     'centerLat' => -6.2088,
     'centerLng' => 106.8456,
     'centerZoom' => 6,
     'heightClass' => 'min-h-[320px]',
     'label' => null,
-    'hint' => 'Click or drag the pin on the 3D globe to set coordinates.',
+    'hint' => 'Click or drag the pin on the map to set coordinates.',
 ])
 
 <div {{ $attributes->merge(['class' => 'space-y-2 min-w-0']) }}>
@@ -18,7 +19,6 @@
         <x-icon name="crosshair" :size="15" class="text-cyan-glow shrink-0" />
         <span>{{ $label }}</span>
       </span>
-      <x-ui.badge tone="cyan" size="sm">3D Satellite Pin</x-ui.badge>
     </div>
   @endif
 
@@ -30,6 +30,7 @@
       data-lat-input="{{ $latInputId }}"
       data-lng-input="{{ $lngInputId }}"
       @if ($radiusInputId) data-radius-input="{{ $radiusInputId }}" @endif
+      data-jurisdiction-country="{{ $jurisdictionCountry }}"
       data-center-lat="{{ $centerLat }}"
       data-center-lng="{{ $centerLng }}"
       data-center-zoom="{{ $centerZoom }}"

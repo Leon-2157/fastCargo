@@ -64,13 +64,15 @@
 
             <div class="rounded-xl border border-border-subtle bg-surface-0/75 p-3 space-y-3">
                 <div>
-                    <div class="text-xs font-semibold uppercase tracking-wider text-ink-muted mb-2">Route Legs</div>
+                    <div class="text-xs font-semibold text-ink-primary mb-2">
+                        {{ $booking->total_distance_km === null ? __('Route legs') : __('booking.total_distance', ['km' => number_format((float) $booking->total_distance_km, 2)]) }}
+                    </div>
                     <div class="space-y-1.5 max-h-32 overflow-y-auto pr-1">
                         @foreach ($booking->shipmentLegs as $leg)
                             <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-subtle bg-surface-1 px-2.5 py-1.5">
                                 <span class="font-mono text-ink-primary">
                                     #{{ $leg->sequence_order }} {{ str_replace('_', ' ', $leg->leg_type) }}
-                                    <span class="text-ink-muted">({{ $leg->from_hub_id }} &rarr; {{ $leg->to_hub_id }} &bull; {{ $leg->transport_mode }})</span>
+                                    <span class="text-ink-muted">({{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($leg->fromHub) }} &rarr; {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($leg->toHub) }} &bull; {{ $leg->transport_mode }}{{ $leg->distance_km === null ? '' : ' · '.number_format((float) $leg->distance_km, 2).' km' }})</span>
                                 </span>
                                 <span class="font-mono tabular-nums font-semibold text-cyan-glow whitespace-nowrap">
                                     IDR {{ number_format((float) $leg->leg_fee_idr, 0, ',', '.') }}

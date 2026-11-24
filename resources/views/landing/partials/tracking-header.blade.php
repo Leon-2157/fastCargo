@@ -56,14 +56,14 @@
       <div class="grid grid-cols-1 items-center gap-5 md:grid-cols-12">
         <div class="space-y-1 md:col-span-4 min-w-0">
           <div class="flex items-center gap-2">
-            <x-ui.badge tone="emerald" size="xs">{{ $pubOriginHub?->country_code ?? 'ID' }}</x-ui.badge>
+            <x-ui.badge tone="emerald" size="xs">{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($pubOriginHub?->country_code) }}</x-ui.badge>
             <span class="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{{ __('tracking.origin_hub') }}</span>
           </div>
           <h2 class="font-display text-base sm:text-lg font-bold text-ink-primary break-words">
             {{ $pubOriginHub?->name ?? $booking->origin_hub_id ?? $booking->route?->origin_port_id }}
           </h2>
           <p class="text-xs font-mono text-cyan-glow">
-            {{ $pubOriginHub?->city ?? 'ASEAN Hub' }}{{ $pubOriginHub?->country_code ? ', ' . $pubOriginHub->country_code : '' }}
+            {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($pubOriginHub) ?: 'ASEAN Hub' }}
           </p>
         </div>
 
@@ -87,13 +87,13 @@
         <div class="space-y-1 md:col-span-4 md:text-right min-w-0">
           <div class="flex items-center gap-2 md:justify-end">
             <span class="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{{ __('tracking.destination_hub') }}</span>
-            <x-ui.badge tone="crimson" size="xs">{{ $pubDestHub?->country_code ?? 'SG' }}</x-ui.badge>
+            <x-ui.badge tone="crimson" size="xs">{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($pubDestHub?->country_code) }}</x-ui.badge>
           </div>
           <h2 class="font-display text-base sm:text-lg font-bold text-ink-primary break-words">
             {{ $pubDestHub?->name ?? $booking->destination_hub_id ?? $booking->route?->destination_port_id }}
           </h2>
           <p class="text-xs font-mono text-cyan-glow">
-            {{ $pubDestHub?->city ?? 'ASEAN Hub' }}{{ $pubDestHub?->country_code ? ', ' . $pubDestHub->country_code : '' }}
+            {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($pubDestHub) ?: 'ASEAN Hub' }}
           </p>
         </div>
       </div>

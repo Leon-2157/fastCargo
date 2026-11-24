@@ -18,7 +18,7 @@
     @forelse($countryOperators as $on)
       <tr>
         <td>
-          <x-ui.badge tone="slate" size="xs" class="font-mono">{{ $on->country_code }}</x-ui.badge>
+          <x-ui.badge tone="slate" size="xs" class="font-mono">{{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($on->country_code) }}</x-ui.badge>
         </td>
         <td class="min-w-0">
           <div class="font-semibold text-ink-primary">{{ $on->user?->name ?? 'Unlinked User' }}</div>

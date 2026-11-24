@@ -18,6 +18,7 @@
         'file' => '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
         'bell' => '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
         'menu' => '<line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/>',
+        'robot' => '<rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 3v4M2 13h2m16 0h2M9 12h.01m5.99 0h.01M9 16h6"/>',
         'close' => '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
         'chevron-down' => '<path d="m6 9 6 6 6-6"/>',
         'plus' => '<path d="M5 12h14"/><path d="M12 5v14"/>',

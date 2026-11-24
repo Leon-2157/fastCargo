@@ -12,14 +12,6 @@ use Illuminate\Support\Collection;
 
 class RoutingEngineService
 {
-    public const RATE_PER_KM_PIN_IDR = 850.0;
-
-    public const FIRST_LAST_MILE_BASE_IDR = 35000.0;
-
-    public const FEEDER_BASE_IDR = 25000.0;
-
-    public const FEEDER_RATE_PER_KM_IDR = 350.0;
-
     public const VOLUMETRIC_KG_PER_CBM = 200.0;
 
     public const EXPRESS_MAX_WEIGHT_KG = 2000.0;
@@ -42,9 +34,9 @@ class RoutingEngineService
     /**
      * @return array{hub: Port, distance_km: float, exceeds_radius: bool, surcharge_idr: float}
      */
-    public function resolveNearestHub(float $lat, float $lng, ?string $preferredCountry = null): array
+    public function resolveNearestHub(float $lat, float $lng, ?string $preferredCountry = null, bool $delivery = false): array
     {
-        return $this->graphResolver->resolveNearestHub($lat, $lng, $preferredCountry);
+        return $this->graphResolver->resolveNearestHub($lat, $lng, $preferredCountry, $delivery);
     }
 
     public function validateSafety(
@@ -87,31 +79,28 @@ class RoutingEngineService
 
         $multiplier = $this->tariffCalculator->resolveMultiplier($tierUpper, $cargoType);
         $chargeableKg = $this->tariffCalculator->chargeableWeightKg($weightKg, $volumeCbm);
-        $firstMileFee = $this->tariffCalculator->firstLastMileFee($originPinDistKm, $chargeableKg);
-        $lastMileFee = $this->tariffCalculator->firstLastMileFee($destPinDistKm, $chargeableKg);
+        $sameHub = $originHub->id === $destHub->id;
 
         $legs = [];
         $seq = 1;
         $linehaulMode = OpsShipmentLeg::MODE_TRUCK;
 
-        if ($originHub->id === $destHub->id) {
+        $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_FIRST_MILE, $originHub, $originHub, OpsShipmentLeg::MODE_TRUCK, $chargeableKg, $multiplier, pinKm: $originPinDistKm, sameHub: $sameHub);
+
+        if ($sameHub) {
             $scope = 'SAME_HUB';
-            $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_FIRST_MILE, $originHub, $originHub, OpsShipmentLeg::MODE_TRUCK, $firstMileFee);
-            $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_LAST_MILE, $destHub, $destHub, OpsShipmentLeg::MODE_TRUCK, $lastMileFee);
         } elseif (strtoupper((string) $originHub->country_code) === strtoupper((string) $destHub->country_code)) {
             $origProvId = $originHub->hub_tier === Port::TIER_PROVINCIAL_HUB ? $originHub->id : $originHub->parent_hub_id;
             $destProvId = $destHub->hub_tier === Port::TIER_PROVINCIAL_HUB ? $destHub->id : $destHub->parent_hub_id;
-
-            $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_FIRST_MILE, $originHub, $originHub, OpsShipmentLeg::MODE_TRUCK, $firstMileFee);
 
             if ($origProvId && $origProvId === $destProvId) {
                 $scope = 'SAME_PROVINCE';
                 $provHub = Port::find($origProvId) ?? $originHub;
                 if ($originHub->id !== $provHub->id) {
-                    $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_FEEDER, $originHub, $provHub, OpsShipmentLeg::MODE_TRUCK, $this->tariffCalculator->feederFee($originHub, $provHub, $chargeableKg));
+                    $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_FEEDER, $originHub, $provHub, OpsShipmentLeg::MODE_TRUCK, $chargeableKg);
                 }
                 if ($provHub->id !== $destHub->id) {
-                    $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_DOMESTIC_LINEHAUL, $provHub, $destHub, OpsShipmentLeg::MODE_TRUCK, $this->tariffCalculator->linehaulFee($provHub, $destHub, $chargeableKg, $multiplier, false, OpsShipmentLeg::MODE_TRUCK));
+                    $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_DOMESTIC_LINEHAUL, $provHub, $destHub, OpsShipmentLeg::MODE_TRUCK, $chargeableKg, $multiplier);
                 }
             } else {
                 $scope = 'INTER_PROVINCE_DOMESTIC';
@@ -122,20 +111,18 @@ class RoutingEngineService
                 $this->appendFeederChain($legs, $seq, $originHub, $gwOrig, $originHub, $chargeableKg);
 
                 if ($gwOrig->id !== $gwDest->id) {
-                    $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_DOMESTIC_LINEHAUL, $gwOrig, $gwDest, $linehaulMode, $this->tariffCalculator->linehaulFee($gwOrig, $gwDest, $chargeableKg, $multiplier, false, $linehaulMode));
+                    $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_DOMESTIC_LINEHAUL, $gwOrig, $gwDest, $linehaulMode, $chargeableKg, $multiplier);
                     $this->appendFeederChain($legs, $seq, $gwDest, $destHub, $destHub, $chargeableKg);
                 } elseif ($gwDest->id !== $destHub->id) {
                     // Shared domestic gateway: route onward leg by truck so hub connectivity stays unbroken.
                     $destProvHub = $this->graphResolver->resolveServiceableParent($destHub);
                     $firstHop = ($destProvHub && $destProvHub->id !== $gwDest->id && $destProvHub->id !== $destHub->id) ? $destProvHub : $destHub;
-                    $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_DOMESTIC_LINEHAUL, $gwDest, $firstHop, OpsShipmentLeg::MODE_TRUCK, $this->tariffCalculator->linehaulFee($gwDest, $firstHop, $chargeableKg, $multiplier, false, OpsShipmentLeg::MODE_TRUCK));
+                    $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_DOMESTIC_LINEHAUL, $gwDest, $firstHop, OpsShipmentLeg::MODE_TRUCK, $chargeableKg, $multiplier);
                     if ($firstHop->id !== $destHub->id) {
-                        $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_FEEDER, $firstHop, $destHub, OpsShipmentLeg::MODE_TRUCK, $this->tariffCalculator->feederFee($firstHop, $destHub, $chargeableKg));
+                        $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_FEEDER, $firstHop, $destHub, OpsShipmentLeg::MODE_TRUCK, $chargeableKg);
                     }
                 }
             }
-
-            $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_LAST_MILE, $destHub, $destHub, OpsShipmentLeg::MODE_TRUCK, $lastMileFee);
         } else {
             $scope = 'CROSS_BORDER';
             $linehaulMode = $tierUpper === OpsCargoBooking::SERVICE_TIER_EXPRESS
@@ -145,16 +132,17 @@ class RoutingEngineService
             $gwOrig = $this->resolveGatewayForHub($originHub, $linehaulMode);
             $gwDest = $this->resolveGatewayForHub($destHub, $linehaulMode);
 
-            $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_FIRST_MILE, $originHub, $originHub, OpsShipmentLeg::MODE_TRUCK, $firstMileFee);
             $this->appendFeederChain($legs, $seq, $originHub, $gwOrig, $originHub, $chargeableKg);
-            $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_INTERNATIONAL_LINEHAUL, $gwOrig, $gwDest, $linehaulMode, $this->tariffCalculator->linehaulFee($gwOrig, $gwDest, $chargeableKg, $multiplier, true, $linehaulMode), 'EXPORT');
+            $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_INTERNATIONAL_LINEHAUL, $gwOrig, $gwDest, $linehaulMode, $chargeableKg, $multiplier, 'EXPORT');
             $this->appendFeederChain($legs, $seq, $gwDest, $destHub, $destHub, $chargeableKg);
-            $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_LAST_MILE, $destHub, $destHub, OpsShipmentLeg::MODE_TRUCK, $lastMileFee);
         }
+
+        $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_LAST_MILE, $destHub, $destHub, OpsShipmentLeg::MODE_TRUCK, $chargeableKg, $multiplier, pinKm: $destPinDistKm, sameHub: $sameHub);
 
         $baseFreight = round(array_sum(array_column($legs, 'leg_fee_idr')), 2);
         $insurance = $this->tariffCalculator->insuranceFee($declaredGoodsValue);
-        $handlingFee = $this->tariffCalculator->handlingFeeForWeight($chargeableKg);
+        $handlingFee = $sameHub ? 25000.0 : $this->tariffCalculator->handlingFeeForWeight($chargeableKg);
+        $hours = $this->estimateTransitHours($legs, $tierUpper);
 
         return [
             'scope' => $scope,
@@ -162,6 +150,10 @@ class RoutingEngineService
             'linehaul_mode' => $linehaulMode,
             'multiplier' => $multiplier,
             'legs' => $legs,
+            'total_distance_km' => round(array_sum(array_column($legs, 'distance_km')), 2),
+            'out_of_radius_surcharge_idr' => array_sum(array_column($legs, 'out_of_radius_surcharge_idr')),
+            'estimated_transit_hours' => $hours,
+            'transit_days' => max(1, (int) ceil($hours / 24)),
             'base_freight_idr' => $baseFreight,
             'insurance_idr' => $insurance,
             'handling_fee_idr' => $handlingFee,
@@ -188,6 +180,7 @@ class RoutingEngineService
                 'from_hub_id' => $fromHubId,
                 'to_hub_id' => (string) $spec['to_hub_id'],
                 'transport_mode' => $spec['transport_mode'],
+                'distance_km' => $spec['distance_km'] ?? null,
                 'assigned_operator_id' => $assignee?->id,
                 'leg_fee_idr' => (float) $spec['leg_fee_idr'],
                 'customs_type' => $spec['customs_type'] ?? null,
@@ -209,20 +202,27 @@ class RoutingEngineService
 
         $provHub = $this->graphResolver->resolveServiceableParent($spokeHub);
         if ($provHub && $provHub->id !== $from->id && $provHub->id !== $to->id) {
-            $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_FEEDER, $from, $provHub, OpsShipmentLeg::MODE_TRUCK, $this->tariffCalculator->feederFee($from, $provHub, $chargeableKg));
-            $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_FEEDER, $provHub, $to, OpsShipmentLeg::MODE_TRUCK, $this->tariffCalculator->feederFee($provHub, $to, $chargeableKg));
+            $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_FEEDER, $from, $provHub, OpsShipmentLeg::MODE_TRUCK, $chargeableKg);
+            $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_FEEDER, $provHub, $to, OpsShipmentLeg::MODE_TRUCK, $chargeableKg);
 
             return;
         }
 
-        $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_FEEDER, $from, $to, OpsShipmentLeg::MODE_TRUCK, $this->tariffCalculator->feederFee($from, $to, $chargeableKg));
+        $this->addLeg($legs, $seq, OpsShipmentLeg::TYPE_FEEDER, $from, $to, OpsShipmentLeg::MODE_TRUCK, $chargeableKg);
     }
 
-    /**
-     * @param  list<array<string, mixed>>  $legs
-     */
-    private function addLeg(array &$legs, int &$seq, string $legType, Port $fromHub, Port $toHub, string $mode, float $feeIdr, ?string $customsType = null): void
-    {
+    private function addLeg(
+        array &$legs, int &$seq, string $legType, Port $fromHub, Port $toHub, string $mode,
+        float $chargeableKg, float $multiplier = 1, ?string $customsType = null, ?float $pinKm = null, bool $sameHub = false,
+    ): void {
+        $km = max(0, round($pinKm ?? $this->tariffCalculator->segmentDistance($fromHub, $toHub, $mode), 2));
+        $radius = (float) ($fromHub->service_radius_km ?? 50);
+        $fee = match (true) {
+            $sameHub => $this->tariffCalculator->localCourierFee($km, $chargeableKg, $multiplier),
+            $pinKm !== null => $this->tariffCalculator->firstLastMileFee($km, $chargeableKg, $radius),
+            $legType === OpsShipmentLeg::TYPE_FEEDER => $this->tariffCalculator->feederFee($km, $chargeableKg),
+            default => $this->tariffCalculator->linehaulFee($fromHub, $toHub, $chargeableKg, $multiplier, $customsType !== null, $mode, $km),
+        };
         $legs[] = [
             'sequence_order' => $seq++,
             'leg_type' => $legType,
@@ -231,8 +231,30 @@ class RoutingEngineService
             'to_hub_id' => $toHub->id,
             'to_hub_name' => $toHub->name,
             'transport_mode' => $mode,
-            'leg_fee_idr' => round($feeIdr, 2),
+            'distance_km' => $km,
+            'leg_fee_idr' => $fee,
+            'out_of_radius_surcharge_idr' => $pinKm !== null && ! $sameHub ? RouteTariffCalculator::outOfRadiusSurcharge($km, $radius) : 0.0,
             'customs_type' => $customsType,
         ];
+    }
+
+    private function estimateTransitHours(array $legs, string $tier): float
+    {
+        $hours = 0.0;
+        foreach ($legs as $leg) {
+            $speed = match ($leg['transport_mode']) {
+                OpsShipmentLeg::MODE_SEA => 32,
+                OpsShipmentLeg::MODE_AIR => 700,
+                default => 45,
+            };
+            $dwell = match ($leg['leg_type']) {
+                OpsShipmentLeg::TYPE_FIRST_MILE, OpsShipmentLeg::TYPE_LAST_MILE => 3,
+                OpsShipmentLeg::TYPE_INTERNATIONAL_LINEHAUL => $tier === OpsCargoBooking::SERVICE_TIER_EXPRESS ? 6 : 12,
+                default => 6,
+            };
+            $hours += $leg['distance_km'] / $speed + $dwell;
+        }
+
+        return round($hours, 2);
     }
 }

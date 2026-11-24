@@ -9,6 +9,7 @@ use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\OpsTrackingEvent;
 use App\Modules\Shared\Services\CargoPhotoService;
 use App\Modules\Shared\Services\EscrowSettlementService;
+use App\Modules\Shared\Services\Geo\IslandReachabilityService;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -54,7 +55,7 @@ class EpodController extends Controller
 
         $operatorProfile = Auth::guard('operator')->user()->operatorProfile;
         $booking = OpsCargoBooking::forOperatorHub($operatorProfile)
-            ->with(['escrowLedger', 'invoices', 'shipmentLegs'])
+            ->with(['escrowLedger', 'invoices', 'shipmentLegs', 'destinationHub', 'route.destinationPort'])
             ->findOrFail($id);
 
         if (
@@ -64,6 +65,12 @@ class EpodController extends Controller
             || $booking->shipmentLegs->contains('status', OpsShipmentLeg::STATUS_FAILED)
         ) {
             return back()->with('error', "ePOD capture blocked: consignment {$booking->tracking_number} is halted, failed, or financially refunded.");
+        }
+
+        $country = $booking->destinationHub?->country_code ?? $booking->route?->destinationPort?->country_code;
+        $pointCountry = app(IslandReachabilityService::class)->locateCountry((float) $validated['latitude'], (float) $validated['longitude']);
+        if (! $country || $pointCountry !== $country) {
+            return back()->withErrors(['latitude' => 'Choose a land location in the shipment destination country.'])->withInput();
         }
 
         // Persist base64 recipient signature PNG when provided by the canvas widget.
