@@ -1,75 +1,102 @@
-const OFM = 'https://tiles.openfreemap.org';
-const IMAGERY = 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
-const textFont = ['Noto Sans Regular'];
-const label = ['coalesce', ['get', 'name:latin'], ['get', 'name:en'], ['get', 'name'], ''];
-const textPaint = { 'text-color': '#f1f5f9', 'text-halo-color': '#111827', 'text-halo-width': 1.2 };
+const GOOGLE_SHARDS = ['mt0', 'mt1', 'mt2', 'mt3'];
+const ESRI_SAT = 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const OSM_ROAD = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
-function vectorLayer(id, type, sourceLayer, spec) {
-    return { id, type, source: 'fc-vector', 'source-layer': sourceLayer, ...spec };
+function currentMapLang() {
+    if (typeof document !== 'undefined' && document.documentElement?.lang?.startsWith('id')) return 'id';
+    return 'en';
 }
 
-export function buildVectorMapStyle() {
+function googleTileUrls(layer, lang = currentMapLang()) {
+    return GOOGLE_SHARDS.map((host) => `https://${host}.google.com/vt/lyrs=${layer}&hl=${lang}&scale=2&x={x}&y={y}&z={z}`);
+}
+
+function insertRasterBeforeOverlay(map, id, source) {
+    if (map.getLayer(id)) return;
+    const before = map.getStyle?.()?.layers?.find((layer) => layer.id.startsWith('fc-service-')
+        || layer.id.startsWith('fc-cockpit-') || layer.id.startsWith('fc-live-')
+        || layer.id.startsWith('fc-fleet-') || layer.id.startsWith('fc-wizard-'))?.id;
+    map.addLayer({ id, type: 'raster', source }, before);
+}
+
+const basemapState = new WeakMap();
+
+export function buildVectorMapStyle(lang = currentMapLang()) {
     return {
         version: 8,
         projection: { type: 'mercator' },
-        glyphs: OFM + '/fonts/{fontstack}/{range}.pbf',
+        glyphs: '/data/glyphs/noto-sans-regular/{range}.pbf',
         sources: {
-            'fc-vector': {
-                type: 'vector', url: OFM + '/planet',
-                attribution: '<a href="https://openfreemap.org">OpenFreeMap</a> &middot; <a href="https://www.openstreetmap.org/copyright">&copy; OpenStreetMap contributors</a>',
+            'fc-google-hybrid': {
+                type: 'raster',
+                tiles: googleTileUrls('y', lang),
+                tileSize: 256,
+                maxzoom: 20,
+                attribution: 'Map data &copy; Google',
             },
         },
         layers: [
             { id: 'fc-ocean-fill', type: 'background', paint: { 'background-color': '#0b1929' } },
-            vectorLayer('fc-vector-land', 'fill', 'landcover', { paint: { 'fill-color': '#111e30' } }),
-            vectorLayer('fc-vector-landuse', 'fill', 'landuse', { paint: { 'fill-color': '#142236' } }),
-            vectorLayer('fc-vector-park', 'fill', 'park', { paint: { 'fill-color': '#112829' } }),
-            vectorLayer('fc-vector-water', 'fill', 'water', {
-                paint: { 'fill-color': '#091b2e' },
-            }),
-            vectorLayer('fc-vector-waterway', 'line', 'waterway', { paint: { 'line-color': '#21415c' } }),
-            vectorLayer('fc-vector-boundary', 'line', 'boundary', {
-                filter: ['<=', ['get', 'admin_level'], 4],
-                paint: { 'line-color': '#64748b', 'line-opacity': 0.5, 'line-width': 0.75 },
-            }),
-            vectorLayer('fc-vector-buildings', 'fill', 'building', { minzoom: 14, paint: { 'fill-color': '#1c2b42' } }),
-            vectorLayer('fc-vector-roads', 'line', 'transportation', {
-                minzoom: 6,
-                filter: ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'service']]],
-                paint: {
-                    'line-color': '#fcd58f', 'line-opacity': 0.55,
-                    'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.35, 12, 1.6, 17, 3.5],
-                },
-            }),
-            vectorLayer('fc-vector-streets', 'symbol', 'transportation_name', {
-                minzoom: 12,
-                layout: { 'text-field': label, 'text-font': textFont, 'text-size': 11, 'symbol-placement': 'line', 'text-rotation-alignment': 'viewport' },
-                paint: textPaint,
-            }),
-            vectorLayer('fc-vector-places', 'symbol', 'place', {
-                minzoom: 4,
-                filter: ['match', ['get', 'class'], ['city', 'town', 'state', 'village', 'suburb'], true, false],
-                layout: {
-                    'text-field': label, 'text-font': textFont, 'text-rotation-alignment': 'viewport',
-                    'text-size': ['interpolate', ['linear'], ['zoom'], 4, 10, 12, 15],
-                    'symbol-sort-key': ['coalesce', ['get', 'rank'], 20],
-                },
-                paint: textPaint,
-            }),
+            { id: 'fc-google-hybrid', type: 'raster', source: 'fc-google-hybrid' },
         ],
     };
 }
 
-export function toggleSatelliteBasemap(map, enabled) {
-    if (enabled && !map.getSource('fc-imagery')) {
-        map.addSource('fc-imagery', {
-            type: 'raster', tiles: [IMAGERY], tileSize: 256, maxzoom: 18,
-            attribution: 'Imagery &copy; Esri',
+function ensureRoadmapLayer(map, state) {
+    const id = state.roadmapFallback ? 'fc-fallback-road' : 'fc-google-roadmap';
+    if (!map.getSource(id)) {
+        map.addSource(id, state.roadmapFallback
+            ? { type: 'raster', tiles: [OSM_ROAD], tileSize: 256, maxzoom: 19, attribution: '&copy; OpenStreetMap contributors' }
+            : { type: 'raster', tiles: googleTileUrls('m'), tileSize: 256, maxzoom: 20, attribution: 'Map data &copy; Google' });
+    }
+    insertRasterBeforeOverlay(map, id, id);
+    return id;
+}
+
+function ensureSatelliteFallback(map) {
+    if (!map.getSource('fc-fallback-sat')) {
+        map.addSource('fc-fallback-sat', {
+            type: 'raster', tiles: [ESRI_SAT], tileSize: 256, maxzoom: 18, attribution: 'Imagery &copy; Esri',
         });
-        map.addLayer({ id: 'fc-imagery', type: 'raster', source: 'fc-imagery' }, 'fc-vector-boundary');
     }
-    if (map.getLayer('fc-imagery')) map.setLayoutProperty('fc-imagery', 'visibility', enabled ? 'visible' : 'none');
-    for (const id of ['fc-vector-land', 'fc-vector-landuse', 'fc-vector-park', 'fc-vector-water']) {
-        if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', enabled ? 'none' : 'visible');
+    insertRasterBeforeOverlay(map, 'fc-fallback-sat', 'fc-fallback-sat');
+}
+
+export function toggleSatelliteBasemap(map, satelliteEnabled) {
+    const state = basemapState.get(map) || { mode: 'satellite', satErrors: 0, roadErrors: 0, satFallback: false, roadmapFallback: false };
+    state.mode = satelliteEnabled ? 'satellite' : 'roadmap';
+    basemapState.set(map, state);
+
+    const activeSat = state.satFallback ? 'fc-fallback-sat' : 'fc-google-hybrid';
+    if (satelliteEnabled && state.satFallback) ensureSatelliteFallback(map);
+    const activeRoad = satelliteEnabled ? null : ensureRoadmapLayer(map, state);
+
+    for (const id of ['fc-google-hybrid', 'fc-fallback-sat', 'fc-google-roadmap', 'fc-fallback-road']) {
+        if (!map.getLayer(id)) continue;
+        const visible = satelliteEnabled ? id === activeSat : id === activeRoad;
+        map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none');
     }
+}
+
+export function attachTileFallback(map) {
+    const state = { mode: 'satellite', satErrors: 0, roadErrors: 0, satFallback: false, roadmapFallback: false };
+    basemapState.set(map, state);
+
+    map.on?.('error', (event) => {
+        const src = event?.sourceId;
+        if (src === 'fc-google-hybrid' && !state.satFallback) {
+            state.satErrors += 1;
+            if (state.satErrors >= 3) {
+                state.satFallback = true;
+                ensureSatelliteFallback(map);
+                if (state.mode === 'satellite') toggleSatelliteBasemap(map, true);
+            }
+        } else if (src === 'fc-google-roadmap' && !state.roadmapFallback) {
+            state.roadErrors += 1;
+            if (state.roadErrors >= 3) {
+                state.roadmapFallback = true;
+                if (state.mode === 'roadmap') toggleSatelliteBasemap(map, false);
+            }
+        }
+    });
 }

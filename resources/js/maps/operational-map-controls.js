@@ -6,33 +6,9 @@ import { MAX_OPERATIONAL_ZOOM, syncZoomButtons } from './map-viewport-bounds.js'
 export function addMapControls(map, container, state, position = 'top-right') {
     const navigation = new maplibregl.NavigationControl({ showCompass: false });
     const isId = document.documentElement.lang.startsWith('id');
-    const controls = {
+    const zoomControl = {
         onAdd() {
             const group = navigation.onAdd(map);
-            const satellite = document.createElement('button');
-            satellite.type = 'button';
-            satellite.className = 'fc-map-reset min-h-[44px]';
-            satellite.textContent = isId ? 'Satelit' : 'Satellite';
-            satellite.setAttribute('aria-pressed', 'false');
-            satellite.disabled = true;
-            map.once('load', () => { satellite.disabled = false; });
-            satellite.addEventListener('click', () => {
-                const enabled = satellite.getAttribute('aria-pressed') !== 'true';
-                toggleSatelliteBasemap(map, enabled);
-                satellite.setAttribute('aria-pressed', String(enabled));
-            });
-            const reset = document.createElement('button');
-            reset.type = 'button';
-            reset.className = 'fc-map-reset';
-            state.updateResetLabel = () => {
-                reset.textContent = state.onReset ? (isId ? 'Reset Rute' : 'Reset Route') : (isId ? 'Reset Tampilan ASEAN' : 'Reset ASEAN View');
-            };
-            state.updateResetLabel();
-            reset.addEventListener('click', () => {
-                if (typeof state.onReset === 'function') state.onReset();
-                else map.flyTo(ASEAN_CAMERA);
-            });
-            group.append(satellite, reset);
             queueMicrotask(() => syncZoomButtons(container, map.getZoom(), state.minZoom, MAX_OPERATIONAL_ZOOM));
             return group;
         },
@@ -40,5 +16,45 @@ export function addMapControls(map, container, state, position = 'top-right') {
             navigation.onRemove();
         },
     };
-    map.addControl(controls, position);
+    const toolbarControl = {
+        onAdd() {
+            const bar = document.createElement('div');
+            bar.className = 'maplibregl-ctrl maplibregl-ctrl-group fc-map-toolbar';
+
+            const layerToggle = document.createElement('button');
+            layerToggle.type = 'button';
+            layerToggle.className = 'fc-map-action';
+            let satelliteActive = true;
+            const syncLayerLabel = () => {
+                layerToggle.textContent = satelliteActive ? (isId ? 'Peta' : 'Map') : (isId ? 'Satelit' : 'Satellite');
+                layerToggle.setAttribute('aria-pressed', String(!satelliteActive));
+            };
+            syncLayerLabel();
+            layerToggle.disabled = true;
+            map.once('load', () => { layerToggle.disabled = false; });
+            layerToggle.addEventListener('click', () => {
+                satelliteActive = !satelliteActive;
+                toggleSatelliteBasemap(map, satelliteActive);
+                syncLayerLabel();
+            });
+
+            const reset = document.createElement('button');
+            reset.type = 'button';
+            reset.className = 'fc-map-action';
+            state.updateResetLabel = () => {
+                reset.textContent = state.onReset ? (isId ? 'Reset Rute' : 'Reset Route') : (isId ? 'Reset ASEAN' : 'Reset ASEAN');
+            };
+            state.updateResetLabel();
+            reset.addEventListener('click', () => {
+                if (typeof state.onReset === 'function') state.onReset();
+                else map.flyTo(ASEAN_CAMERA);
+            });
+
+            bar.append(layerToggle, reset);
+            return bar;
+        },
+        onRemove() {},
+    };
+    map.addControl(zoomControl, position);
+    map.addControl(toolbarControl, position === 'top-left' ? 'top-right' : 'top-left');
 }

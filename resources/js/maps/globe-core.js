@@ -3,7 +3,7 @@ import { ESRI_TILE_URLS, MAP_STYLE_PRESETS, attachLayerSwitcher, createAmbientGl
 import { attachCountryGeofenceLayer } from './country-geofence-layer.js';
 import { ASEAN_CAMERA, attachQuaternionOrbit } from './globe-quaternion-orbit.js';
 import { addMapControls } from './operational-map-controls.js';
-import { buildVectorMapStyle } from './map-style-vector.js';
+import { attachTileFallback, buildVectorMapStyle } from './map-style-vector.js';
 import { MAX_OPERATIONAL_ZOOM, constrainCamera, syncZoomButtons } from './map-viewport-bounds.js';
 
 export { ESRI_TILE_URLS, MAP_STYLE_PRESETS, attachLayerSwitcher };
@@ -145,7 +145,7 @@ function createOperationalMap(container, options) {
         bearing: 0,
         maxPitch: 0,
         fadeDuration: 0,
-        maxTileCacheSize: 256,
+        maxTileCacheSize: 512,
         dragRotate: false,
         touchPitch: false,
         renderWorldCopies: false,
@@ -163,6 +163,7 @@ function createOperationalMap(container, options) {
     map.touchZoomRotate.disableRotation();
     map.keyboard?.disableRotation();
     attachQuaternionOrbit(map);
+    attachTileFallback(map);
     operationalMaps.set(map, state);
     attachCountryGeofenceLayer(map);
     if (!options.hideControls) addMapControls(map, container, state, options.navPosition);

@@ -44,7 +44,7 @@ test('2D constrainCamera clamps zoom to [minZoom, 17.5], cuts Antarctica below -
     assert.equal(zoomedOut.zoom, computeFlatMinZoom(width, height));
 
     const zoomedIn = constrainCamera({ center: [106.8, -6.1], zoom: 22, flat: true, width, height });
-    assert.equal(zoomedIn.zoom, 17.5);
+    assert.equal(zoomedIn.zoom, 18.5);
 
     const southAttempt = constrainCamera({ center: [106.8, -82], zoom: 4, flat: true, width, height });
     const worldPx = 512 * (2 ** southAttempt.zoom);
@@ -67,7 +67,7 @@ test('3D computeGlobeMinZoom stays proportional within [1.8, 2.25] and wraps 360
     const clamped3d = constrainCamera({ center: [190, 12], zoom: 0.2, flat: false, width: 1120, height: 480 });
     assert.ok(clamped3d.zoom >= 1.8 && clamped3d.zoom <= 2.25);
     assert.equal(Math.round(clamped3d.center[0]), -170);
-    assert.equal(constrainCamera({ center: [109, 4], zoom: 21, flat: false, width: 1120, height: 480 }).zoom, 17.5);
+    assert.equal(constrainCamera({ center: [109, 4], zoom: 21, flat: false, width: 1120, height: 480 }).zoom, 18.5);
 });
 
 test('syncZoomButtons disables zoom-out at minZoom and zoom-in at maxZoom', () => {
@@ -77,12 +77,12 @@ test('syncZoomButtons disables zoom-out at minZoom and zoom-in at maxZoom', () =
         querySelector: (sel) => (sel === '.maplibregl-ctrl-zoom-in' ? zoomIn : zoomOut),
     };
 
-    syncZoomButtons(container, 1.15, 1.15, 17.5);
+    syncZoomButtons(container, 1.15, 1.15, 18.5);
     assert.equal(zoomOut.disabled, true);
     assert.equal(zoomOut.attrs['aria-disabled'], 'true');
     assert.equal(zoomIn.disabled, false);
 
-    syncZoomButtons(container, 17.5, 1.15, 17.5);
+    syncZoomButtons(container, 18.5, 1.15, 18.5);
     assert.equal(zoomIn.disabled, true);
     assert.equal(zoomIn.attrs['aria-disabled'], 'true');
     assert.equal(zoomOut.disabled, false);
@@ -155,37 +155,41 @@ test('attachSonarPing keeps MapLibre marker root free of vessel-sonar-ping trans
     }
 });
 
-test('country-geofence-layer filters Antarctica and ocean micro-island locks at far zoom', () => {
+test('country-geofence-layer filters Antarctica, ocean micro-islands, and avoids duplicate country text over Google Hybrid', () => {
     const src = fs.readFileSync(new URL('../../resources/js/maps/country-geofence-layer.js', import.meta.url), 'utf8');
     assert.match(src, /\['==', \['get', 'iso_a2'\], 'AQ'\], false/);
     assert.match(src, /filter: \['step', \['zoom'\], visibleByRank\(95, 130\), 3\.5, visibleByRank\(140\), 5\.5, visibleByRank\(190\), 7\.5, visibleByRank\(250\)\]/);
+    assert.doesNotMatch(src, /'text-field'/);
 });
 
-
-test('vector basemap adds imagery once, below boundaries, and restores fills on toggle', () => {
-    const { sources, layers, projection } = buildVectorMapStyle();
+test('Google Hybrid is the default basemap with lazy Roadmap toggle and 4 parallel HiDPI shards', () => {
+    const { sources, layers, projection } = buildVectorMapStyle('id');
     assert.deepEqual(projection, { type: 'mercator' });
-    assert.ok(Object.values(sources).every((s) => s.type === 'vector'));
-    assert.ok(layers.every((l) => l.type !== 'raster'));
+    assert.equal(sources['fc-google-hybrid'].tiles.length, 4);
+    assert.ok(sources['fc-google-hybrid'].tiles.every((u) => u.includes('lyrs=y') && u.includes('hl=id') && u.includes('scale=2')));
+    assert.ok(!sources['fc-google-roadmap']);
     const map = {
         getSource: (id) => sources[id], getLayer: (id) => layers.find((l) => l.id === id),
+        getStyle: () => ({ layers }),
         addSource(id, source) { assert.ok(!sources[id]); sources[id] = source; },
-        addLayer(layer, before) { layers.splice(layers.findIndex((l) => l.id === before), 0, layer); },
+        addLayer(layer, before) {
+            const idx = before ? layers.findIndex((l) => l.id === before) : -1;
+            if (idx >= 0) layers.splice(idx, 0, layer);
+            else layers.push(layer);
+        },
         setLayoutProperty(id, property, value) { (this.getLayer(id).layout ??= {})[property] = value; },
     };
     toggleSatelliteBasemap(map, false);
-    assert.ok(!sources['fc-imagery']);
-    for (const enabled of [true, false, true]) {
-        toggleSatelliteBasemap(map, enabled);
-        assert.equal(sources['fc-imagery'].type, 'raster');
-        assert.equal(map.getLayer('fc-imagery').layout.visibility, enabled ? 'visible' : 'none');
-        assert.equal(map.getLayer('fc-vector-land').layout.visibility, enabled ? 'none' : 'visible');
-    }
-    assert.equal(layers.filter((l) => l.type === 'raster').length, 1);
-    assert.equal(layers[layers.findIndex((l) => l.id === 'fc-vector-boundary') - 1].id, 'fc-imagery');
+    assert.ok(sources['fc-google-roadmap'].tiles.every((u) => u.includes('lyrs=m') && u.includes('scale=2')));
+    assert.equal(map.getLayer('fc-google-roadmap').layout.visibility, 'visible');
+    assert.equal(map.getLayer('fc-google-hybrid').layout.visibility, 'none');
+
+    toggleSatelliteBasemap(map, true);
+    assert.equal(map.getLayer('fc-google-hybrid').layout.visibility, 'visible');
+    assert.equal(map.getLayer('fc-google-roadmap').layout.visibility, 'none');
 });
 
-test('operational factory locks the flat camera and leaves the landing factory independent', (t) => {
+test('operational factory locks flat Google camera (maxZoom 18.5, cache 512) and keeps landing globe intact', (t) => {
     const previous = globalThis.document;
     const previousWindow = globalThis.window;
     globalThis.window = {};
@@ -199,9 +203,9 @@ test('operational factory locks the flat camera and leaves the landing factory i
     const map = createGlobeMap(viewport, { hideControls: true, pitch: 40 });
     const o = map.options;
     assert.deepEqual([o.style.projection.type, o.pitch, o.maxPitch, o.bearing, o.fadeDuration, o.maxTileCacheSize],
-        ['mercator', 0, 0, 0, 0, 256]);
+        ['mercator', 0, 0, 0, 0, 512]);
     assert.deepEqual([o.dragRotate, o.touchPitch, o.renderWorldCopies], [false, false, false]);
-    assert.equal(o.transformConstrain({ lng: 0, lat: 85 }, 20).zoom, 17.5);
+    assert.equal(o.transformConstrain({ lng: 0, lat: 85 }, 20).zoom, 18.5);
     setMapDimensionMode(map, viewport, '3d');
     for (const [id, interactive] of [['landingGlobeMap', true], ['ambient', false]]) {
         const ambient = createGlobeMap({ id }, { interactive, hideControls: true, disableSwitcher: true, disableStarfield: true, disableTrackpadPan: true });

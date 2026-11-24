@@ -14,13 +14,30 @@
 .fc-geocoder-option:hover,
 .fc-geocoder-option[aria-selected="true"] { background: #25415a; }
 
-.maplibregl-ctrl-group .fc-map-reset {
+.maplibregl-ctrl-group .fc-map-reset,
+.fc-map-toolbar .fc-map-action {
     width: auto;
     min-width: 44px;
     min-height: 44px;
-    padding: 0 0.65rem;
+    padding: 0 0.75rem;
     color: #e2e8f0;
+    font-size: 0.75rem;
+    font-weight: 600;
     white-space: nowrap;
+}
+
+.fc-map-toolbar {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+}
+
+.fc-map-toolbar .fc-map-action {
+    border-bottom: 0 !important;
+}
+
+.fc-map-toolbar .fc-map-action + .fc-map-action {
+    border-left: 1px solid var(--color-border-subtle);
 }
 
 .maplibregl-ctrl-group button:disabled,
@@ -30,7 +47,8 @@
     pointer-events: none;
 }
 
-.fc-globe-canvas .maplibregl-ctrl-group button {
+.fc-globe-canvas .maplibregl-ctrl-group:not(.fc-map-toolbar) button {
+    width: 44px;
     min-width: 44px;
     min-height: 44px;
 }

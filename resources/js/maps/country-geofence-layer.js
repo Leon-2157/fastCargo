@@ -111,11 +111,12 @@ export function attachCountryGeofenceLayer(map) {
                 })),
             },
         });
-        const anchor = map.getStyle().layers.find((layer) => layer.id.startsWith('fc-vector-') && layer.type === 'symbol')?.id;
+        const anchor = map.getStyle().layers.find((layer) => layer.id.startsWith('fc-cockpit-')
+            || layer.id.startsWith('fc-live-') || layer.id.startsWith('fc-fleet-') || layer.id.startsWith('fc-wizard-'))?.id;
         map.addLayer({
             id: maskId, type: 'fill', source: countryId,
             paint: {
-                'fill-color': ['match', ['get', 'state'], 'SUSPENDED', 'rgba(245,158,11,0.34)', 'LOCKED', 'rgba(15,23,42,0.62)', 'rgba(0,0,0,0)'],
+                'fill-color': ['match', ['get', 'state'], 'SUSPENDED', 'rgba(245,158,11,0.34)', 'LOCKED', 'rgba(15,23,42,0.58)', 'rgba(0,0,0,0)'],
             },
         }, anchor);
         for (const [state, color, opacity] of [['ACTIVE', '#38bdf8', 0.45], ['LOCKED', '#94a3b8', 0.25], ['SUSPENDED', '#fbbf24', 0.8]]) {
@@ -133,6 +134,7 @@ export function attachCountryGeofenceLayer(map) {
             ['==', ['get', 'state'], 'LOCKED'], ['<=', ['get', 'area_rank'], lockedMax],
             ['<=', ['get', 'area_rank'], unlockedMax],
         ];
+        // Render only lock/warning icons here; Google Hybrid tiles already draw native country names.
         map.addLayer({
             id: symbolId, type: 'symbol', source: labelId,
             filter: ['step', ['zoom'], visibleByRank(95, 130), 3.5, visibleByRank(140), 5.5, visibleByRank(190), 7.5, visibleByRank(250)],
@@ -140,10 +142,8 @@ export function attachCountryGeofenceLayer(map) {
                 'symbol-sort-key': ['get', 'area_rank'],
                 'icon-image': ['match', ['get', 'state'], 'ACTIVE', '', ['concat', 'fc-country-', ['get', 'state']]],
                 'icon-allow-overlap': false,
-                'text-field': ['get', 'name'], 'text-font': ['Noto Sans Regular'], 'text-size': 11,
-                'text-rotation-alignment': 'viewport', 'text-offset': [0, 1.35], 'text-optional': true, 'icon-optional': true,
+                'icon-optional': true,
             },
-            paint: { 'text-color': '#f1f5f9', 'text-halo-color': '#0f172a', 'text-halo-width': 1.2 },
         }, anchor);
     });
 

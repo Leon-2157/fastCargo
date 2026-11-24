@@ -1,4 +1,4 @@
-export const MAX_OPERATIONAL_ZOOM = 17.5;
+export const MAX_OPERATIONAL_ZOOM = 18.5;
 export const FLAT_NORTH_LAT = 78;
 export const FLAT_SOUTH_LAT = -60;
 
