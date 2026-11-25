@@ -235,17 +235,20 @@ class CockpitMapsTest extends TestCase
         $this->assertFalse($activeTitles->contains($deliveredBooking->tracking_number));
         $this->assertTrue($allTitles->contains($deliveredBooking->tracking_number));
 
-        // Live Tracking page also shows only PAID_SETTLED bookings and hides UNPAID orders
+        // Customer /tracking index redirects into My Bookings active filter; /tracking/{id} renders dedicated shipment map
+        $seededPaid = OpsCargoBooking::where('tracking_number', 'RPN-20261106-001')->firstOrFail();
         $this->actingAs($customer, 'customer')
             ->get('http://customer.fastcargo.local/tracking')
+            ->assertRedirect(route('customer.bookings.index', ['status' => 'ACTIVE_TRANSIT']));
+
+        $this->actingAs($customer, 'customer')
+            ->get("http://customer.fastcargo.local/tracking/{$seededPaid->id}")
             ->assertStatus(200)
-            ->assertSee('RPN-20261106-001')
-            ->assertDontSee('RPN-UNPAID-MAP')
-            ->assertSee('btnShowAllShipments', false)
-            ->assertSee('data-strip-overview', false)
-            ->assertSee('data-strip-focus', false)
-            ->assertSee('data-tracking-mode-filter', false)
-            ->assertSee('FastCargoCustomerTrackingMap', false);
+            ->assertSee('id="shipmentMap"', false)
+            ->assertSee('Door-to-Door Endpoints')
+            ->assertSee('Share Tracking')
+            ->assertDontSee('weatherStation')
+            ->assertDontSee('open-meteo');
     }
 
     public function test_map_data_endpoints_require_authentication(): void

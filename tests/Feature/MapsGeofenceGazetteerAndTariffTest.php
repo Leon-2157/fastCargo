@@ -165,8 +165,7 @@ class MapsGeofenceGazetteerAndTariffTest extends TestCase
         $countryOperator = OpsOperatorProfile::where('country_code', 'ID')->where('scope_level', 'COUNTRY_OPERATOR')->firstOrFail()->user;
         $cases = [
             [null, null, "http://fastcargo.local/track/{$booking->tracking_number}", 'shipmentMap'],
-            [$booking->shipper, 'customer', "http://customer.fastcargo.local/bookings/{$booking->id}", 'shipmentMap'],
-            [$booking->shipper, 'customer', 'http://customer.fastcargo.local/tracking', 'trackingMap'],
+            [$booking->shipper, 'customer', "http://customer.fastcargo.local/tracking/{$booking->id}", 'shipmentMap'],
             [$operator, 'operator', "http://operator.fastcargo.local/bookings/{$booking->id}", 'operatorBookingMap'],
             [$operator, 'operator', 'http://operator.fastcargo.local/fleet', 'fleetMap'],
             [$countryOperator, 'operator', "http://operator.fastcargo.local/country/bookings/{$booking->id}", 'countryBookingMap'],

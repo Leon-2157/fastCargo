@@ -50,7 +50,7 @@ class CustomerDashboardMetricsService
             SUM(CASE WHEN cargo_status = 'CUSTOMS_HOLD' OR customs_channel IN ('RED', 'RED_CHANNEL') THEN 1 ELSE 0 END) AS customs")->toBase()->first();
 
         return [
-            'active' => ['count' => $active->count(), 'in_transit_count' => $active->whereIn('cargo_status', ['IN_TRANSIT', 'SAILING'])->count(), 'href' => route('customer.tracking.index')],
+            'active' => ['count' => $active->count(), 'in_transit_count' => $active->whereIn('cargo_status', ['IN_TRANSIT', 'SAILING'])->count(), 'href' => route('customer.bookings.index', ['status' => 'ACTIVE_TRANSIT'])],
             'monthly_spend' => ['amount_idr' => (float) $current->amount, 'formatted' => $this->fx->convertFromIdr((float) $current->amount, $currency)['formatted'],
                 'delta_pct' => $previous->amount > 0 ? round(100 * ($current->amount - $previous->amount) / $previous->amount, 1) : null,
                 'paid_count' => (int) $current->qty, 'href' => route('customer.invoices.index', ['status' => 'PAID_SETTLED'])],

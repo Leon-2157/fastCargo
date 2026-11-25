@@ -226,11 +226,16 @@ class WizardGeocodingTrackingAiTest extends TestCase
             ->assertSee(route('customer.tracking.show', $booking->id), false)
             ->assertDontSee("customer.fastcargo.local/track/{$booking->tracking_number}", false);
 
-        // Booking detail & Customer cockpit load cleanly for Same-Hub orders without route_id
+        // Booking detail & tracking detail load cleanly for Same-Hub orders without route_id
         $this->actingAs($customer, 'customer')
             ->get("http://customer.fastcargo.local/bookings/{$booking->id}")
             ->assertStatus(200)
             ->assertSee(route('customer.tracking.show', $booking->id), false)
+            ->assertDontSee("customer.fastcargo.local/track/{$booking->tracking_number}", false);
+
+        $this->actingAs($customer, 'customer')
+            ->get("http://customer.fastcargo.local/tracking/{$booking->id}")
+            ->assertStatus(200)
             ->assertSee(config('app.portal_urls.landing').'/track/'.$booking->tracking_number, false)
             ->assertDontSee("customer.fastcargo.local/track/{$booking->tracking_number}", false);
 

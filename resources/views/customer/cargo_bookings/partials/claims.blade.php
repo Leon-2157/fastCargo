@@ -1,7 +1,4 @@
 <x-ui.card title="Shipment Claims" icon="alert">
-  @if (session('success'))
-    <x-ui.alert type="success">{{ session('success') }}</x-ui.alert>
-  @endif
   @if ($errors->hasAny(['category', 'description', 'photo']))
     <x-ui.alert type="danger">{{ $errors->first() }}</x-ui.alert>
   @endif

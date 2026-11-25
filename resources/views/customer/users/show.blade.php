@@ -15,9 +15,15 @@
 @endphp
 
 @section('content')
-  <div class="grid min-h-0 flex-1 grid-cols-1 items-stretch gap-3 lg:grid-cols-12 lg:grid-rows-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
+  <div class="grid min-h-0 flex-1 grid-cols-1 items-stretch gap-3 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)_minmax(0,1fr)]">
     <div class="min-h-0 min-w-0 lg:col-span-7">
       <x-ui.card title="Personal Identity" icon="users" class="flex h-full min-h-0 flex-col" padding="p-4 flex flex-1 flex-col min-h-0 overflow-y-auto">
+        <x-slot:actions>
+          <x-ui.badge :status="$user->status ?? 'ACTIVE'" size="xs" dot>
+            {{ $user->status ?? 'ACTIVE' }}
+          </x-ui.badge>
+        </x-slot:actions>
+
         <form method="POST" action="{{ route('customer.profile.update') }}" class="flex flex-1 flex-col gap-3">
           @csrf
           @method('PUT')
@@ -73,18 +79,7 @@
       </x-ui.card>
     </div>
 
-    <div class="flex min-h-0 min-w-0 flex-col gap-3 lg:col-span-5">
-      <x-ui.card title="Security & Access" icon="shield" class="shrink-0" padding="px-4 py-3">
-        <div class="fc-surface-elevated flex items-center justify-between gap-2 px-3.5 py-2.5 text-xs">
-          <span class="text-ink-muted">Account Status</span>
-          <x-ui.badge :status="$user->status ?? 'ACTIVE'" size="xs" dot>
-            {{ $user->status ?? 'ACTIVE' }}
-          </x-ui.badge>
-        </div>
-      </x-ui.card>
-
-      <x-ui.notification-preferences-card role="customer" :user="$user" class="flex-1 min-h-0" />
-    </div>
+    <x-ui.notification-preferences-card role="customer" :user="$user" class="h-full min-h-0 lg:col-span-5" />
 
     <x-ui.change-password-card role="customer" class="h-full min-h-0 lg:col-span-7" />
     <div class="min-h-0 min-w-0 lg:col-span-5">@include('customer.users.partials.privacy')</div>

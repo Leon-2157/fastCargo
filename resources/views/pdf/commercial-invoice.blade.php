@@ -30,10 +30,15 @@
 </head>
 <body>
   @php
+    $directory = app(\App\Modules\Shared\Services\CountryDirectoryService::class);
     $shipper = $invoice->user ?? $invoice->booking?->shipper;
     $shipperAddress = $shipper?->addresses?->first();
     $booking = $invoice->booking;
     $legs = $booking?->shipmentLegs ?? collect();
+    $origHub = $booking?->originHub ?? $booking?->route?->originPort;
+    $destHub = $booking?->destinationHub ?? $booking?->route?->destinationPort;
+    $origLabel = $directory->formatHubLabel($origHub) ?: ($origHub?->name ?? '—');
+    $destLabel = $directory->formatHubLabel($destHub) ?: ($destHub?->name ?? '—');
     $displayCurrency = strtoupper((string) ($invoice->currency_code ?? $invoice->currency ?? 'IDR'));
     $rateSnapshot = (float) ($invoice->exchange_rate_snapshot ?? 1);
     $displayAmount = $invoice->display_amount !== null ? (float) $invoice->display_amount : (float) $invoice->total_invoice_amount;
@@ -45,7 +50,7 @@
       <td>
         <div class="title">FastCargo Commercial Invoice</div>
         <div class="subtitle">ASEAN Cross-Border Freight &amp; Multi-Modal Logistics Operating System</div>
-        <div style="font-size: 9px; color: #64748b; margin-top: 3px;">Menara Astra Lt. 32, Jl. Jend. Sudirman Kav. 5-6, Jakarta 10220, Indonesia</div>
+        <div style="font-size: 9px; color: #64748b; margin-top: 3px;">{{ config('app.billing_address', 'Jakarta, Indonesia') }}</div>
       </td>
       <td style="text-align: right; vertical-align: top;">
         <div class="value" style="font-size: 14px; color: #0284c7;">{{ $invoice->invoice_number }}</div>
@@ -84,7 +89,7 @@
         <div><strong>Settlement Currency:</strong> IDR (Display: {{ $displayCurrency }} @ 1 {{ $displayCurrency }} = {{ number_format($rateSnapshot, 2, '.', ',') }} IDR)</div>
         @if($booking)
           <div><strong>Waybill:</strong> {{ $booking->tracking_number }} ({{ $booking->service_tier }})</div>
-          <div><strong>Corridor:</strong> {{ $booking->origin_hub_id ?? '-' }} &rarr; {{ $booking->destination_hub_id ?? '-' }}</div>
+          <div><strong>Corridor:</strong> {{ $origLabel }} &rarr; {{ $destLabel }}</div>
         @endif
       </td>
     </tr>
@@ -93,7 +98,7 @@
   <div class="escrow-box">
     <strong>Escrow Ledger Status:</strong> {{ str_replace('_', ' ', $escrowStatus) }}
     @if($booking)
-      &nbsp;|&nbsp; <strong>HS Code:</strong> {{ $booking->hs_code ?? '8471.30' }}
+      &nbsp;|&nbsp; <strong>HS Code:</strong> {{ $booking->hs_code ?: '—' }}
       &nbsp;|&nbsp; <strong>Load:</strong> {{ number_format((float) $booking->total_weight_kg, 2) }} kg / {{ number_format((float) $booking->total_volume_cbm, 3) }} cbm
     @endif
   </div>
@@ -112,8 +117,8 @@
       @forelse($legs as $leg)
         <tr>
           <td class="text-center">{{ $leg->sequence_order }}</td>
-          <td>{{ str_replace('_', ' ', $leg->leg_type) }}</td>
-          <td>{{ $leg->from_hub_id }} &rarr; {{ $leg->to_hub_id }}</td>
+          <td>{{ ucwords(strtolower(str_replace('_', ' ', (string) $leg->leg_type))) }}</td>
+          <td>{{ $directory->formatHubLabel($leg->fromHub) ?: 'Pickup' }} &rarr; {{ $directory->formatHubLabel($leg->toHub) ?: 'Delivery' }}</td>
           <td>{{ $leg->transport_mode }}</td>
           <td class="text-right">{{ number_format((float) $leg->leg_fee_idr, 2, ',', '.') }}</td>
         </tr>
@@ -121,7 +126,7 @@
         <tr>
           <td class="text-center">1</td>
           <td>Corridor Freight &amp; Port Handling</td>
-          <td>{{ $booking?->origin_hub_id ?? '-' }} &rarr; {{ $booking?->destination_hub_id ?? '-' }}</td>
+          <td>{{ $origLabel }} &rarr; {{ $destLabel }}</td>
           <td>{{ $booking?->service_tier ?? 'MULTI' }}</td>
           <td class="text-right">{{ number_format((float) $invoice->total_invoice_amount, 2, ',', '.') }}</td>
         </tr>
@@ -134,7 +139,7 @@
         <tr>
           <td class="text-center">+</td>
           <td>Terminal Handling, Customs Pre-Filing &amp; Marine Insurance</td>
-          <td>{{ $booking?->origin_hub_id ?? '-' }} / {{ $booking?->destination_hub_id ?? '-' }}</td>
+          <td>{{ $origLabel }} / {{ $destLabel }}</td>
           <td>STATUTORY</td>
           <td class="text-right">{{ number_format($ancillary, 2, ',', '.') }}</td>
         </tr>
@@ -194,7 +199,7 @@
 
   <div class="footer">
     <p>Computer-generated commercial invoice recorded under FastCargo ASEAN Governance Ledger.<br>
-    Billing Inquiry: {{ config('app.billing_email', 'billing@example.com') }}</p>
+    Billing Inquiry: {{ config('app.billing_email', 'billing@fastcargo.id') }}</p>
   </div>
 </body>
 </html>

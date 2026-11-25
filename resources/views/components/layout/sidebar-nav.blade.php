@@ -19,8 +19,7 @@
   $navItems = match (true) {
       $role === 'customer' => [
           ['label' => __('nav.overview'), 'route' => 'customer.dashboard', 'active' => 'customer.dashboard', 'icon' => 'dashboard'],
-          ['label' => __('nav.my_bookings'), 'route' => 'customer.bookings.index', 'active' => 'customer.bookings.*', 'icon' => 'box'],
-          ['label' => __('nav.live_tracking'), 'route' => 'customer.tracking.index', 'active' => 'customer.tracking.*', 'icon' => 'map'],
+          ['label' => __('nav.my_bookings'), 'route' => 'customer.bookings.index', 'active' => ['customer.bookings.*', 'customer.tracking.*'], 'icon' => 'box'],
           ['label' => __('nav.invoices_pay'), 'route' => 'customer.invoices.index', 'active' => 'customer.invoices.*', 'icon' => 'file'],
           ['label' => __('nav.account_profile'), 'route' => 'customer.profile.show', 'active' => 'customer.profile.*', 'icon' => 'users'],
       ],

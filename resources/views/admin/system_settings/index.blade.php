@@ -4,6 +4,17 @@
 
 @section('content')
     <div class="space-y-4 min-w-0">
+        @php($operatorDomain = (string) config('app.domains.operator'))
+        @if($operatorDomain !== '' && !preg_match('/(^|\.)(local|localhost|test)$/i', rtrim($operatorDomain, '.')))
+            <div class="flex justify-end">
+                <span class="fc-badge fc-badge-slate px-3 py-1.5 text-xs">
+                    <x-icon name="globe" :size="14" class="text-cyan-glow" />
+                    <span>Operator:</span>
+                    <strong class="font-mono text-ink-primary">{{ $operatorDomain }}</strong>
+                </span>
+            </div>
+        @endif
+
         @if ($errors->any())
             <x-ui.alert type="danger" title="Validation failed">
                 {{ $errors->first() }}

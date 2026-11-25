@@ -347,14 +347,14 @@ class HubSpokeRegressionVerificationTest extends TestCase
         $this->actingAs($customer, 'customer')
             ->get(route('customer.bookings.show', $booking->id))
             ->assertOk()
-            ->assertSee('IDJKT')
+            ->assertSee('Jakarta - Indonesia')
             ->assertSee('Multi-Leg Routing Chain');
 
         $this->actingAs($customer, 'customer')
             ->get(route('customer.invoices.show', $invoice->id))
             ->assertOk()
             ->assertSee($booking->tracking_number)
-            ->assertSee('IDJKT');
+            ->assertSee('Jakarta - Indonesia');
 
         $telemetry = new OpsFleetTelemetry([
             'tracking_number' => $booking->tracking_number,

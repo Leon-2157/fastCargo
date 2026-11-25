@@ -6,7 +6,7 @@ import { addMapControls } from './operational-map-controls.js';
 import { attachTileFallback, buildVectorMapStyle } from './map-style-vector.js';
 import { MAX_OPERATIONAL_ZOOM, constrainCamera, syncZoomButtons } from './map-viewport-bounds.js';
 
-export { ESRI_TILE_URLS };
+export { ESRI_TILE_URLS, maplibregl };
 
 export const MARKER_STYLES = {
     cargo: { fill: '#38BDF8', radius: 8, label: 'Running Cargo' },

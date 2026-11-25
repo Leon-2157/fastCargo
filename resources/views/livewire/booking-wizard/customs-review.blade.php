@@ -1,6 +1,6 @@
 <div class="space-y-4">
-    <x-ui.card title="Customs review" :telemetry-code="null">
-        <p class="text-sm text-ink-secondary">{{ $originPortId }} → {{ $destinationPortId }} · HS {{ $hsCode }}</p>
+    <x-ui.card title="Customs review" padding="p-4">
+        <p class="text-sm text-ink-secondary">{{ $previewPayload['hubLabels'][$originPortId] ?? $originPortId }} &rarr; {{ $previewPayload['hubLabels'][$destinationPortId] ?? $destinationPortId }} &middot; HS {{ $hsCode }}</p>
         @foreach ($customsScreening as $finding)
             <p class="mt-2 text-sm text-amber-glow">{{ $finding->reason }}</p>
         @endforeach

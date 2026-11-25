@@ -148,7 +148,7 @@
                             {{ number_format($totalVolume, 4) }} cbm
                         </x-ui.badge>
                         <x-ui.badge tone="cyan" size="xs" class="font-mono">
-                            {{ $originPortId }} &rarr; {{ $destinationPortId }} ({{ $serviceTier }})
+                            {{ $previewPayload['hubLabels'][$originPortId] ?? $originPortId }} &rarr; {{ $previewPayload['hubLabels'][$destinationPortId] ?? $destinationPortId }} ({{ $serviceTier }})
                         </x-ui.badge>
                     </div>
                 </div>

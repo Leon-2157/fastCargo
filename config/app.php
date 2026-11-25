@@ -136,7 +136,8 @@ return [
 
     'cli_payment_helper_enabled' => (bool) env('CLI_PAYMENT_HELPER_ENABLED', false),
 
-    'billing_email' => env('BILLING_EMAIL', env('MAIL_FROM_ADDRESS', 'billing@example.com')),
+    'billing_email' => env('BILLING_EMAIL', env('MAIL_FROM_ADDRESS', 'billing@fastcargo.id')),
+    'billing_address' => env('BILLING_ADDRESS', 'Jakarta, Indonesia'),
 
     'portal_urls' => [
         'landing' => rtrim((string) env('APP_URL', 'http://fastcargo.local:8080'), '/'),

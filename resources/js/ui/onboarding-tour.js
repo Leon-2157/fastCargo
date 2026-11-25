@@ -1,6 +1,6 @@
 const steps = [
-    ['#sidebarToggleTop, #accordionSidebar', 'Navigate your workspace', 'Open the sidebar to move between shipments, tracking, invoices, and your profile.'],
-    ['[data-tour-bookings]', 'Book a shipment', 'Open My Shipments to create a booking or import several shipments from a CSV.'],
+    ['#sidebarToggleTop, #accordionSidebar', 'Navigate your workspace', 'Open the sidebar to move between your overview, bookings, invoices, and account profile.'],
+    ['[data-tour-bookings]', 'Book & track shipments', 'Open My Bookings to create shipments, import CSV files, or inspect live transit routes.'],
     ['[data-notification-bell-trigger]', 'Follow shipment updates', 'Use the notification bell to review shipment updates and requests for customs documents.'],
     ['[data-tour-profile]', 'Manage your account', 'Open your profile to control notification preferences, download your data, and replay this tour.'],
 ];

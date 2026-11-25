@@ -1,4 +1,4 @@
-<x-ui.card title="Direct QRIS Gateway" icon="shield" padding="p-5">
+<x-ui.card title="Direct QRIS Gateway" icon="shield" class="flex h-full min-h-0 flex-col" padding="p-4 flex-1 min-h-0 overflow-y-auto">
   <x-slot:actions>
     @if($invoice->payment_status === 'PAID_SETTLED')
       <x-ui.badge tone="emerald" size="xs" dot>Settled</x-ui.badge>
@@ -46,10 +46,6 @@
           </div>
         </div>
       @endif
-
-      <x-ui.button :href="route('customer.invoices.pdf', $invoice->id)" variant="secondary" size="sm" icon="file" class="w-full">
-        Download Tax Receipt
-      </x-ui.button>
     </div>
   @elseif($invoice->payment_status === 'REFUNDED' || $invoice->payment_status === 'PARTIALLY_REFUNDED')
     @php
@@ -88,10 +84,6 @@
           </div>
         @endif
       </div>
-
-      <x-ui.button :href="route('customer.invoices.pdf', $invoice->id)" variant="secondary" size="sm" icon="file" class="w-full">
-        Download Refund Receipt PDF
-      </x-ui.button>
     </div>
   @elseif($invoice->payment_status === 'CANCELLED')
     <div class="space-y-4 text-center">
@@ -173,39 +165,37 @@
         </div>
       </div>
 
-      <div class="fc-surface-elevated p-3 flex items-center justify-between gap-2 text-xs">
-        <div class="min-w-0">
-          <div class="text-[11px] uppercase tracking-wider text-ink-muted">Payment Code</div>
-          <code id="qrisPaymentCode" class="font-mono font-semibold text-cyan-glow break-all">{{ $paymentCode }}</code>
+      <div class="fc-surface-elevated p-3 space-y-2 text-xs">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-[11px] uppercase tracking-wider text-ink-muted">Payment Reference</div>
+            <code id="qrisPaymentCode" class="font-mono font-semibold text-cyan-glow break-all">{{ $paymentCode }}</code>
+          </div>
+          <div class="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              id="btn-copy-payment-code"
+              data-copy-value="{{ $paymentCode }}"
+              data-copied-text="Copied"
+              class="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-border-hairline bg-surface-2 px-2.5 py-1.5 text-xs font-semibold text-ink-primary hover:border-border-strong hover:text-cyan-glow transition cursor-pointer"
+            >
+              <i class="fas fa-copy" aria-hidden="true"></i>
+              <span>Copy Ref</span>
+            </button>
+            @if($qrPayloadText !== '')
+              <button
+                type="button"
+                id="btn-copy-qris-payload"
+                data-copy-value="{{ $qrPayloadText }}"
+                aria-label="Copy QRIS payload string"
+                class="min-h-[38px] inline-flex items-center gap-1.5 rounded-lg border border-border-hairline bg-surface-2 px-2.5 py-1.5 text-xs font-semibold text-ink-primary hover:border-border-strong hover:text-cyan-glow transition cursor-pointer"
+              >
+                <i class="fas fa-copy" aria-hidden="true"></i>
+                <span>QRIS</span>
+              </button>
+            @endif
+          </div>
         </div>
-        <button
-          type="button"
-          id="btn-copy-payment-code"
-          data-copy-value="{{ $paymentCode }}"
-          data-copied-text="Copied"
-          class="min-h-[44px] shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-border-hairline bg-surface-2 px-3 py-2 text-xs font-semibold text-ink-primary hover:border-border-strong hover:text-cyan-glow transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
-        >
-          <i class="fas fa-copy" aria-hidden="true"></i>
-          <span>Copy Payment Code</span>
-        </button>
-      </div>
-
-      <div class="flex items-center justify-between gap-2 text-xs">
-        <span class="text-ink-muted truncate">
-          Ref: <code class="font-mono text-ink-primary">{{ $qrisData['transaction_ref'] ?? 'QRIS-PENDING' }}</code>
-        </span>
-        @if($qrPayloadText !== '')
-          <button
-            type="button"
-            id="btn-copy-qris-payload"
-            data-copy-value="{{ $qrPayloadText }}"
-            aria-label="Copy QRIS payload string"
-            class="min-h-[44px] shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-border-hairline bg-surface-2 px-3 py-2 text-xs font-semibold text-ink-primary hover:border-border-strong hover:text-cyan-glow transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
-          >
-            <i class="fas fa-copy" aria-hidden="true"></i>
-            <span>Copy QRIS</span>
-          </button>
-        @endif
       </div>
 
       <div

@@ -44,6 +44,9 @@ class InvoiceController extends Controller
             'total_unpaid' => AdmInvoice::where('user_id', $user->id)->whereIn('payment_status', array_merge(AdmInvoice::OUTSTANDING, ['PENDING']))->sum('total_invoice_amount'),
             'total_paid' => AdmInvoice::where('user_id', $user->id)->where('payment_status', AdmInvoice::STATUS_PAID_SETTLED)->sum('total_invoice_amount'),
             'count_unpaid' => AdmInvoice::where('user_id', $user->id)->whereIn('payment_status', array_merge(AdmInvoice::OUTSTANDING, ['PENDING']))->count(),
+            'count_paid' => AdmInvoice::where('user_id', $user->id)->where('payment_status', AdmInvoice::STATUS_PAID_SETTLED)->count(),
+            'total_refunded' => AdmInvoice::where('user_id', $user->id)->whereIn('payment_status', ['REFUNDED', 'PARTIALLY_REFUNDED'])->sum('refunded_amount'),
+            'count_refunded' => AdmInvoice::where('user_id', $user->id)->whereIn('payment_status', ['REFUNDED', 'PARTIALLY_REFUNDED'])->count(),
         ];
 
         return view('customer.invoices.index', [
@@ -69,6 +72,7 @@ class InvoiceController extends Controller
                 'booking.destinationHub',
                 'booking.route.originPort',
                 'booking.route.destinationPort',
+                'booking.shipmentLegs' => fn ($q) => $q->orderBy('sequence_order')->with(['fromHub', 'toHub']),
                 'booking.items',
                 'paymentTransactions' => fn ($q) => $q->orderByDesc('created_at')->orderByDesc('id'),
             ])
@@ -127,7 +131,7 @@ class InvoiceController extends Controller
             'latest_transaction_status' => $latestTx?->payment_status,
             'tracking_url' => $invoice->cargo_booking_id
                 ? route('customer.tracking.show', $invoice->cargo_booking_id, false)
-                : route('customer.tracking.index', [], false),
+                : route('customer.bookings.index', [], false),
             'pdf_url' => route('customer.invoices.pdf', $invoice->id, false),
         ]);
     }
