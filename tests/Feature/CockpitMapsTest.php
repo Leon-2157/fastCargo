@@ -241,7 +241,11 @@ class CockpitMapsTest extends TestCase
             ->assertStatus(200)
             ->assertSee('RPN-20261106-001')
             ->assertDontSee('RPN-UNPAID-MAP')
-            ->assertSee('btnShowAllShipments', false);
+            ->assertSee('btnShowAllShipments', false)
+            ->assertSee('data-strip-overview', false)
+            ->assertSee('data-strip-focus', false)
+            ->assertSee('data-tracking-mode-filter', false)
+            ->assertSee('FastCargoCustomerTrackingMap', false);
     }
 
     public function test_map_data_endpoints_require_authentication(): void
