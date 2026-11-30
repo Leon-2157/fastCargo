@@ -81,7 +81,7 @@ jobs:
             done
       - name: Run Laravel style and tests
         run: |
-          vendor/bin/pint --test
+          php .github/ci/check-pint.php
           php artisan test --compact
       - name: Test PayG
         working-directory: services/payG

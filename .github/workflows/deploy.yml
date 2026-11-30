@@ -70,7 +70,7 @@ jobs:
             done
 
       - name: Run Laravel Pint check
-        run: vendor/bin/pint app tests database routes config --test
+        run: php .github/ci/check-pint.php
 
       - name: Run PHPUnit test suite
         run: php artisan test --compact

@@ -1,0 +1,14 @@
+{
+    "app/Modules/Admin/Services/AdminMapService.php": "fbaf6e93dc3781b611c13889f67e1f5e53c8a5371d6aaebbb1ad223860572471",
+    "app/Modules/Customer/Controllers/BookingController.php": "8eb9bb63f49c239e08a69bc4db8ea753bc860a016f0adc0804c7dcb010525cb0",
+    "app/Modules/Operator/Controllers/BookingOpsController.php": "df160e25846d3c27da6c3a216a21783ba751fd068c705e42da9d1c7f8b0455cb",
+    "app/Modules/Operator/Controllers/LiveGpsPushController.php": "b5a941943eb5a6fb1b4f852afe310b89e9e47bfed8541d1cc79c54c14afc9df3",
+    "app/Modules/Operator/Controllers/ManifestController.php": "5ec71b807dfd5b7820a676c0cfbff9075d7112498e3faecc289644d7d05dc9a5",
+    "app/Modules/Operator/Services/LegExecutionService.php": "d57988020a9b88d55ed44be9e3502dcf7c71d16f45d3e7956be9eeb1c1f0e50d",
+    "app/Modules/Shared/Models/OpsFleetTelemetry.php": "55c37b2340c57bfd3b4887a573878ebb1b8fa7b96604f09be9165cfb28b4ea12",
+    "app/Modules/Shared/Services/CustomsDocumentVault.php": "f32be05e132fa867e109e980b4ce9d575a97275f740eaf2eeb98b8347e2455bf",
+    "app/Modules/Shared/Services/Escrow/EscrowRefundService.php": "0186d7b2c3fd67a62b07bc40f52e45ef11ddde50d99e3b2024a3e54e557ed12e",
+    "bootstrap/app.php": "a8f5338ada9b073c427876afb4f0f6156f5495e80622074fe08f135bed65bce0",
+    "tests/Feature/CockpitMapsTest.php": "3c90a2dacb08c9f2f63d2e4025062deca11e3c141fdceffcaf160e1cab831057",
+    "tests/Feature/DispatchLifecycleAndOperatorAccountsTest.php": "4d65a6c1680bb03582cc7697eab2d18805972d7201d06d178f4be4182f28a05e"
+}

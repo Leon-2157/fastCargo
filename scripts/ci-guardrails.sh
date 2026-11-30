@@ -8,27 +8,35 @@ git rev-parse --verify "$target^{commit}" > /dev/null
 violations=0
 checked=0
 largest=0
+policy_dir="$(dirname "${BASH_SOURCE[0]}")/../.github/ci"
+declare -A line_limits=()
+while IFS=$'\t' read -r path limit; do
+    line_limits["$path"]="$limit"
+done < "$policy_dir/line-limits.tsv"
 
 while IFS= read -r -d '' file; do
     case "$file" in
         app/*|resources/*|config/*|routes/*|services/payG/internal/*|tests/*.php) ;;
         *) continue ;;
     esac
-    if [[ "$file" == tests/* ]] && git cat-file -e "$base:$file" 2>/dev/null; then
-        original_lines="$(git show "$base:$file" | wc -l)"
-        if ((original_lines > 300)); then continue; fi
-    fi
     lines="$(git show "$target:$file" | wc -l)"
     checked=$((checked + 1))
     if ((lines > largest)); then largest="$lines"; fi
-    if ((lines > 300)); then
-        printf 'Line limit exceeded in %s (%s > 300)\n' "$file" "$lines" >&2
+    limit="${line_limits[$file]:-300}"
+    if ((lines > limit)); then
+        printf 'Line limit exceeded in %s (%s > %s)\n' "$file" "$lines" "$limit" >&2
         violations=1
     fi
 done < <(git diff --name-only --diff-filter=AMR -z "$base" "$target")
 
-patch="$(git diff --no-color --unified=0 "$base" "$target" -- services/payG/internal)"
-if grep -Ei '^\+[^+]+' <<< "$patch" | grep -Ei '\bsgpay\b|sgpay_' > /dev/null; then
+vendor_lines="$(git grep -I -i -E -e '\bsgpay\b|sgpay_' "$target" -- services/payG/internal || {
+    status=$?
+    if ((status != 1)); then exit "$status"; fi
+})"
+new_vendor_lines="$(LC_ALL=C comm -13 \
+    <(LC_ALL=C sort "$policy_dir/payg-legacy.txt") \
+    <(printf '%s\n' "$vendor_lines" | sed -e '/^$/d' -e 's/^[^:]*://' | LC_ALL=C sort))"
+if [[ -n "$new_vendor_lines" ]]; then
     printf 'New vendor-specific identifier in PayG internal code.\n' >&2
     violations=1
 fi
