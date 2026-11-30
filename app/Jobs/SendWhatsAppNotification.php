@@ -20,7 +20,9 @@ class SendWhatsAppNotification implements ShouldQueue
         public string $phone,
         public string $message,
         public ?string $contextTag = null,
-    ) {}
+    ) {
+        $this->onQueue('notifications');
+    }
 
     public function handle(WaGatewayClient $client): void
     {
@@ -38,8 +40,10 @@ class SendWhatsAppNotification implements ShouldQueue
                 'attempt' => $this->attempts(),
             ]);
 
-            if (! app()->environment('testing') && config('queue.default') !== 'sync' && $this->attempts() < $this->tries) {
-                $this->release($this->backoff[$this->attempts() - 1] ?? 30);
+            if (config('queue.default') === 'sync' || $this->attempts() >= $this->tries) {
+                $this->fail('WhatsApp gateway did not confirm the send.');
+            } else {
+                $this->release($this->backoff[max(0, $this->attempts() - 1)] ?? 30);
             }
         }
     }

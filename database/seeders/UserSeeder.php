@@ -10,7 +10,7 @@ class UserSeeder extends Seeder
 {
     public function run(): void
     {
-        // Password untuk semua seed user: "password"
+        // Default development password for seeded accounts.
         $password = Hash::make('password');
 
         $users = [
@@ -24,25 +24,11 @@ class UserSeeder extends Seeder
                 'user_type' => 'ADMIN_USER',
                 'admin_role' => 'SUPER_ADMIN',
                 'status' => 'ACTIVE',
-                'kyc_aml_status' => 'VERIFIED',
-                'timezone' => 'Asia/Jakarta',
-            ],
-            [
-                'id' => '019445a1-0002-7000-8000-000000000002',
-                'name' => 'Head Operator',
-                'username' => 'operator',
-                'email' => 'operator@fastcargo.com',
-                'phone' => '+62811000002',
-                'password' => $password,
-                'user_type' => 'OPERATOR_USER',
-                'admin_role' => null,
-                'status' => 'ACTIVE',
-                'kyc_aml_status' => 'VERIFIED',
                 'timezone' => 'Asia/Jakarta',
             ],
             [
                 'id' => '019445a1-0003-7000-8000-000000000003',
-                'name' => 'Demo Customer',
+                'name' => 'Andi Pratama',
                 'username' => 'customer',
                 'email' => 'customer@example.com',
                 'phone' => '+62811000003',
@@ -50,7 +36,6 @@ class UserSeeder extends Seeder
                 'user_type' => 'RETAIL_CUSTOMER',
                 'admin_role' => null,
                 'status' => 'ACTIVE',
-                'kyc_aml_status' => 'VERIFIED',
                 'email_verified_at' => now(),
                 'timezone' => 'Asia/Jakarta',
             ],

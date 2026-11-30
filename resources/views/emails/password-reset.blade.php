@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
   <meta charset="utf-8">
-  <title>FastCargo Password Reset</title>
+  <title>{{ __('FastCargo Password Reset') }}</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <style>
     body {
@@ -86,36 +86,36 @@
 <body>
   <div class="email-container">
     <div class="email-header">
-      <h1>FastCargo Security</h1>
-      <p style="margin: 6px 0 0 0; font-size: 14px; opacity: 0.9;">ASEAN Cross-Border Freight Platform</p>
+      <h1>{{ __('FastCargo Security') }}</h1>
+      <p style="margin: 6px 0 0 0; font-size: 14px; opacity: 0.9;">{{ __('World Cross-Border Freight Platform') }}</p>
     </div>
     <div class="email-body">
-      <p>Hello <strong>{{ $userName }}</strong>,</p>
-      <p>We received an official request to reset the password for your FastCargo <strong>{{ $portalName }}</strong> account.</p>
-      <p>Click the button below to establish a new password for your access credentials:</p>
+      <p>{{ __('Hello') }} <strong>{{ $userName }}</strong>,</p>
+      <p>{!! str_replace(':portal', '<strong>' . e($portalName) . '</strong>', e(__('We received an official request to reset the password for your FastCargo :portal account.'))) !!}</p>
+      <p>{{ __('Click the button below to establish a new password for your access credentials:') }}</p>
 
       <div class="btn-container">
         <a href="{{ $resetUrl }}" target="_blank" rel="noopener noreferrer" class="btn-reset">
-          Reset Account Password
+          {{ __('Reset Account Password') }}
         </a>
       </div>
 
       <p style="font-size: 14px; color: #475569;">
-        This single-use security link is valid for <strong>{{ $validMinutes }} minutes</strong>. Once expired, a new request must be generated.
+        {!! str_replace(':minutes', '<strong>' . e($validMinutes) . ' ' . e(__('minutes')) . '</strong>', e(__('This single-use security link is valid for :minutes. Once expired, a new request must be generated.'))) !!}
       </p>
 
       <p style="font-size: 13px; color: #64748b; margin-top: 16px;">
-        If the button above does not work, copy and paste the following URL into your web browser:
+        {{ __('If the button above does not work, copy and paste the following URL into your web browser:') }}
       </p>
       <div class="raw-link">{{ $resetUrl }}</div>
 
       <div class="warning">
-        <strong>Security Notice:</strong> If you did not initiate this password change, your account may be at risk. Ignore this email or contact your FastCargo regional administrator immediately. Note that Two-Factor Authentication (2FA) challenges remain enforced upon subsequent sign-in.
+        <strong>{{ __('Security Notice:') }}</strong> {{ __('If you did not request a password reset, ignore this email. Contact FastCargo support if you believe your account is at risk.') }}
       </div>
     </div>
     <div class="footer">
-      &copy; {{ date('Y') }} FastCargo Logistics Inc. All rights reserved.<br>
-      Automated enterprise security notification &bull; Do not reply to this email.
+      &copy; {{ date('Y') }} {{ __('FastCargo Logistics Inc. All rights reserved.') }}<br>
+      {{ __('Automated enterprise security notification') }} &bull; {{ __('Do not reply to this email.') }}
     </div>
   </div>
 </body>

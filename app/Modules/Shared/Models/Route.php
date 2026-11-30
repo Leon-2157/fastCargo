@@ -19,6 +19,8 @@ class Route extends Model
         'transport_mode',
         'transit_days',
         'base_rate_idr',
+        'base_rate_per_kg',
+        'estimated_transit_hours',
         'is_active',
     ];
 
@@ -26,6 +28,8 @@ class Route extends Model
     {
         return [
             'base_rate_idr' => 'decimal:2',
+            'base_rate_per_kg' => 'decimal:2',
+            'estimated_transit_hours' => 'integer',
             'is_active' => 'boolean',
         ];
     }

@@ -59,6 +59,10 @@ func (wd *WebhookDispatcher) DispatchSettlement(ctx context.Context, payload cor
 
 	sig := wd.ComputeSignature(body)
 	timestamp := time.Now().UTC().Format(time.RFC3339)
+	webhookTimestamp := fmt.Sprint(time.Now().Unix())
+	nonceBytes := sha256.Sum256(body)
+	nonce := hex.EncodeToString(nonceBytes[:])
+	boundSignature := wd.ComputeSignature(append([]byte(webhookTimestamp+"."+nonce+"."), body...))
 
 	req, err := http.NewRequestWithContext(ctx, "POST", wd.webhookURL, bytes.NewReader(body))
 	if err != nil {
@@ -68,6 +72,9 @@ func (wd *WebhookDispatcher) DispatchSettlement(ctx context.Context, payload cor
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-PayG-Signature", "sha256="+sig)
 	req.Header.Set("X-PayG-Timestamp", timestamp)
+	req.Header.Set("X-Webhook-Timestamp", webhookTimestamp)
+	req.Header.Set("X-Webhook-Nonce", nonce)
+	req.Header.Set("X-PayG-Signature-V2", "sha256="+boundSignature)
 	req.Header.Set("User-Agent", "FastCargo-PayG-Dispatcher/1.0")
 
 	resp, err := wd.httpClient.Do(req)

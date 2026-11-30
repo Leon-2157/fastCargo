@@ -14,7 +14,6 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 class OperatorInvitationFlowTest extends TestCase
@@ -27,13 +26,8 @@ class OperatorInvitationFlowTest extends TestCase
         $this->seed(PortSeeder::class);
     }
 
-    /**
-     * Create an admin user who has already completed 2FA setup.
-     */
-    private function createVerifiedAdmin(): User
+    private function createAdmin(): User
     {
-        $secret = (new Google2FA)->generateSecretKey();
-
         return User::create([
             'id' => Str::uuid()->toString(),
             'name' => 'Compliance Admin',
@@ -42,8 +36,6 @@ class OperatorInvitationFlowTest extends TestCase
             'password' => Hash::make('SecretAdminPass123!'),
             'user_type' => 'ADMIN_USER',
             'status' => 'ACTIVE',
-            'two_factor_secret' => encrypt($secret),
-            'two_factor_enabled_at' => now(),
         ]);
     }
 
@@ -67,7 +59,7 @@ class OperatorInvitationFlowTest extends TestCase
         Queue::fake();
         Storage::fake('local');
 
-        $admin = $this->createVerifiedAdmin();
+        $admin = $this->createAdmin();
 
         $applyResponse = $this->withHeader('Sec-Fetch-Site', 'same-origin')->post(
             $this->landingUrl('/apply/operator'),
@@ -86,25 +78,21 @@ class OperatorInvitationFlowTest extends TestCase
         $this->assertSame(AdmOperatorInvitation::STATUS_PENDING_REVIEW, $invitation->status);
 
         $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->get($this->adminUrl('/invitations'))
             ->assertOk()
             ->assertSee('Captain Raka Pratama')
             ->assertSee('PENDING REVIEW');
 
         $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->get($this->adminUrl("/invitations/{$invitation->id}"))
             ->assertOk()
-            ->assertSee('IDBTM')
-            ->assertSee('OPERATOR_INTERNATIONAL');
+            ->assertSee('Indonesia')
+            ->assertSee('Country Operator');
 
         $approveResponse = $this->withHeader('Sec-Fetch-Site', 'same-origin')
             ->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->post($this->adminUrl("/invitations/{$invitation->id}/approve"), [
-                'assigned_hub_id' => 'IDBTM',
-                'assigned_role_tier' => 'OPERATOR_INTERNATIONAL',
+                'assigned_country_code' => 'ID',
             ]);
 
         $approveResponse->assertRedirect();
@@ -116,7 +104,9 @@ class OperatorInvitationFlowTest extends TestCase
         $this->assertNotNull($invitation->expires_at);
         $this->assertTrue($invitation->expires_at->isFuture());
         $this->assertFalse($invitation->isExpired());
-        $this->assertSame('IDBTM', $invitation->assigned_hub_id);
+        $this->assertSame('ID', $invitation->assigned_country_code);
+        $this->assertSame(OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR, $invitation->assigned_scope_level);
+        $this->assertNull($invitation->assigned_hub_id);
         $this->assertSame('OPERATOR_INTERNATIONAL', $invitation->assigned_role_tier);
         $this->assertSame($admin->id, $invitation->invited_by_admin_id);
 
@@ -126,7 +116,6 @@ class OperatorInvitationFlowTest extends TestCase
 
         $resendResponse = $this->withHeader('Sec-Fetch-Site', 'same-origin')
             ->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->post($this->adminUrl("/invitations/{$invitation->id}/resend"));
 
         $resendResponse->assertRedirect();
@@ -146,7 +135,6 @@ class OperatorInvitationFlowTest extends TestCase
         });
 
         $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->get($this->adminUrl('/invitations?status=INVITATION_SENT'))
             ->assertOk()
             ->assertSee('INVITATION SENT')
@@ -175,7 +163,7 @@ class OperatorInvitationFlowTest extends TestCase
             ]
         );
 
-        $registerResponse->assertRedirect(route('operator.2fa.setup'));
+        $registerResponse->assertRedirect(route('operator.dashboard'));
 
         $operatorUser = User::where('email', 'raka.hub@example.test')->firstOrFail();
         $this->assertSame('OPERATOR_USER', $operatorUser->user_type);
@@ -183,8 +171,12 @@ class OperatorInvitationFlowTest extends TestCase
         $this->assertAuthenticatedAs($operatorUser, 'operator');
 
         $profile = OpsOperatorProfile::where('user_id', $operatorUser->id)->firstOrFail();
-        $this->assertSame('IDBTM', $profile->assigned_hub_id);
+        $this->assertSame('ID', $profile->country_code);
+        $this->assertSame(OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR, $profile->scope_level);
+        $this->assertNull($profile->assigned_hub_id);
         $this->assertSame('OPERATOR_INTERNATIONAL', $profile->role_tier);
+        $this->assertSame('BCA - 8877665544 (Captain Raka Pratama)', $profile->payout_account);
+        $this->assertSame('BCA - ******5544 (Captain Raka Pratama)', $profile->maskedPayoutAccount());
 
         $invitation->refresh();
         $this->assertSame(AdmOperatorInvitation::STATUS_REGISTERED, $invitation->status);
@@ -196,7 +188,6 @@ class OperatorInvitationFlowTest extends TestCase
 
         $lockedApprove = $this->withHeader('Sec-Fetch-Site', 'same-origin')
             ->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->post($this->adminUrl("/invitations/{$invitation->id}/approve"));
 
         $lockedApprove->assertSessionHas('warning');
@@ -209,7 +200,7 @@ class OperatorInvitationFlowTest extends TestCase
     {
         Queue::fake();
 
-        $admin = $this->createVerifiedAdmin();
+        $admin = $this->createAdmin();
 
         $expiredInvitation = AdmOperatorInvitation::create([
             'id' => Str::uuid()->toString(),
@@ -229,7 +220,6 @@ class OperatorInvitationFlowTest extends TestCase
             ->assertStatus(403);
 
         $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->get($this->adminUrl("/invitations/{$expiredInvitation->id}"))
             ->assertOk()
             ->assertSee('EXPIRED')
@@ -248,7 +238,6 @@ class OperatorInvitationFlowTest extends TestCase
 
         $rejectResponse = $this->withHeader('Sec-Fetch-Site', 'same-origin')
             ->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->post($this->adminUrl("/invitations/{$pendingForRejection->id}/reject"), [
                 'rejection_reason' => 'Incomplete warehouse legal permit',
             ]);
@@ -264,7 +253,6 @@ class OperatorInvitationFlowTest extends TestCase
         $this->assertSame('Incomplete warehouse legal permit', $pendingForRejection->rejection_reason);
 
         $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->get($this->adminUrl("/invitations/{$pendingForRejection->id}"))
             ->assertOk()
             ->assertSee('REJECTED')

@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"strconv"
+	"strings"
 )
 
 type Config struct {
@@ -14,9 +15,12 @@ type Config struct {
 	WebhookURL         string
 	StoragePath        string
 	DefaultEngineMode  string
-	SobpayUsername     string
-	SgpayStaticQR      string
+	QRISStaticPayload  string
 	PollIntervalSecond int
+}
+
+func (c *Config) EnvironmentManaged() bool {
+	return strings.EqualFold(c.AppEnv, "production")
 }
 
 func Load() *Config {
@@ -25,12 +29,11 @@ func Load() *Config {
 		HTTPBindAddress:    getEnv("HTTP_BIND_ADDRESS", "0.0.0.0"),
 		AppName:            getEnv("APP_NAME", "FastCargo PayG Station"),
 		AppEnv:             getEnv("APP_ENV", "development"),
-		SharedSecret:       getEnv("SHARED_SECRET", "fastcargo-payg-secret-2026"),
+		SharedSecret:       getEnv("SHARED_SECRET", ""),
 		WebhookURL:         getEnv("WEBHOOK_URL", "http://nginx/api/internal/payg/webhook"),
 		StoragePath:        getEnv("SESSION_STORAGE_PATH", "./storage"),
-		DefaultEngineMode:  getEnv("DEFAULT_ENGINE_MODE", "auto"),
-		SobpayUsername:     getEnv("SOBPAY_CREATOR_USERNAME", ""),
-		SgpayStaticQR:      getEnv("SGPAY_STATIC_QRIS", ""),
+		DefaultEngineMode:  getEnv("DEFAULT_ENGINE_MODE", "direct_qris"),
+		QRISStaticPayload:  getEnv("QRIS_STATIC_PAYLOAD", getEnv("SGPAY_STATIC_QRIS", "")),
 		PollIntervalSecond: getEnvInt("POLL_INTERVAL_SECONDS", 10),
 	}
 }

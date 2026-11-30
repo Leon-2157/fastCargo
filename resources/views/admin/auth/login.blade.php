@@ -1,67 +1,80 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
-  <title>Private Governance Console — FastCargo Enterprise</title>
-  <link rel="stylesheet" href="/assets/dashboard/bootstrap/css/bootstrap.min.css">
-  <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.12.0/css/all.css">
-  <link rel="stylesheet" href="/assets/dashboard/css/styles.min.css?v=2">
-</head>
-<body class="bg-gradient-primary" style="background: linear-gradient(135deg, #020617 0%, #0f172a 100%);">
-<div class="container">
-  <div class="row justify-content-center">
-    <div class="col-md-8 col-lg-5">
-      <div class="card shadow-lg my-5 border-0 rounded-4 overflow-hidden" style="background: #ffffff;">
-        <div class="card-body p-4 p-md-5">
-          <div class="text-center mb-4">
-            <div class="mb-2 text-danger">
-              <i class="fas fa-user-shield fa-3x"></i>
-            </div>
-            <h4 class="text-dark fw-bold mb-1">Administrative Cockpit</h4>
-            <span class="text-muted small">Private Governance &amp; Central Control</span>
-          </div>
+@extends('layouts.auth')
 
-          <div class="alert alert-danger bg-danger bg-opacity-10 border-danger border-opacity-25 small mb-3 text-dark">
-            <i class="fas fa-shield-virus me-1"></i> Private subnet access only. All actions are cryptographically signed to the immutable audit trail.
-          </div>
+@section('title', __('Private Governance Console | FastCargo Enterprise'))
 
-          @if($errors->any())
-            <div class="alert alert-danger small mb-3">
-              <ul class="mb-0 ps-3">
-                @foreach($errors->all() as $err)
-                  <li>{{ $err }}</li>
-                @endforeach
-              </ul>
-            </div>
-          @endif
-
-          <form action="{{ route('admin.login', [], false) }}" method="POST" class="user">
-            @csrf
-            <div class="mb-3">
-              <label class="form-label small text-muted" for="login">Admin Account Identifier</label>
-              <input class="form-control form-control-user" type="text" id="login" name="login" value="{{ old('login') }}" placeholder="admin or admin@fastcargo.internal" autocomplete="username" required autofocus>
-            </div>
-            <div class="mb-3">
-              <label class="form-label small text-muted" for="password">Master Key Password</label>
-              <input class="form-control form-control-user" type="password" id="password" name="password" placeholder="••••••••" autocomplete="current-password" required>
-            </div>
-            <div class="mb-3 d-flex justify-content-between align-items-center">
-              <div class="form-check small">
-                <input class="form-check-input" type="checkbox" name="remember" id="rememberMe">
-                <label class="form-check-label" for="rememberMe">Remember Session</label>
-              </div>
-            </div>
-
-            <button class="btn btn-danger text-white d-block w-100 btn-user py-2 fw-bold" type="submit">
-              Access Governance Console
-            </button>
-          </form>
-        </div>
+@section('content')
+<div class="w-full max-w-md mx-auto">
+  <section class="adm-panel rounded-2xl bg-[#0B1222]/95 border border-slate-400/15 p-6 sm:p-8 shadow-2xl">
+    <div class="flex items-center justify-between gap-3 pb-5 mb-6 border-b border-border-subtle">
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-crimson-glow/40 bg-crimson-glow/10 text-crimson-glow">
+          <x-icon name="shield" :size="20" />
+        </span>
+        <span class="font-display text-sm font-semibold tracking-tight text-ink-primary truncate">FastCargo</span>
       </div>
+      <x-ui.badge tone="crimson" dot size="sm">{{ __('Governance Subnet') }}</x-ui.badge>
     </div>
-  </div>
-</div>
-</body>
-</html>
 
+    <div class="mb-5">
+      <h1 class="font-display text-xl sm:text-2xl font-semibold tracking-tight text-ink-primary">
+        {{ __('Administrative Cockpit') }}
+      </h1>
+      <p class="mt-1.5 text-sm text-ink-secondary">
+        {{ __('Private Governance & Central Control') }}
+      </p>
+    </div>
+
+    <x-ui.alert type="danger" :dismissible="false" class="mb-5">
+      {{ __('Private subnet access only. All actions are signed to the immutable audit trail.') }}
+    </x-ui.alert>
+
+    @if(session('status'))
+      <x-ui.alert type="success" :dismissible="false" class="mb-5">{{ session('status') }}</x-ui.alert>
+    @endif
+
+    @if($errors->any())
+      <x-ui.alert type="danger" :dismissible="false" class="mb-5">
+        <ul class="list-disc pl-4 space-y-1">
+          @foreach($errors->all() as $err)
+            <li>{{ $err }}</li>
+          @endforeach
+        </ul>
+      </x-ui.alert>
+    @endif
+
+    <form action="{{ route('admin.login', [], false) }}" method="POST" class="space-y-4">
+      @csrf
+
+      <x-ui.input
+        id="login"
+        name="login"
+        type="text"
+        :label="__('Admin Account Identifier')"
+        :value="old('login')"
+        :placeholder="__('admin or admin@fastcargo.internal')"
+        autocomplete="username"
+        required
+        autofocus
+      />
+
+      <x-ui.login-password :label="__('Master Key Password')" :placeholder="__('Enter master key password')" />
+
+      <div class="pt-1">
+        <label for="rememberMe" class="inline-flex min-h-[44px] items-center gap-2.5 text-xs font-medium text-ink-secondary cursor-pointer select-none">
+          <input
+            type="checkbox"
+            name="remember"
+            id="rememberMe"
+            class="h-4 w-4 rounded border-border-strong bg-canvas text-crimson-glow focus:ring-2 focus:ring-crimson-glow focus:ring-offset-2 focus:ring-offset-canvas"
+          >
+          <span>{{ __('Remember Session') }}</span>
+        </label>
+      </div>
+
+      <x-ui.button type="submit" variant="danger" size="lg" class="w-full mt-2">
+        {{ __('Access Governance Console') }}
+      </x-ui.button>
+    </form>
+  </section>
+</div>
+@endsection

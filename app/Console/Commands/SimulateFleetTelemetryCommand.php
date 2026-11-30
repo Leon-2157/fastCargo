@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Events\FleetLocationUpdated;
 use App\Modules\Shared\Models\OpsFleetTelemetry;
 use App\Modules\Shared\Models\OpsManifest;
+use App\Modules\Shared\Services\TelemetrySimulation;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
@@ -32,19 +33,29 @@ class SimulateFleetTelemetryCommand extends Command
      */
     public function handle(): int
     {
+        if (! TelemetrySimulation::allowsArrival()) {
+            $this->error('Telemetry simulation requires an isolated UAS environment.');
+
+            return self::FAILURE;
+        }
+
         $manifest = null;
         if ($manifestId = $this->option('manifest')) {
             $manifest = OpsManifest::where('id', $manifestId)
-                ->orWhere('manifest_code', $manifestId)
+                ->orWhere('manifest_number', $manifestId)
                 ->first();
-        }
-
-        if (! $manifest) {
+        } else {
             $manifest = OpsManifest::latest()->first();
         }
 
+        if (! $manifest) {
+            $this->error('No matching UAS manifest found.');
+
+            return self::FAILURE;
+        }
+
         $manifestId = $manifest?->id;
-        $carrierName = $manifest?->carrier_name ?? 'MV FastCargo Horizon';
+        $carrierName = $manifest->vessel_or_vehicle_name ?? 'MV FastCargo Horizon';
 
         // Koordinat lintasan maritim Selat Malaka - Selat Sunda - Tanjung Priok
         $routeWaypoints = [
@@ -77,6 +88,7 @@ class SimulateFleetTelemetryCommand extends Command
 
             try {
                 event(new FleetLocationUpdated($telemetry, [
+                    'position_source' => 'simulation',
                     'carrier_name' => $carrierName,
                     'corridor' => $wp['name'],
                     'status' => 'IN_TRANSIT',

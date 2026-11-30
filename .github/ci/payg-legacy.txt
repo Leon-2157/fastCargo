@@ -1,0 +1,11 @@
+services/payG/internal/config/config.go:		QRISStaticPayload:  getEnv("QRIS_STATIC_PAYLOAD", getEnv("SGPAY_STATIC_QRIS", "")),
+services/payG/internal/manager/manager.go:		if tx != nil && (tx.Engine == core.EngineDirectQRIS || tx.Engine == "sgpay") && tx.Status == core.StatusPending {
+services/payG/internal/manager/manager.go:	if tx.Engine == core.EngineDirectQRIS || tx.Engine == "sgpay" {
+services/payG/internal/manager/manager.go:	if tx.Engine == core.EngineDirectQRIS || tx.Engine == "sgpay" {
+services/payG/internal/server/handlers_status.go:		LegacyStaticQR    *string `json:"sgpay_static_qr"`
+services/payG/internal/server/handlers_status.go:		LegacyStaticQR    *string `json:"sgpay_static_qr"`
+services/payG/internal/server/handlers_status_test.go:	body2, _ := json.Marshal(map[string]string{"sgpay_static_qr": ""})
+services/payG/internal/server/router.go:		api.Post("/sgpay/static-qr", statusH.ConfigureStaticQR)
+services/payG/internal/store/store.go:		if tx != nil && tx.Engine == "sgpay" {
+services/payG/internal/store/store.go:	LegacyStaticQR    string              `json:"sgpay_static_qr,omitempty"`
+services/payG/internal/store/store.go:	if loaded.ActiveMode == "sgpay" || loaded.ActiveMode == "" {

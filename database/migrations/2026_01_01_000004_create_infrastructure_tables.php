@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Laravel infrastructure tables + tabel tambahan: geonames_places, notifications, sessions, cache, jobs
+// Laravel infrastructure tables: geonames_places, notifications, sessions, cache, jobs.
 return new class extends Migration
 {
     public function up(): void
@@ -81,7 +81,7 @@ return new class extends Migration
             $table->timestamp('failed_at')->useCurrent();
         });
 
-        // Data wilayah ASEAN dari GeoNames dump — offline, tidak perlu API call
+        // Offline ASEAN regional gazetteer from GeoNames to avoid external geocoding API calls.
         Schema::create('geonames_places', function (Blueprint $table) {
             $table->unsignedInteger('geoname_id')->primary();
             $table->string('name', 200);
@@ -90,7 +90,7 @@ return new class extends Migration
             $table->decimal('longitude', 10, 7);
             // A=Admin, P=Populated, S=Spot, H=Hydrographic, T=Terrain
             $table->char('feature_class', 1);
-            // PPL=city, ADM1=provinsi, AIRP=airport, SEAP=seaport, dsb
+            // PPL=city, ADM1=province, AIRP=airport, SEAP=seaport
             $table->string('feature_code', 10);
             $table->char('country_code', 2);
             $table->string('admin1_code', 20)->nullable();

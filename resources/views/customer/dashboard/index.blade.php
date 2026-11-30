@@ -1,172 +1,102 @@
 @extends('layouts.dashboard')
 
-@section('title', 'Customer Cargo Cockpit')
+@section('title', __('dashboard.title'))
+@section('align-dashboard-content', '1')
+@section('cockpit-viewport', 'lg:h-dvh lg:overflow-hidden')
+
+@php
+    $fx = app(\App\Modules\Shared\Services\ExchangeRateService::class);
+    $tz = app(\App\Modules\Shared\Services\UserTimezoneService::class);
+    $activeCurrency = $fx->activeCurrency();
+    $wallet = $dashboard['credit_wallet'] ?? ['balance_idr' => 0, 'formatted' => $fx->convertFromIdr(0, $activeCurrency)['formatted'], 'ledger' => collect()];
+    $walletLedger = $wallet['ledger'] ?? collect();
+    $latestWalletEntry = $walletLedger->first();
+@endphp
 
 @section('content')
-<div class="d-sm-flex justify-content-between align-items-center mb-4">
-  <h3 class="text-dark mb-0 fw-bold">Customer Cargo Cockpit</h3>
-  <div class="mt-2 mt-sm-0">
-    <a class="btn btn-primary btn-sm shadow-sm cockpit-touch-btn" role="button" href="{{ route('customer.bookings.create') }}">
-      <i class="fas fa-plus fa-sm text-white-50 me-1" aria-hidden="true"></i> New Cargo Booking
-    </a>
-  </div>
-</div>
-
-<!-- KPI Cards -->
-<div class="row">
-  <div class="col-md-6 col-xl-3 mb-4">
-    <div class="card shadow border-start-primary py-2">
-      <div class="card-body">
-        <div class="row align-items-center no-gutters">
-          <div class="col me-2">
-            <div class="text-uppercase text-primary fw-bold text-xs mb-1"><span>Active Shipments</span></div>
-            <div class="text-dark fw-bold h5 mb-0 cockpit-tabular"><span>{{ $activeBookingsCount }}</span></div>
-          </div>
-          <div class="col-auto"><i class="fas fa-boxes fa-2x text-gray-300" aria-hidden="true"></i></div>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="col-md-6 col-xl-3 mb-4">
-    <div class="card shadow border-start-success py-2">
-      <div class="card-body">
-        <div class="row align-items-center no-gutters">
-          <div class="col me-2">
-            <div class="text-uppercase text-success fw-bold text-xs mb-1"><span>Completed Delivery</span></div>
-            <div class="text-dark fw-bold h5 mb-0 cockpit-tabular"><span>{{ $deliveredBookingsCount }}</span></div>
-          </div>
-          <div class="col-auto"><i class="fas fa-clipboard-check fa-2x text-gray-300" aria-hidden="true"></i></div>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="col-md-6 col-xl-3 mb-4">
-    <div class="card shadow border-start-warning py-2">
-      <div class="card-body">
-        <div class="row align-items-center no-gutters">
-          <div class="col me-2">
-            <div class="text-uppercase text-warning fw-bold text-xs mb-1"><span>Outstanding Invoices</span></div>
-            <div class="text-dark fw-bold h5 mb-0 cockpit-tabular"><span>IDR {{ number_format($unpaidInvoices, 0, ',', '.') }}</span></div>
-          </div>
-          <div class="col-auto"><i class="fas fa-file-invoice-dollar fa-2x text-gray-300" aria-hidden="true"></i></div>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="col-md-6 col-xl-3 mb-4">
-    <div class="card shadow border-start-info py-2">
-      <div class="card-body">
-        <div class="row align-items-center no-gutters">
-          <div class="col me-2">
-            <div class="text-uppercase text-info fw-bold text-xs mb-1"><span>Account Tier</span></div>
-            <div class="text-dark fw-bold h6 mb-0">
-              <span class="badge @if($user->isCorporate()) bg-primary text-white @else bg-secondary text-white @endif">{{ $user->user_type }}</span>
+    <div class="flex min-w-0 min-h-0 flex-1 flex-col gap-3">
+        <section aria-label="{{ __('Credit Wallet') }}" class="fc-glass-panel flex shrink-0 flex-wrap items-center justify-between gap-2.5 px-4 py-2">
+            <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+                <span class="inline-flex size-7 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700">
+                    <x-icon name="shield" :size="15" />
+                </span>
+                <span class="text-xs font-semibold text-ink-secondary">{{ __('Credit Wallet') }}:</span>
+                <strong data-wallet-balance class="font-mono text-sm font-bold text-emerald-700 tabular-nums">{{ $wallet['formatted'] }}</strong>
+                @if($latestWalletEntry)
+                    <span class="hidden sm:inline text-xs text-ink-muted truncate">
+                        ({{ __((string) $latestWalletEntry->description) }}: {{ (float) $latestWalletEntry->amount_idr >= 0 ? '+' : '-' }}{{ $fx->convertFromIdr(abs((float) $latestWalletEntry->amount_idr), $activeCurrency)['formatted'] }})
+                    </span>
+                @endif
             </div>
-          </div>
-          <div class="col-auto"><i class="fas fa-shield-alt fa-2x text-gray-300" aria-hidden="true"></i></div>
+            <div class="flex items-center gap-2 shrink-0">
+                <button
+                    type="button"
+                    onclick="document.getElementById('dashboardWalletModal')?.showModal()"
+                    class="fc-dashboard-pill-btn cursor-pointer"
+                >
+                    {{ __('Wallet History') }} ({{ $walletLedger->count() }})
+                </button>
+                <a href="{{ route('customer.invoices.index', ['wallet' => 1]) }}#credit-wallet" class="fc-dashboard-link">
+                    {{ __('View in Invoices') }}
+                </a>
+            </div>
+        </section>
+
+        <div data-customer-cockpit class="grid min-w-0 min-h-0 flex-1 grid-cols-1 gap-3 lg:grid-cols-2 lg:grid-rows-2 lg:overflow-hidden">
+            <x-cockpit-map :minimal="true" map-id="customerCockpitMap" :title="__('dashboard.map')"
+                :payload="$mapPayload" :refresh-url="route('customer.dashboard.map', [], false)"
+                class="min-h-0" height-class="h-full! min-h-[18rem]! lg:min-h-0!" />
+            @include('customer.dashboard.partials.kpi-and-traffic')
+            @include('customer.dashboard.partials.consignment-deck')
+            @include('customer.dashboard.partials.ops-and-feed')
         </div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- Asymmetric Workspace: Left Shipment Map | Right AI Summary + Consignments Table -->
-<div class="row g-4 align-items-stretch cockpit-workspace-row mb-4">
-  <div class="col-12 col-xl-6 d-flex">
-    <x-cockpit-map
-      map-id="customerCockpitMap"
-      title="My Consignment Corridor Map"
-      :payload="$mapPayload"
-      :refresh-url="route('customer.dashboard.map', [], false)"
-    />
-  </div>
-
-  <div class="col-12 col-xl-6 d-flex flex-column gap-4">
-    <div class="cockpit-ai-slot">
-      @livewire('ai-insight-card', ['role' => 'customer', 'pageContext' => $pageContext])
     </div>
 
-    <div class="card cockpit-table-card flex-grow-1 mb-0">
-      <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <h6 class="text-primary m-0 fw-bold">Recent Consignments &amp; Waybills</h6>
-        <a href="{{ route('customer.bookings.index') }}" class="btn btn-sm btn-outline-primary cockpit-touch-btn">View All</a>
-      </div>
-      <div class="card-body p-0">
-        <div class="table-responsive">
-          <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-              <tr>
-                <th>Waybill &amp; Cargo</th>
-                <th>Route</th>
-                <th>Status</th>
-                <th class="text-end">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              @forelse($recentBookings as $b)
-                @php
-                  $cBadge = match ($b->cargo_status) {
-                    'DELIVERED' => 'bg-success text-white',
-                    'SAILING' => 'bg-info text-dark',
-                    'BOOKED' => 'bg-primary text-white',
-                    'CANCELLED' => 'bg-danger text-white',
-                    default => 'bg-warning text-dark',
-                  };
-                  $targetLayer = in_array($b->cargo_status, ['DELIVERED', 'CANCELLED'], true) ? 'all' : 'active';
-                @endphp
-                <tr>
-                  <td>
-                    <div class="font-monospace fw-bold text-primary">{{ $b->tracking_number }}</div>
-                    <div class="cockpit-subcopy text-break cockpit-tabular">
-                      {{ $b->booking_type }} &bull; {{ $b->total_weight_kg }} kg / {{ $b->total_volume_cbm }} cbm
-                    </div>
-                  </td>
-                  <td>
-                    <div class="fw-semibold text-dark">
-                      {{ $b->route->originPort->id ?? '-' }} &rarr; {{ $b->route->destinationPort->id ?? '-' }}
-                    </div>
-                    <div class="cockpit-subcopy">
-                      {{ $b->route->originPort->city ?? '' }} to {{ $b->route->destinationPort->city ?? '' }}
-                    </div>
-                  </td>
-                  <td>
-                    <span class="badge {{ $cBadge }}">{{ $b->cargo_status }}</span>
-                  </td>
-                  <td class="text-end">
-                    <div class="d-inline-flex gap-1">
-                      <button
-                        type="button"
-                        class="btn btn-sm btn-outline-primary cockpit-touch-btn"
-                        data-cockpit-focus-map="customerCockpitMap"
-                        data-cockpit-layer="{{ $targetLayer }}"
-                        data-cockpit-item-id="{{ $b->id }}"
-                        title="Locate {{ $b->tracking_number }} on map"
-                        aria-label="Locate {{ $b->tracking_number }} on map"
-                      >
-                        <i class="fas fa-crosshairs" aria-hidden="true"></i>
-                      </button>
-                      <a
-                        href="{{ route('customer.tracking.show', $b->id, false) }}"
-                        class="btn btn-sm btn-outline-secondary cockpit-touch-btn"
-                      >
-                        <i class="fas fa-map-marker-alt me-1" aria-hidden="true"></i>Track
-                      </a>
-                    </div>
-                  </td>
-                </tr>
-              @empty
-                <tr>
-                  <td colspan="4" class="text-center py-4 cockpit-subcopy">
-                    No cargo shipments recorded yet. Click <strong>"New Cargo Booking"</strong> above to book your first consignment.
-                  </td>
-                </tr>
-              @endforelse
-            </tbody>
-          </table>
+    <dialog id="dashboardWalletModal" class="fc-modal-panel m-auto w-full max-w-2xl rounded-2xl p-0 backdrop:bg-slate-900/50" aria-labelledby="dashboardWalletModalTitle">
+        <div class="flex items-center justify-between gap-3 border-b border-border-subtle px-5 py-3.5">
+            <div class="flex items-center gap-2.5">
+                <span class="inline-flex size-8 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700">
+                    <x-icon name="shield" :size="16" />
+                </span>
+                <div>
+                    <h3 id="dashboardWalletModalTitle" class="font-display text-base font-semibold text-ink-primary">{{ __('Credit Wallet Ledger History') }}</h3>
+                    <p class="text-xs text-ink-muted">{{ __('Available balance:') }} <strong class="font-mono text-emerald-700 tabular-nums">{{ $wallet['formatted'] }}</strong></p>
+                </div>
+            </div>
+            <button type="button" onclick="this.closest('dialog')?.close()" aria-label="{{ __('Close') }}" class="inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer">
+                <x-icon name="close" :size="16" />
+            </button>
         </div>
-      </div>
-    </div>
-  </div>
-</div>
+        <div class="max-h-[60vh] overflow-y-auto p-5">
+            @if($walletLedger->isEmpty())
+                <x-ui.empty-state icon="shield" :title="__('No credit wallet entries yet')" :description="__('Refund credits and checkout wallet deductions will appear here.')" />
+            @else
+                <x-ui.table dense card-mobile>
+                    <x-slot:head>
+                        <tr>
+                            <th>{{ __('Date') }}</th>
+                            <th>{{ __('Type') }}</th>
+                            <th>{{ __('Description') }}</th>
+                            <th class="text-right">{{ __('Amount') }}</th>
+                            <th class="text-right">{{ __('Balance After') }}</th>
+                        </tr>
+                    </x-slot:head>
+                    @foreach($walletLedger as $entry)
+                        @php($isPositive = (float) $entry->amount_idr >= 0)
+                        <tr>
+                            <td data-label="{{ __('Date') }}" class="font-mono text-xs text-ink-muted tabular-nums whitespace-nowrap">{{ $tz->format($entry->created_at, $user, 'd M Y, H:i') }}</td>
+                            <td data-label="{{ __('Type') }}"><x-ui.badge :tone="$isPositive ? 'emerald' : 'amber'" size="xs">{{ __(str_replace('_', ' ', (string) $entry->entry_type)) }}</x-ui.badge></td>
+                            <td data-label="{{ __('Description') }}" class="text-xs text-ink-secondary">{{ __((string) $entry->description) }}</td>
+                            <td data-label="{{ __('Amount') }}" class="text-right font-mono text-xs font-semibold tabular-nums whitespace-nowrap {{ $isPositive ? 'text-emerald-700' : 'text-rose-700' }}">
+                                {{ $isPositive ? '+' : '-' }} {{ $fx->convertFromIdr(abs((float) $entry->amount_idr), $activeCurrency)['formatted'] }}
+                            </td>
+                            <td data-label="{{ __('Balance After') }}" class="text-right font-mono text-xs text-ink-primary tabular-nums whitespace-nowrap">
+                                {{ $fx->convertFromIdr((float) $entry->balance_after_idr, $activeCurrency)['formatted'] }}
+                            </td>
+                        </tr>
+                    @endforeach
+                </x-ui.table>
+            @endif
+        </div>
+    </dialog>
 @endsection
-

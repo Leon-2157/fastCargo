@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Tabel operasional: operator profiles, booking, items, manifest, tracking, incident, epod, telemetry
+// Operational tables: operator profiles, bookings, items, manifests, tracking, incidents, ePOD, telemetry.
 return new class extends Migration
 {
     public function up(): void

@@ -2,7 +2,6 @@
 
 namespace App\Modules\Operator\Controllers\Auth;
 
-use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Services\PasswordResetService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -33,26 +32,19 @@ class ResetPasswordController extends Controller
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        /** @var User|null $user */
-        $user = User::where('email', $validated['email'])->first();
-
-        // Enforce operator portal role isolation
-        if (! $user || $user->user_type !== 'OPERATOR_USER') {
-            return back()->withErrors(['email' => 'Unable to locate an authorized terminal operator account with this email address.'])->withInput();
-        }
-
         $result = PasswordResetService::resetPassword(
             $validated['email'],
             $validated['token'],
             $validated['password'],
-            $request->ip()
+            $request->ip(),
+            'operator',
         );
 
         if (! $result['success']) {
-            return back()->withErrors(['email' => $result['message']])->withInput();
+            return back()->withErrors(['email' => __($result['message'])])->onlyInput('email');
         }
 
         return redirect()->route('operator.login')
-            ->with('status', $result['message'].' Two-Factor Authentication (2FA) will be verified upon sign in.');
+            ->with('status', __($result['message']));
     }
 }

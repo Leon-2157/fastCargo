@@ -4,17 +4,18 @@ namespace App\Modules\Admin\Controllers;
 
 use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Services\AuditLogService;
+use App\Modules\Shared\Services\UserTimezoneService;
 use App\Modules\Shared\WhatsApp\WaGatewayClient;
 use BaconQrCode\Renderer\Image\SvgImageBackEnd;
 use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
-use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\Cache;
 
 class WaGatewayController extends Controller
 {
@@ -22,7 +23,7 @@ class WaGatewayController extends Controller
 
     public function status(): JsonResponse
     {
-        $snapshot = $this->resolveGatewaySnapshot();
+        $snapshot = self::resolveSnapshot($this->waClient);
         $gatewayStatus = $snapshot['gatewayStatus'];
 
         return response()->json([
@@ -33,7 +34,8 @@ class WaGatewayController extends Controller
             'user' => $gatewayStatus['user'] ?? null,
             'qr_svg' => $snapshot['qrSvg'],
             'qr_available' => $snapshot['qrSvg'] !== null,
-            'paired_at' => $snapshot['pairedAt'] ?? 'Awaiting scan',
+            'last_seen' => $snapshot['lastSeen'],
+            'paired_at' => $snapshot['pairedAt'] ?? __('Awaiting scan'),
             'error' => $gatewayStatus['error'] ?? null,
         ])->header('Cache-Control', 'no-store');
     }
@@ -44,11 +46,11 @@ class WaGatewayController extends Controller
         if ($qrPayload === null) {
             return response()->json([
                 'available' => false,
-                'message' => 'Pairing QR is currently unavailable from waG. Check gateway dashboard or session status.',
+                'message' => __('Pairing QR is currently unavailable from waG. Check gateway dashboard or session status.'),
             ], 404);
         }
 
-        return response($this->renderQrSvg($qrPayload, 250))
+        return response(self::renderQrSvg($qrPayload, 250))
             ->header('Content-Type', 'image/svg+xml')
             ->header('Cache-Control', 'no-store');
     }
@@ -56,7 +58,7 @@ class WaGatewayController extends Controller
     public function resetSession(Request $request): RedirectResponse
     {
         if (! $this->waClient->logout()) {
-            return back()->with('error', 'Failed to reset waG session. Verify wa-gateway service health and WAG_SECRET.');
+            return back()->with('error', __('Failed to reset waG session. Verify wa-gateway service health and WAG_SECRET.'));
         }
 
         AdmSystemSetting::updateOrCreate(
@@ -77,10 +79,10 @@ class WaGatewayController extends Controller
             $request
         );
 
-        return back()->with('success', 'WhatsApp gateway session reset. Generating a fresh pairing QR code...');
+        return back()->with('success', __('WhatsApp disconnected. A new pairing code will appear when it is ready.'));
     }
 
-    private function renderQrSvg(string $payload, int $size): string
+    private static function renderQrSvg(string $payload, int $size): string
     {
         $renderer = new ImageRenderer(new RendererStyle($size), new SvgImageBackEnd);
 
@@ -88,11 +90,11 @@ class WaGatewayController extends Controller
     }
 
     /**
-     * @return array{gatewayStatus: array<string, mixed>, isConnected: bool, qrSvg: ?string, pairedAt: string}
+     * @return array{gatewayStatus: array<string, mixed>, isConnected: bool, qrSvg: ?string, gatewayBaseUrl: string, pairedAt: string}
      */
-    private function resolveGatewaySnapshot(): array
+    public static function resolveSnapshot(WaGatewayClient $waClient): array
     {
-        $gatewayStatus = $this->waClient->status();
+        $gatewayStatus = $waClient->status();
         $wagSetting = AdmSystemSetting::where('key', 'wag_connected')->first();
 
         if ($gatewayStatus['reachable']) {
@@ -112,30 +114,36 @@ class WaGatewayController extends Controller
                 AdmSystemSetting::where('key', 'wag_paired_at')->delete();
             }
 
-            AdmSystemSetting::updateOrCreate(
-                ['key' => 'wag_connected'],
-                [
-                    'value' => $nowConnected ? '1' : '0',
-                    'type' => 'boolean',
-                    'description' => 'WhatsApp gateway connection status',
-                ]
-            );
+            if (! $wagSetting || $nowConnected !== $wasConnected) {
+                AdmSystemSetting::updateOrCreate(
+                    ['key' => 'wag_connected'],
+                    [
+                        'value' => $nowConnected ? '1' : '0',
+                        'type' => 'boolean',
+                        'description' => 'WhatsApp gateway connection status',
+                    ]
+                );
+            }
         }
 
-        $isConnected = $gatewayStatus['reachable']
-            ? (bool) ($gatewayStatus['connected'] ?? false)
-            : (bool) ($wagSetting?->value ?? false);
+        $isConnected = $gatewayStatus['reachable'] && ($gatewayStatus['connected'] ?? false);
+        if ($isConnected) {
+            Cache::forever('wag:last_seen', now()->toIso8601String());
+        }
+        $lastSeen = app(UserTimezoneService::class)->format(
+            Cache::get('wag:last_seen'), format: 'd M Y, H:i T'
+        );
 
         $pairedAtRaw = AdmSystemSetting::where('key', 'wag_paired_at')->value('value');
-        $pairedAtFormatted = $pairedAtRaw
-            ? Carbon::parse($pairedAtRaw)->format('d M Y, H:i').' WIB'
-            : ($isConnected && $wagSetting ? $wagSetting->updated_at?->format('d M Y, H:i').' WIB' : 'Awaiting scan');
+        $pairedAtFormatted = app(UserTimezoneService::class)->format(
+            $pairedAtRaw ?? ($isConnected ? $wagSetting?->updated_at : null), format: 'd M Y, H:i T'
+        ) ?: __('Awaiting scan');
 
         $qrSvg = null;
         if (($gatewayStatus['reachable'] ?? false) && ! $isConnected) {
-            $qrPayload = $this->waClient->getQrCode();
+            $qrPayload = $waClient->getQrCode();
             if ($qrPayload !== null) {
-                $qrSvg = $this->renderQrSvg($qrPayload, 120);
+                $qrSvg = self::renderQrSvg($qrPayload, 120);
             }
         }
 
@@ -143,7 +151,9 @@ class WaGatewayController extends Controller
             'gatewayStatus' => $gatewayStatus,
             'isConnected' => $isConnected,
             'qrSvg' => $qrSvg,
+            'gatewayBaseUrl' => (string) config('wagateway.base_url', 'http://wag:8080'),
             'pairedAt' => $pairedAtFormatted,
+            'lastSeen' => $lastSeen,
         ];
     }
 }

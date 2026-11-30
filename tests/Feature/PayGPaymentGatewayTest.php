@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Modules\Shared\Models\AdmEscrowLedger;
 use App\Modules\Shared\Models\AdmInvoice;
-use App\Modules\Shared\Models\Company;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\Route;
@@ -21,8 +20,6 @@ class PayGPaymentGatewayTest extends TestCase
 
     protected User $customer;
 
-    protected Company $company;
-
     protected OpsCargoBooking $booking;
 
     protected AdmInvoice $invoice;
@@ -30,6 +27,7 @@ class PayGPaymentGatewayTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->configureTestMerchant();
 
         $this->customer = User::create([
             'id' => Str::uuid()->toString(),
@@ -38,15 +36,6 @@ class PayGPaymentGatewayTest extends TestCase
             'password' => bcrypt('password123'),
             'role' => 'CUSTOMER',
             'phone' => '628123456789',
-        ]);
-
-        $this->company = Company::create([
-            'id' => Str::uuid()->toString(),
-            'user_id' => $this->customer->id,
-            'company_name' => 'PT PayG Test Cargo',
-            'company_address' => 'Surabaya, Indonesia',
-            'npwp' => '01.234.567.8-012.000',
-            'nib' => '1234567890123',
         ]);
 
         $origin = Port::firstOrCreate(
@@ -68,7 +57,6 @@ class PayGPaymentGatewayTest extends TestCase
             'id' => Str::uuid()->toString(),
             'tracking_number' => 'RPN-PAYG-'.Str::random(6),
             'shipper_id' => $this->customer->id,
-            'company_id' => $this->company->id,
             'route_id' => $route->id,
             'booking_type' => 'RETAIL_LCL',
             'cargo_type' => 'GENERAL_CARGO',
@@ -82,7 +70,7 @@ class PayGPaymentGatewayTest extends TestCase
         $this->invoice = AdmInvoice::create([
             'id' => Str::uuid()->toString(),
             'invoice_number' => 'INV-PAYG-'.Str::random(6),
-            'company_id' => $this->company->id,
+            'user_id' => $this->customer->id,
             'cargo_booking_id' => $this->booking->id,
             'total_invoice_amount' => 15000000,
             'payment_status' => 'UNPAID',
@@ -114,7 +102,7 @@ class PayGPaymentGatewayTest extends TestCase
         $checkout = $service->generateCheckout($this->invoice, $this->customer);
 
         $result = $service->processSettlement($checkout['transaction_ref'], [
-            'engine' => 'sgpay',
+            'engine' => 'direct_qris',
             'test_run' => true,
         ]);
 
@@ -148,7 +136,7 @@ class PayGPaymentGatewayTest extends TestCase
         ];
 
         $content = json_encode($payload);
-        $secret = config('payg.secret', 'fastcargo-payg-secret-2026');
+        $secret = config('payg.secret');
         $signature = hash_hmac('sha256', $content, $secret);
 
         $response = $this->call(
@@ -240,7 +228,7 @@ class PayGPaymentGatewayTest extends TestCase
         ];
 
         $content = json_encode($payload);
-        $secret = config('payg.secret', 'fastcargo-payg-secret-2026');
+        $secret = config('payg.secret');
         $validSignature = hash_hmac('sha256', $content, $secret);
 
         // Tamper 1 character in payload content
@@ -274,7 +262,7 @@ class PayGPaymentGatewayTest extends TestCase
         ];
 
         $content = json_encode($payload);
-        $secret = config('payg.secret', 'fastcargo-payg-secret-2026');
+        $secret = config('payg.secret');
         $signature = hash_hmac('sha256', $content, $secret);
 
         $response = $this->call(
@@ -308,7 +296,7 @@ class PayGPaymentGatewayTest extends TestCase
         ];
 
         $content = json_encode($payload);
-        $secret = config('payg.secret', 'fastcargo-payg-secret-2026');
+        $secret = config('payg.secret');
         $signature = hash_hmac('sha256', $content, $secret);
 
         $response = $this->call(
@@ -352,7 +340,7 @@ class PayGPaymentGatewayTest extends TestCase
         ];
 
         $content = json_encode($payload);
-        $secret = config('payg.secret', 'fastcargo-payg-secret-2026');
+        $secret = config('payg.secret');
         $signature = hash_hmac('sha256', $content, $secret);
 
         $response = $this->call(
@@ -386,7 +374,7 @@ class PayGPaymentGatewayTest extends TestCase
         ];
 
         $content = json_encode($payload);
-        $secret = config('payg.secret', 'fastcargo-payg-secret-2026');
+        $secret = config('payg.secret');
         $signature = hash_hmac('sha256', $content, $secret);
 
         $response = $this->call(
@@ -403,23 +391,6 @@ class PayGPaymentGatewayTest extends TestCase
         );
 
         $response->assertStatus(404);
-    }
-
-    public function test_simulator_settlement_supports_failed_scenario(): void
-    {
-        $service = app(PayGPaymentGatewayService::class);
-        $checkout = $service->generateCheckout($this->invoice, $this->customer);
-
-        $result = $service->simulateSettlement($checkout['transaction_ref'], 'FAILED');
-        $this->assertTrue($result['success']);
-
-        $this->assertDatabaseHas('payment_transactions', [
-            'transaction_ref' => $checkout['transaction_ref'],
-            'payment_status' => 'FAILED',
-        ]);
-
-        $this->invoice->refresh();
-        $this->assertEquals('UNPAID', $this->invoice->payment_status);
     }
 
     public function test_admin_settings_can_update_payg_configuration(): void
@@ -441,11 +412,10 @@ class PayGPaymentGatewayTest extends TestCase
         $validStaticQris = '00020101021126610014COM.GO-JEK.WWW01189360091400001234560210GOPAY123450303UMI51440014ID.CO.QRIS.WWW0215ID10200300400500303UMI5204541153033605802ID5914TOKO MAJU JAYA6015JAKARTA SELATAN6105121906304822D';
 
         $response = $this->actingAs($admin, 'admin')
-            ->withSession(['admin_two_factor_verified' => true])
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->put('http://admin.fastcargo.local/settings', [
-                'payg_active_mode' => 'sgpay',
-                'payg_sgpay_static_qr' => $validStaticQris,
+                'payg_active_mode' => 'direct_qris',
+                'payg_qris_static_payload' => $validStaticQris,
             ]);
 
         $response->assertSessionHasNoErrors();
@@ -453,10 +423,10 @@ class PayGPaymentGatewayTest extends TestCase
 
         $this->assertDatabaseHas('adm_system_settings', [
             'key' => 'payg_active_mode',
-            'value' => 'sgpay',
+            'value' => 'direct_qris',
         ]);
         $this->assertDatabaseHas('adm_system_settings', [
-            'key' => 'payg_sgpay_static_qr',
+            'key' => 'payg_qris_static_payload',
             'value' => $validStaticQris,
         ]);
     }
@@ -470,7 +440,7 @@ class PayGPaymentGatewayTest extends TestCase
         $this->assertEquals('3699', $crc);
     }
 
-    public function test_payg_standalone_fallback_for_sgpay_when_daemon_unreachable(): void
+    public function test_payg_standalone_fallback_for_direct_qris_when_daemon_unreachable(): void
     {
         // Mock daemon failure by setting unreachable service URL
         config(['payg.service_url' => 'http://unreachable-daemon-host.invalid:9999']);
@@ -478,12 +448,12 @@ class PayGPaymentGatewayTest extends TestCase
 
         $service = app(PayGPaymentGatewayService::class);
 
-        $sgpayResult = $service->generateCheckout($this->invoice, $this->customer, ['engine' => 'sgpay']);
-        $this->assertEquals('sgpay', $sgpayResult['engine']);
-        $this->assertGreaterThan(0, $sgpayResult['unique_code']);
-        $this->assertLessThanOrEqual(999, $sgpayResult['unique_code']);
-        $this->assertEquals($sgpayResult['amount'] + $sgpayResult['unique_code'], $sgpayResult['payable_amount']);
-        $this->assertNotEmpty($sgpayResult['qr_string']);
-        $this->assertNotEmpty($sgpayResult['qr_svg']);
+        $directQrisResult = $service->generateCheckout($this->invoice, $this->customer, ['engine' => 'direct_qris']);
+        $this->assertEquals('direct_qris', $directQrisResult['engine']);
+        $this->assertGreaterThan(0, $directQrisResult['unique_code']);
+        $this->assertLessThanOrEqual(999, $directQrisResult['unique_code']);
+        $this->assertEquals($directQrisResult['amount'] + $directQrisResult['unique_code'], $directQrisResult['payable_amount']);
+        $this->assertNotEmpty($directQrisResult['qr_string']);
+        $this->assertNotEmpty($directQrisResult['qr_svg']);
     }
 }

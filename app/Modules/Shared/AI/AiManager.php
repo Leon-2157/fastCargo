@@ -3,19 +3,13 @@
 namespace App\Modules\Shared\AI;
 
 use App\Modules\Shared\AI\Contracts\AiProviderInterface;
-use App\Modules\Shared\AI\Providers\CustomAiProvider;
-use App\Modules\Shared\AI\Providers\GeminiProvider;
-use App\Modules\Shared\Models\AdmSystemSetting;
+use App\Modules\Shared\AI\Providers\NativeRestLlmProvider;
+use App\Modules\Shared\AI\Providers\OpenAiCompatibleProvider;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use InvalidArgumentException;
 use Throwable;
 
-/**
- * Resolve AI provider aktif dari adm_system_settings atau config.
- * Mendukung switching runtime via Admin UI serta fallback otomatis ke Gemini.
- */
+// Resolve active AI providers from system settings with runtime switching and REST LLM fallback.
 class AiManager
 {
     private static ?AiProviderInterface $instance = null;
@@ -29,12 +23,29 @@ class AiManager
         $providerName = static::activeProviderKey();
 
         static::$instance = match ($providerName) {
-            'custom' => new CustomAiProvider,
-            'gemini' => new GeminiProvider,
-            default => throw new InvalidArgumentException("Unknown AI provider: {$providerName}"),
+            'rest_llm', 'gemini' => new NativeRestLlmProvider,
+            default => new OpenAiCompatibleProvider,
         };
 
         return static::$instance;
+    }
+
+    public static function providerIsConfigured(string $provider): bool
+    {
+        if (in_array($provider, ['rest_llm', 'gemini'], true)) {
+            $key = self::settingValue('rest_llm_api_key', self::settingValue('gemini_api_key',
+                (string) config('ai.providers.rest_llm.api_key', config('ai.providers.gemini.api_key', ''))));
+            $model = self::settingValue('rest_llm_model', self::settingValue('gemini_model',
+                (string) config('ai.providers.rest_llm.model', config('ai.providers.gemini.model', ''))));
+
+            return filled($key) && filled($model);
+        }
+
+        $url = self::settingValue('custom_ai_base_url', (string) config('ai.providers.custom.base_url', ''));
+
+        return filled(self::settingValue('custom_ai_api_key', (string) config('ai.providers.custom.api_key', '')))
+            && filter_var($url, FILTER_VALIDATE_URL) !== false
+            && filled(self::settingValue('custom_ai_model', (string) config('ai.providers.custom.model', '')));
     }
 
     public static function forWhatsApp(): ?AiProviderInterface
@@ -42,6 +53,20 @@ class AiManager
         $setting = trim(static::settingValue('wa_ai_provider', 'default'));
 
         return static::resolveChannelProvider($setting);
+    }
+
+    public static function chatForWhatsApp(string $prompt, array $context, string $systemPrompt): ?string
+    {
+        $provider = static::forWhatsApp();
+        try {
+            return $provider?->chat($prompt, $context, $systemPrompt);
+        } catch (Throwable $error) {
+            if ($provider instanceof OpenAiCompatibleProvider && static::canFallbackToGemini()) {
+                return __('Answered by Gemini API (fallback)')."\n".(new NativeRestLlmProvider)->chat($prompt, $context, $systemPrompt);
+            }
+
+            throw $error;
+        }
     }
 
     public static function forEmail(): ?AiProviderInterface
@@ -56,7 +81,7 @@ class AiManager
         $trimmed = trim($setting);
         $lower = strtolower($trimmed);
 
-        if ($lower === '' || $lower === 'disabled') {
+        if (! config('ai.enabled') || $lower === '' || $lower === 'disabled') {
             return null;
         }
 
@@ -69,11 +94,11 @@ class AiManager
             $engine = trim($engine);
             $model = trim($model);
 
-            if ($engine === 'google_gemini_api') {
-                return new GeminiProvider(model: $model);
+            if (in_array($engine, ['native_rest_llm', 'rest_llm', 'google_gemini_api', 'gemini'], true)) {
+                return new NativeRestLlmProvider(model: $model);
             }
 
-            if ($engine === 'openai_compatible' || $engine === '9router' || $engine === 'custom_ai') {
+            if (in_array($engine, ['openai_compatible', 'custom_ai', 'custom'], true)) {
                 $registry = static::getAiModelsRegistry();
                 $models = $registry['openai_compatible'] ?? [];
                 $entry = collect($models)->firstWhere('model', $model);
@@ -84,7 +109,7 @@ class AiManager
                     : (isset($entry['output_tokens']) ? (int) $entry['output_tokens'] : null);
                 $maxOutputTokens = isset($entry['output_tokens']) ? (int) $entry['output_tokens'] : null;
 
-                return new CustomAiProvider(
+                return new OpenAiCompatibleProvider(
                     model: $model,
                     maxTokens: $maxTokens,
                     maxCompletionTokens: $maxCompletionTokens,
@@ -94,8 +119,8 @@ class AiManager
         }
 
         return match ($lower) {
-            'gemini' => new GeminiProvider,
-            'custom' => new CustomAiProvider,
+            'rest_llm', 'native_rest_llm', 'gemini', 'google_gemini_api' => new NativeRestLlmProvider,
+            'custom', 'openai_compatible', 'custom_ai' => new OpenAiCompatibleProvider,
             default => static::provider(),
         };
     }
@@ -112,38 +137,43 @@ class AiManager
 
     public static function activeProviderKey(): string
     {
-        $key = static::settingValue('ai_provider', (string) config('ai.default', 'custom'));
+        $default = (string) config('ai.default', 'custom');
+        $key = strtolower(trim(app()->isProduction() ? $default : static::settingValue('ai_provider', $default)));
 
-        if ($key === '9router' || $key === 'ninerouter') {
-            return 'custom';
+        if (in_array($key, ['rest_llm', 'native_rest_llm', 'gemini', 'google_gemini_api'], true)) {
+            return 'rest_llm';
         }
 
-        return $key;
+        return 'custom';
     }
 
     public static function activeProviderLabel(): string
     {
         $key = static::activeProviderKey();
 
-        if ($key === 'gemini') {
-            $model = static::settingValue('gemini_model', (string) config('ai.providers.gemini.model', 'gemini-flash-lite-latest'));
+        if ($key === 'rest_llm') {
+            $providerName = static::settingValue('rest_llm_provider_name', (string) config('ai.providers.rest_llm.name', 'Primary REST LLM'));
+            $defaultModel = (string) config('ai.providers.rest_llm.model', config('ai.providers.gemini.model', 'gemini-flash-lite-latest'));
+            $model = static::settingValue('rest_llm_model', static::settingValue('gemini_model', $defaultModel));
 
-            return "Gemini / {$model}";
+            return "{$providerName} / {$model}";
         }
 
         $providerName = static::settingValue('custom_ai_provider_name', (string) config('ai.providers.custom.name', 'Custom AI'));
-        $model = static::settingValue('custom_ai_model', (string) config('ai.providers.custom.model', 'ag/gemini-3.8-flash-low'));
+        $model = static::settingValue('custom_ai_model', (string) config('ai.providers.custom.model', '') ?: 'default-model');
 
         return "{$providerName} / {$model}";
     }
 
     /**
-     * Jalankan chat melalui provider aktif, dengan fallback ke Gemini bila provider custom gagal dan Gemini key tersedia.
+     * Execute chat via the active provider and fall back to NativeRestLlmProvider if custom fails.
      *
      * @param  array<string, mixed>  $context
      */
     public static function chat(string $prompt, array $context = [], string $systemPrompt = ''): string
     {
+        throw_unless(config('ai.enabled'), \RuntimeException::class, 'AI providers are disabled.');
+
         $primaryKey = static::activeProviderKey();
 
         try {
@@ -156,9 +186,9 @@ class AiManager
 
             if ($primaryKey === 'custom' && static::canFallbackToGemini()) {
                 try {
-                    return (new GeminiProvider)->chat($prompt, $context, $systemPrompt);
+                    return __('Answered by Gemini API (fallback)')."\n".(new NativeRestLlmProvider)->chat($prompt, $context, $systemPrompt);
                 } catch (Throwable $fallbackError) {
-                    Log::error('Fallback Gemini chat also failed', [
+                    Log::error('Fallback REST LLM chat also failed', [
                         'error' => $fallbackError->getMessage(),
                     ]);
                 }
@@ -169,12 +199,14 @@ class AiManager
     }
 
     /**
-     * Buat ringkasan data operasional/dashboard via provider aktif + fallback opsional.
+     * Summarize operational data via the active provider with optional REST LLM fallback.
      *
      * @param  array<string, mixed>  $data
      */
     public static function summarize(array $data, string $context = ''): string
     {
+        throw_unless(config('ai.enabled'), \RuntimeException::class, 'AI providers are disabled.');
+
         $primaryKey = static::activeProviderKey();
 
         try {
@@ -187,9 +219,9 @@ class AiManager
 
             if ($primaryKey === 'custom' && static::canFallbackToGemini()) {
                 try {
-                    return (new GeminiProvider)->summarize($data, $context);
+                    return __('Answered by Gemini API (fallback)')."\n".(new NativeRestLlmProvider)->summarize($data, $context);
                 } catch (Throwable $fallbackError) {
-                    Log::error('Fallback Gemini summarize also failed', [
+                    Log::error('Fallback REST LLM summarize also failed', [
                         'error' => $fallbackError->getMessage(),
                     ]);
                 }
@@ -199,108 +231,33 @@ class AiManager
         }
     }
 
-    /**
-     * Resolve localhost/127.0.0.1 to host.containers.internal/host.docker.internal
-     * when running inside a containerized environment (Docker/Podman).
-     */
     public static function resolveNetworkUrl(string $url): string
     {
-        $parsed = parse_url($url);
-        $host = $parsed['host'] ?? '';
-
-        if (in_array(strtolower($host), ['localhost', '127.0.0.1'], true) && (file_exists('/run/.containerenv') || file_exists('/.dockerenv'))) {
-            $containerHost = 'host.containers.internal';
-            if (gethostbyname($containerHost) === $containerHost) {
-                $containerHost = 'host.docker.internal';
-            }
-            if (gethostbyname($containerHost) !== $containerHost) {
-                $scheme = $parsed['scheme'] ?? 'http';
-                $port = isset($parsed['port']) ? ":{$parsed['port']}" : '';
-                $path = $parsed['path'] ?? '';
-                $query = isset($parsed['query']) ? "?{$parsed['query']}" : '';
-
-                return "{$scheme}://{$containerHost}{$port}{$path}{$query}";
-            }
-        }
-
-        return $url;
+        return AiModelRegistry::resolveNetworkUrl($url);
     }
 
-    /**
-     * Ambil nilai setting dari adm_system_settings (prioritas) atau fallback default config.
-     */
     public static function settingValue(string $key, string $default = ''): string
     {
-        $settings = static::runtimeSettings();
-        $value = $settings[$key] ?? null;
-
-        if (is_string($value) && trim($value) !== '') {
-            return trim($value);
-        }
-
-        return $default;
+        return AiModelRegistry::settingValue($key, $default);
     }
 
     /**
-     * Ambil registry model AI dari database atau inisialisasi default jika belum ada.
-     *
-     * @return array{google_gemini_api: list<array{model: string, completion_tokens: int, output_tokens: int, max_tokens: int}>, openai_compatible: list<array{model: string, completion_tokens: int, output_tokens: int, max_tokens: int}>}
+     * @return array{native_rest_llm: list<array{model: string, completion_tokens: int, output_tokens: int, max_tokens: int}>, openai_compatible: list<array{model: string, completion_tokens: int, output_tokens: int, max_tokens: int}>}
      */
     public static function getAiModelsRegistry(): array
     {
-        try {
-            $raw = AdmSystemSetting::get('ai_models_registry');
-            if (is_string($raw) && trim($raw) !== '') {
-                $decoded = json_decode($raw, true);
-                if (is_array($decoded) && isset($decoded['google_gemini_api']) && isset($decoded['openai_compatible'])) {
-                    return $decoded;
-                }
-            }
-        } catch (Throwable) {
-        }
-
-        $default = [
-            'google_gemini_api' => [
-                [
-                    'model' => static::settingValue('gemini_model', 'gemini-flash-lite-latest'),
-                    'completion_tokens' => 4096,
-                    'output_tokens' => 2048,
-                    'max_tokens' => 8192,
-                ],
-            ],
-            'openai_compatible' => [
-                [
-                    'model' => static::settingValue('custom_ai_model', 'ag/gemini-3.8-flash-low'),
-                    'completion_tokens' => 4096,
-                    'output_tokens' => 2048,
-                    'max_tokens' => 8192,
-                ],
-            ],
-        ];
-
-        try {
-            static::saveAiModelsRegistry($default);
-        } catch (Throwable) {
-        }
-
-        return $default;
+        return AiModelRegistry::getAiModelsRegistry();
     }
 
     /**
-     * Simpan registry model AI ke adm_system_settings.
-     *
      * @param  array<string, mixed>  $registry
      */
     public static function saveAiModelsRegistry(array $registry): void
     {
-        AdmSystemSetting::set('ai_models_registry', json_encode($registry), 'json', 'AI models registry');
-        Cache::forget('ai_models_registry');
-        static::reset();
+        AiModelRegistry::saveAiModelsRegistry($registry);
     }
 
-    /**
-     * Reset singleton instance dan cache AI setelah admin mengganti konfigurasi.
-     */
+    // Clear cached singleton and settings after administrative updates.
     public static function reset(): void
     {
         static::$instance = null;
@@ -310,46 +267,21 @@ class AiManager
     }
 
     /**
-     * Ekstrak riwayat percakapan terakhir (maks 6 pesan) untuk multi-turn prompt.
-     *
      * @param  array<string, mixed>  $context
      * @return list<array{role: string, content: string}>
      */
     public static function extractHistory(array $context): array
     {
-        $raw = $context['history'] ?? [];
-        if (! is_array($raw)) {
-            return [];
-        }
-
-        $turns = [];
-        foreach (array_slice($raw, -6) as $item) {
-            if (! is_array($item)) {
-                continue;
-            }
-
-            $role = ($item['role'] ?? '') === 'assistant' ? 'assistant' : 'user';
-            $content = trim((string) ($item['content'] ?? ''));
-
-            if ($content !== '') {
-                $turns[] = ['role' => $role, 'content' => $content];
-            }
-        }
-
-        return $turns;
+        return AiModelRegistry::extractHistory($context);
     }
 
     /**
-     * Hapus kunci history sebelum context diserialisasi ke JSON.
-     *
      * @param  array<string, mixed>  $context
      * @return array<string, mixed>
      */
     public static function stripHistory(array $context): array
     {
-        unset($context['history']);
-
-        return $context;
+        return AiModelRegistry::stripHistory($context);
     }
 
     public static function canFallbackToGemini(): bool
@@ -358,38 +290,9 @@ class AiManager
             return false;
         }
 
-        $geminiKey = static::settingValue('gemini_api_key', (string) config('ai.providers.gemini.api_key', ''));
+        $defaultKey = (string) config('ai.providers.rest_llm.api_key', config('ai.providers.gemini.api_key', ''));
+        $restLlmKey = static::settingValue('rest_llm_api_key', static::settingValue('gemini_api_key', $defaultKey));
 
-        return $geminiKey !== '';
-    }
-
-    /**
-     * @return array<string, string|null>
-     */
-    private static function runtimeSettings(): array
-    {
-        try {
-            return Cache::remember('ai_runtime_settings', 60, function (): array {
-                return DB::table('adm_system_settings')
-                    ->whereIn('key', [
-                        'ai_provider',
-                        'wa_ai_provider',
-                        'mail_ai_provider',
-                        'custom_ai_provider_name',
-                        'custom_ai_base_url',
-                        'custom_ai_api_key',
-                        'custom_ai_model',
-                        'custom_ai_max_completion_tokens',
-                        'custom_ai_max_output_tokens',
-                        'custom_ai_max_tokens',
-                        'gemini_api_key',
-                        'gemini_model',
-                    ])
-                    ->pluck('value', 'key')
-                    ->all();
-            });
-        } catch (Throwable) {
-            return [];
-        }
+        return $restLlmKey !== '';
     }
 }

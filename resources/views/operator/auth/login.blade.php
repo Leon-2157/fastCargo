@@ -1,77 +1,152 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
-  <title>Operator Terminal Login — FastCargo Enterprise</title>
-  <link rel="stylesheet" href="/assets/dashboard/bootstrap/css/bootstrap.min.css">
-  <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.12.0/css/all.css">
-  <link rel="stylesheet" href="/assets/dashboard/css/styles.min.css?v=2">
-</head>
-<body class="bg-gradient-primary" style="background: linear-gradient(135deg, #090e17 0%, #111827 100%);">
-<div class="container">
-  <div class="row justify-content-center">
-    <div class="col-md-8 col-lg-6 col-xl-5">
-      <div class="card shadow-lg my-5 border-0 rounded-4 overflow-hidden" style="background: #ffffff;">
-        <div class="card-body p-4 p-md-5">
-          <div class="text-center mb-4">
-            <div class="mb-2 text-warning">
-              <i class="fas fa-network-wired fa-3x"></i>
-            </div>
-            <h4 class="text-dark fw-bold mb-1">Operator Hub Gateway</h4>
-            <span class="text-muted small">Restricted VPN Access Terminal &amp; Field Station</span>
-          </div>
+@extends('layouts.auth')
 
-          <div class="alert alert-warning bg-warning bg-opacity-10 border-warning border-opacity-25 small mb-3 text-dark">
-            <i class="fas fa-lock me-1"></i> Access monitored via WireGuard / VPN network signature.
-          </div>
+@section('title', __('Operator Terminal Login | FastCargo Enterprise'))
 
-          @if(session('status'))
-            <div class="alert alert-success small mb-3">{{ session('status') }}</div>
-          @endif
+@section('content')
+<div class="w-full max-w-md mx-auto">
+  <section class="rounded-3xl border border-white/[0.08] bg-[#0D0F13] shadow-[0_24px_60px_-15px_rgba(0,0,0,0.85)] overflow-hidden">
+    <div class="p-6 sm:p-8">
+      <div class="flex items-center justify-center gap-2.5 mb-5">
+        <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.10] bg-[#15181E] text-[#A1A7B3]">
+          <svg xmlns="http://www.w3.org/2000/svg" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="4 17 10 11 4 5"/>
+            <line x1="12" x2="20" y1="19" y2="19"/>
+          </svg>
+        </span>
+        <span class="inline-flex items-center rounded-md border border-white/[0.08] bg-[#15181E] px-2.5 py-1 text-[11px] font-mono font-semibold uppercase tracking-[0.14em] text-[#A1A7B3]">
+          {{ __('Operator Terminal') }}
+        </span>
+      </div>
 
-          @if($errors->any())
-            <div class="alert alert-danger small mb-3">
-              <ul class="mb-0 ps-3">
-                @foreach($errors->all() as $err)
-                  <li>{{ $err }}</li>
-                @endforeach
-              </ul>
-            </div>
-          @endif
+      <div class="text-center mb-5">
+        <h1 class="font-display text-2xl sm:text-[26px] font-bold tracking-tight text-[#F3F4F6]">
+          {{ __('Operator Hub Gateway') }}
+        </h1>
+        <p class="mt-2 text-sm text-[#A1A7B3] leading-relaxed">
+          {{ __('Sign in to manage station dispatches, handovers, and live fleet telemetry.') }}
+        </p>
+      </div>
 
-          <form action="{{ route('operator.login', [], false) }}" method="POST" class="user">
-            @csrf
-            <div class="mb-3">
-              <label class="form-label small text-muted" for="email">Operator Email / Work Identifier</label>
-              <input class="form-control form-control-user" type="email" id="email" name="email" value="{{ old('email') }}" placeholder="operator@fastcargo.com" autocomplete="email" required autofocus>
-            </div>
-            <div class="mb-3">
-              <label class="form-label small text-muted" for="password">Password</label>
-              <input class="form-control form-control-user" type="password" id="password" name="password" placeholder="••••••••" autocomplete="current-password" required>
-            </div>
-            <div class="mb-3 d-flex justify-content-between align-items-center">
-              <div class="form-check small">
-                <input class="form-check-input" type="checkbox" name="remember" id="rememberMe">
-                <label class="form-check-label" for="rememberMe">Remember Terminal</label>
-              </div>
-              <a href="{{ route('operator.password.request', [], false) }}" class="small text-warning text-decoration-none fw-semibold">Forgot Password?</a>
-            </div>
+      <div role="status" class="mb-6 flex items-center justify-center gap-2 rounded-xl border border-[#F59E0B]/30 bg-[#F59E0B]/[0.08] px-3.5 py-2.5 text-xs font-medium text-[#FCD34D]">
+        <x-icon name="shield" :size="15" class="shrink-0 text-[#F59E0B]" />
+        <span>{{ __('Access monitored via WireGuard / VPN network signature.') }}</span>
+      </div>
 
-            <button class="btn btn-warning text-dark d-block w-100 btn-user py-2 fw-bold" type="submit">
-              Authenticate Operator
+      @if(session('status'))
+        <div role="status" class="mb-5 flex items-start gap-2.5 rounded-xl border border-[#22C55E]/30 bg-[#22C55E]/10 px-4 py-3 text-sm text-[#86EFAC]">
+          <x-icon name="check" :size="17" class="mt-0.5 shrink-0 text-[#22C55E]" />
+          <div class="min-w-0 flex-1 break-words">{{ session('status') }}</div>
+        </div>
+      @endif
+
+      @if($errors->any())
+        <div role="alert" class="mb-5 flex items-start gap-2.5 rounded-xl border border-[#EF4444]/35 bg-[#EF4444]/10 px-4 py-3 text-sm text-[#FCA5A5]">
+          <x-icon name="alert" :size="17" class="mt-0.5 shrink-0 text-[#EF4444]" />
+          <ul class="min-w-0 flex-1 list-disc pl-4 space-y-1">
+            @foreach($errors->all() as $err)
+              <li>{{ $err }}</li>
+            @endforeach
+          </ul>
+        </div>
+      @endif
+
+      <form action="{{ route('operator.login', [], false) }}" method="POST" class="space-y-4">
+        @csrf
+
+        <div class="min-w-0">
+          <label for="email" class="block text-xs font-medium text-[#A1A7B3] mb-1.5">
+            {{ __('Station Email or Username') }} <span class="text-[#EF4444]" aria-hidden="true">*</span>
+          </label>
+          <input
+            id="email"
+            name="email"
+            type="text"
+            value="{{ old('email') }}"
+            placeholder="{{ __('operator.id@fastcargo.com or station username (on_id)') }}"
+            autocomplete="username"
+            required
+            autofocus
+            class="w-full min-h-[46px] rounded-xl border border-white/[0.08] bg-[#15181E] px-3.5 py-2.5 text-sm text-[#F3F4F6] placeholder:text-[#7C8494] transition focus:outline-none focus:border-[#1A73FF] focus:ring-2 focus:ring-[#1A73FF]/30"
+          >
+        </div>
+
+        <div class="min-w-0">
+          <label for="password" class="block text-xs font-medium text-[#A1A7B3] mb-1.5">
+            {{ __('Password') }} <span class="text-[#EF4444]" aria-hidden="true">*</span>
+          </label>
+          <div class="relative">
+            <input
+              id="password"
+              name="password"
+              type="password"
+              placeholder="{{ __('Enter your password') }}"
+              autocomplete="current-password"
+              required
+              class="w-full min-h-[46px] rounded-xl border border-white/[0.08] bg-[#15181E] pl-3.5 pr-28 py-2.5 text-sm text-[#F3F4F6] placeholder:text-[#7C8494] transition focus:outline-none focus:border-[#1A73FF] focus:ring-2 focus:ring-[#1A73FF]/30"
+            >
+            <button
+              type="button"
+              aria-controls="password"
+              aria-pressed="false"
+              data-password-visibility
+              hidden
+              class="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex min-h-[36px] items-center justify-center rounded-lg px-2.5 text-xs font-medium text-[#A1A7B3] hover:text-[#F3F4F6] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF] cursor-pointer"
+            >
+              {{ __('Show') }}
             </button>
-          </form>
-
-          <hr class="my-4">
-          <div class="text-center text-muted small">
-            Registration is by Invitation Only. Received a link from Admin? Open the link in your email to finalize setup.
           </div>
         </div>
-      </div>
-    </div>
-  </div>
-</div>
-</body>
-</html>
 
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+          <label for="rememberMe" class="inline-flex min-h-[44px] items-center gap-2.5 text-xs font-medium text-[#A1A7B3] cursor-pointer select-none">
+            <input
+              type="checkbox"
+              name="remember"
+              id="rememberMe"
+              class="h-4 w-4 rounded border-white/20 bg-[#15181E] text-[#1A73FF] accent-[#1A73FF] focus:ring-2 focus:ring-[#1A73FF] focus:ring-offset-2 focus:ring-offset-[#0D0F13]"
+            >
+            <span>{{ __('Remember terminal') }}</span>
+          </label>
+
+          <a
+            href="{{ route('operator.password.request', [], false) }}"
+            class="inline-flex min-h-[44px] items-center px-1 text-xs font-semibold text-[#1A73FF] hover:text-[#3B82F6] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF] rounded-md"
+          >
+            {{ __('Forgot password?') }}
+          </a>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full min-h-[48px] mt-1 inline-flex items-center justify-center rounded-full bg-[#1A73FF] hover:bg-[#1461DB] px-5 py-3 text-sm font-semibold text-white shadow-[0_8px_24px_-6px_rgba(26,115,255,0.65)] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D0F13] cursor-pointer"
+        >
+          {{ __('Authenticate Operator') }}
+        </button>
+      </form>
+    </div>
+
+    <div class="border-t border-white/[0.06] bg-[#0B0D10]/70 px-6 py-4">
+      <p class="text-center text-xs text-[#7C8494] leading-relaxed">
+        {{ __('Invitation-only registration. Use the activation link from your administrator.') }}
+      </p>
+    </div>
+  </section>
+</div>
+@endsection
+
+@push('scripts')
+<script>
+  document.querySelectorAll('[data-password-visibility]').forEach((button) => {
+    const input = document.getElementById(button.getAttribute('aria-controls'));
+    if (!input) return;
+
+    button.addEventListener('click', () => {
+      const reveal = input.type === 'password';
+      input.type = reveal ? 'text' : 'password';
+      button.setAttribute('aria-pressed', reveal ? 'true' : 'false');
+      button.textContent = reveal ? @js(__('Hide')) : @js(__('Show'));
+    });
+    button.hidden = false;
+  });
+</script>
+@endpush

@@ -1,40 +1,49 @@
 <?php
 
-use App\Http\Controllers\Api\PaymentWebhookController;
+use App\Modules\Landing\Controllers\DeliveryPreferenceController;
 use App\Modules\Landing\Controllers\TrackingPublicController;
+use App\Modules\Shared\Controllers\CurrencyController;
+use App\Modules\Shared\Controllers\GeoLookupController;
+use App\Modules\Shared\Controllers\LocaleController;
 use Illuminate\Support\Facades\Route;
 
-/*
- * Entry point utama — dispatch ke module routes berdasarkan subdomain.
- * Setiap module punya routes.php sendiri dengan middleware yang sesuai.
- */
+// Locale, currency & offline PWA shell work uniformly across all subdomains.
+Route::post('/locale/{locale}', [LocaleController::class, 'switch'])
+    ->where('locale', 'en|id')
+    ->name('locale.switch');
+Route::post('/currency/{currency}', [CurrencyController::class, 'switch'])
+    ->where('currency', 'IDR|SGD|MYR|THB|USD|idr|sgd|myr|thb|usd')
+    ->name('currency.switch');
+Route::view('/offline', 'offline')->name('offline');
+Route::prefix('geo')->name('geo.')->middleware('throttle:90,1')->group(function (): void {
+    Route::get('/search', [GeoLookupController::class, 'search'])->name('search');
+    Route::get('/reverse', [GeoLookupController::class, 'reverse'])->name('reverse');
+});
 
-$host = request()->getHost();
-
-// Landing page — fastcargo.local atau fastcargo.my.id
+// Each module owns its routes.php and is mounted per subdomain.
 Route::domain(config('app.domains.landing', 'fastcargo.local'))
     ->group(base_path('app/Modules/Landing/routes.php'));
 
-// Public tracking — semua subdomain bisa akses /track/{resi}
-Route::get('/track/{trackingNumber}', [TrackingPublicController::class, 'show'])
-    ->name('tracking.public');
+Route::match(['get', 'post'], '/delivery-preference/{booking}', [DeliveryPreferenceController::class, 'show'])
+    ->middleware(['signed:relative', 'throttle:20,1'])->whereUuid('booking')->name('delivery-preference');
 
-// Customer dashboard — customer.fastcargo.local
+// Public tracking must resolve on every subdomain.
+Route::get('/track/{trackingNumber}', [TrackingPublicController::class, 'show'])
+    ->middleware('throttle:30,1,tracking:')->name('tracking.public');
+Route::get('/track/{trackingNumber}/live', [TrackingPublicController::class, 'liveTelemetry'])
+    ->name('tracking.public.live');
+
 Route::domain(config('app.domains.customer', 'customer.fastcargo.local'))
     ->group(base_path('app/Modules/Customer/routes.php'));
 
-// Operator dashboard — operator.fastcargo.local (VPN enforced via middleware)
+// Operator portal is restricted by the VPN/IP whitelist middleware.
 Route::domain(config('app.domains.operator', 'operator.fastcargo.local'))
     ->middleware(['operator.vpn'])
     ->group(base_path('app/Modules/Operator/routes.php'));
 
-// Admin dashboard — admin.fastcargo.local (private)
 Route::domain(config('app.domains.admin', 'admin.fastcargo.local'))
     ->group(base_path('app/Modules/Admin/routes.php'));
 
-// Internal API — webhook payment & waG callbacks (auth middleware per route group)
+// Internal API for PayG and WA gateway callbacks; auth middleware is applied per route.
 Route::prefix('api/internal')
     ->group(base_path('routes/internal.php'));
-
-// Public external payment webhook (e.g. Dana Snap / QRIS Callback)
-Route::post('/api/webhooks/dana', [PaymentWebhookController::class, 'handle']);

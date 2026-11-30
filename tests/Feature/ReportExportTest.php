@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Modules\Shared\Models\AdmInvoice;
-use App\Modules\Shared\Models\Company;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\Route;
@@ -30,22 +29,12 @@ class ReportExportTest extends TestCase
             'password' => Hash::make('AdminPass123!'),
             'user_type' => 'ADMIN_USER',
             'status' => 'ACTIVE',
-            'two_factor_secret' => encrypt('JBSWY3DPEHPK3PXP'),
-            'two_factor_enabled_at' => now(),
         ]);
-    }
-
-    private function adminSession(): array
-    {
-        return [
-            'admin_two_factor_verified' => true,
-        ];
     }
 
     public function test_admin_can_view_reports_dashboard(): void
     {
-        $response = $this->withSession($this->adminSession())
-            ->actingAs($this->admin, 'admin')
+        $response = $this->actingAs($this->admin, 'admin')
             ->get('http://admin.fastcargo.local/reports');
 
         $response->assertStatus(200);
@@ -62,15 +51,8 @@ class ReportExportTest extends TestCase
             'name' => 'PT Ekspor Sejahtera',
             'email' => 'finance@ekspor.co.id',
             'password' => Hash::make('Secret123!'),
-            'user_type' => 'CORPORATE_USER',
+            'user_type' => 'RETAIL_CUSTOMER',
             'status' => 'ACTIVE',
-        ]);
-
-        $company = Company::create([
-            'id' => fake()->uuid(),
-            'user_id' => $customer->id,
-            'company_name' => 'PT Ekspor Sejahtera',
-            'email' => $customer->email,
         ]);
 
         $origin = Port::create([
@@ -107,7 +89,6 @@ class ReportExportTest extends TestCase
             'id' => fake()->uuid(),
             'tracking_number' => 'FC-SEA-IDMY-998877',
             'shipper_id' => $customer->id,
-            'company_id' => $company->id,
             'route_id' => $route->id,
             'cargo_status' => 'GATE_IN',
             'total_weight_kg' => 500,
@@ -117,7 +98,7 @@ class ReportExportTest extends TestCase
 
         AdmInvoice::create([
             'id' => fake()->uuid(),
-            'company_id' => $company->id,
+            'user_id' => $customer->id,
             'cargo_booking_id' => $booking->id,
             'invoice_number' => 'INV-2026-0001',
             'total_invoice_amount' => 8475000,
@@ -127,8 +108,7 @@ class ReportExportTest extends TestCase
             'paid_at' => now(),
         ]);
 
-        $response = $this->withSession($this->adminSession())
-            ->actingAs($this->admin, 'admin')
+        $response = $this->actingAs($this->admin, 'admin')
             ->get('http://admin.fastcargo.local/reports/export/invoices?preset=this_month');
 
         $response->assertStatus(200);
@@ -157,8 +137,7 @@ class ReportExportTest extends TestCase
     public function test_admin_can_export_manifests_and_escrow_csv(): void
     {
         // Test manifests export
-        $manifestResponse = $this->withSession($this->adminSession())
-            ->actingAs($this->admin, 'admin')
+        $manifestResponse = $this->actingAs($this->admin, 'admin')
             ->get('http://admin.fastcargo.local/reports/export/manifests?preset=all');
 
         $manifestResponse->assertStatus(200);
@@ -171,8 +150,7 @@ class ReportExportTest extends TestCase
         $this->assertStringContainsString('Vessel / Vehicle Name', $manifestCsv);
 
         // Test escrow export
-        $escrowResponse = $this->withSession($this->adminSession())
-            ->actingAs($this->admin, 'admin')
+        $escrowResponse = $this->actingAs($this->admin, 'admin')
             ->get('http://admin.fastcargo.local/reports/export/escrow?preset=all');
 
         $escrowResponse->assertStatus(200);

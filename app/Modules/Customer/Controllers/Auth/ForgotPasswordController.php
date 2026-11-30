@@ -11,46 +11,32 @@ use Illuminate\Routing\Controller;
 
 class ForgotPasswordController extends Controller
 {
-    /**
-     * Display the form to request a password reset link.
-     */
     public function showLinkRequestForm(): View
     {
         return view('customer.auth.forgot-password');
     }
 
-    /**
-     * Send a reset link to the given customer user.
-     */
     public function sendResetLinkEmail(Request $request): RedirectResponse
     {
+        if ($request->filled('identifier')) {
+            $request->merge(['email' => $request->input('identifier')]);
+        }
+
         $validated = $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['required', 'string', 'max:255', 'email'],
+            'channel' => ['nullable', 'in:EMAIL,WHATSAPP'],
         ]);
 
-        /** @var User|null $user */
-        $user = User::where('email', $validated['email'])->first();
+        $channel = $validated['channel'] ?? 'EMAIL';
+        $field = 'email';
+        $user = User::where($field, $validated['email'])->first();
 
-        // Enforce customer portal role isolation
-        if (! $user || ! in_array($user->user_type, ['RETAIL_CUSTOMER', 'CORPORATE_USER'], true)) {
-            return back()->with('status', 'If your account is registered with FastCargo Customer Portal, a password reset link has been dispatched to your email.');
+        if ($user?->isRetail()) {
+            PasswordResetService::sendResetLink($user, 'customer', $request->ip(), $request->userAgent(), $channel);
         }
 
-        $result = PasswordResetService::sendResetLink(
-            $user,
-            'customer',
-            $request->ip(),
-            $request->userAgent()
-        );
-
-        if (! $result['success']) {
-            return back()->withErrors(['email' => $result['message']])->withInput();
-        }
-
-        if (app()->environment('local') && ! empty($result['reset_url'])) {
-            session()->flash('dev_reset_url', $result['reset_url']);
-        }
-
-        return back()->with('status', $result['message']);
+        return back()->with('status', __($channel === 'WHATSAPP'
+            ? 'If your account is eligible and has a WhatsApp number, a reset link will be sent there. If it does not arrive, try Email.'
+            : 'If your account is eligible, a reset link will be sent to your registered email address.'))->withInput($validated);
     }
 }

@@ -8,10 +8,7 @@ return [
         'passwords' => 'users',
     ],
 
-    /*
-     * Guards terpisah per role — session key berbeda sehingga login di
-     * satu subdomain tidak tercampur dengan subdomain lain.
-     */
+    // Separate session guards per portal so subdomain sessions remain isolated.
     'guards' => [
         'web' => [
             'driver' => 'session',
@@ -34,10 +31,7 @@ return [
         ],
     ],
 
-    /*
-     * Semua guard pakai tabel users yang sama, dibedakan via user_type.
-     * Filter user_type dilakukan di LoginController masing-masing role.
-     */
+    // All portal guards share the users table and enforce user_type at login.
     'providers' => [
         'users' => [
             'driver' => 'eloquent',

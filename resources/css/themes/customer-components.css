@@ -1,0 +1,252 @@
+/* Executive Maritime Hybrid component overrides (Customer Portal only). */
+
+@layer components {
+    /* Tables */
+    [data-portal-role="customer"] .fc-table-wrap {
+        background: #FFFFFF;
+        border: 1px solid #DCE5F0;
+        border-radius: 0.75rem;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        box-shadow: none;
+    }
+
+    [data-portal-role="customer"] .fc-table { color: #334155; }
+
+    [data-portal-role="customer"] .fc-table thead th {
+        background: #F8FAFC;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        color: #475569;
+        border-bottom: 1px solid #DCE5F0;
+        letter-spacing: 0.08em;
+    }
+
+    [data-portal-role="customer"] .fc-table tbody td { border-bottom: 1px solid #E2E8F0; color: #0F172A; }
+    [data-portal-role="customer"] .fc-table tbody tr:hover { background: #F8FAFC; box-shadow: inset 3px 0 0 #1D4ED8; }
+
+    /* Form controls */
+    [data-portal-role="customer"] .fc-label { color: #334155; }
+
+    [data-portal-role="customer"] .fc-input,
+    [data-portal-role="customer"] .fc-select,
+    [data-portal-role="customer"] .fc-textarea {
+        background: #FFFFFF;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        color: #0F172A;
+        border: 1px solid #7E90A6;
+        border-radius: 0.5rem;
+        box-shadow: none;
+    }
+
+    [data-portal-role="customer"] .fc-input::placeholder,
+    [data-portal-role="customer"] .fc-textarea::placeholder { color: #64748B; opacity: 1; }
+
+    [data-portal-role="customer"] .fc-input:focus,
+    [data-portal-role="customer"] .fc-select:focus,
+    [data-portal-role="customer"] .fc-textarea:focus {
+        border-color: #1D4ED8;
+        background: #FFFFFF;
+        box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.16);
+    }
+
+    [data-portal-role="customer"] .fc-input.is-invalid,
+    [data-portal-role="customer"] .fc-select.is-invalid,
+    [data-portal-role="customer"] .fc-textarea.is-invalid {
+        border-color: #BE123C;
+        box-shadow: 0 0 0 3px rgba(190, 18, 60, 0.14);
+    }
+
+    [data-portal-role="customer"] .fc-input[readonly],
+    [data-portal-role="customer"] .fc-input:disabled,
+    [data-portal-role="customer"] .fc-select:disabled {
+        background: #F8FAFC;
+        color: #475569;
+        border-color: #CBD5E1;
+    }
+
+    /* Modals & Dropdowns */
+    [data-portal-role="customer"] .modal-backdrop {
+        background: rgba(15, 23, 42, 0.48);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+    }
+
+    [data-portal-role="customer"] .fc-modal-panel,
+    [data-portal-role="customer"] .dropdown-menu {
+        background: #FFFFFF;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        border: 1px solid #DCE5F0;
+        border-radius: 0.75rem;
+        box-shadow: var(--fc-customer-shadow-lifted);
+        color: #0F172A;
+    }
+
+    [data-portal-role="customer"] .fc-modal-panel > header p.fc-micro-label { display: none; }
+
+    /* Status Badges (rounded-md, light tint + 800 ink, zero chamfer) */
+    [data-portal-role="customer"] .fc-badge {
+        clip-path: none;
+        border-radius: 0.375rem;
+        letter-spacing: 0.06em;
+        font-weight: 600;
+    }
+
+    [data-portal-role="customer"] .fc-badge-cyan { background: #EFF6FF; border-color: #BFDBFE; color: #1E40AF; }
+    [data-portal-role="customer"] .fc-badge-emerald { background: #ECFDF5; border-color: #A7F3D0; color: #065F46; }
+    [data-portal-role="customer"] .fc-badge-indigo { background: #EEF2FF; border-color: #C7D2FE; color: #3730A3; }
+    [data-portal-role="customer"] .fc-badge-amber { background: #FFFBEB; border-color: #FDE68A; color: #92400E; }
+    [data-portal-role="customer"] .fc-badge-crimson { background: #FFF1F2; border-color: #FECDD3; color: #9F1239; }
+    [data-portal-role="customer"] .fc-badge-slate { background: #F1F5F9; border-color: #CBD5E1; color: #334155; }
+}
+
+/* Unlayered overrides for shared Blade component utility classes in Customer Portal. */
+[data-portal-role="customer"] .fc-badge .animate-pulse,
+[data-portal-role="customer"] .fc-badge .ais-live-dot { animation: none !important; }
+
+[data-portal-role="customer"] .fc-btn {
+    clip-path: none !important;
+    border-radius: 0.5rem !important;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+[data-portal-role="customer"] .fc-btn-primary {
+    background: #1D4ED8;
+    border-color: #1D4ED8;
+    color: #FFFFFF;
+    box-shadow: var(--fc-customer-shadow-cta);
+}
+
+[data-portal-role="customer"] .fc-btn-primary:hover {
+    background: #1E40AF;
+    border-color: #1E40AF;
+    color: #FFFFFF;
+    box-shadow: 0 4px 12px rgba(29, 78, 216, 0.25);
+}
+
+[data-portal-role="customer"] .fc-btn-primary::after { display: none; animation: none; }
+
+[data-portal-role="customer"] .fc-btn-secondary {
+    background: #FFFFFF;
+    border-color: #7E90A6;
+    color: #0F172A;
+    box-shadow: none;
+}
+
+[data-portal-role="customer"] .fc-btn-secondary:hover { background: #F8FAFC; border-color: #1D4ED8; color: #1D4ED8; }
+
+[data-portal-role="customer"] .fc-btn-ghost {
+    background: transparent;
+    border-color: #DCE5F0;
+    color: #334155;
+    box-shadow: none;
+}
+
+[data-portal-role="customer"] .fc-btn-ghost:hover { background: #EDF2F8; border-color: #93B4DC; color: #0F172A; }
+
+[data-portal-role="customer"] .fc-btn-danger {
+    background: #FFF1F2;
+    border-color: #FDA4AF;
+    color: #9F1239;
+    box-shadow: none;
+}
+
+[data-portal-role="customer"] .fc-btn-danger:hover { background: #BE123C; border-color: #BE123C; color: #FFFFFF; }
+
+[data-portal-role="customer"] .fc-btn[class*="bg-emerald-deep"] {
+    background: #047857;
+    border-color: #047857;
+    color: #FFFFFF;
+    box-shadow: var(--fc-customer-shadow-cta);
+}
+
+[data-portal-role="customer"] .fc-btn[class*="bg-emerald-deep"]:hover { background: #065F46; border-color: #065F46; color: #FFFFFF; }
+
+[data-portal-role="customer"] .fc-btn[class*="bg-amber-glow"] {
+    background: #FEF3C7;
+    border-color: #D97706;
+    color: #92400E;
+    box-shadow: none;
+}
+
+[data-portal-role="customer"] .fc-btn[class*="bg-amber-glow"]:hover { background: #FDE68A; border-color: #B45309; color: #78350F; }
+
+/* Harbor Cobalt topbar controls with crisp white dropdown menus. */
+[data-portal-role="customer"] [data-customer-topnav] [data-currency-switcher] > button,
+[data-portal-role="customer"] [data-customer-topnav] [data-notification-bell-trigger] {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.18);
+    border-radius: 0.5rem;
+    color: #FFFFFF;
+}
+
+[data-portal-role="customer"] [data-customer-topnav] [data-currency-switcher] > button:hover,
+[data-portal-role="customer"] [data-customer-topnav] [data-notification-bell-trigger]:hover {
+    background: rgba(255, 255, 255, 0.18);
+    border-color: rgba(255, 255, 255, 0.32);
+    color: #FFFFFF;
+}
+
+[data-portal-role="customer"] [data-customer-topnav] [data-currency-switcher] > button svg { color: #CBD5E1; }
+
+[data-portal-role="customer"] [data-customer-topnav] [data-locale-switcher] {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.16);
+    border-radius: 0.5rem;
+    backdrop-filter: none;
+}
+
+[data-portal-role="customer"] [data-customer-topnav] [data-locale-switcher] button[aria-pressed="false"] { color: #CBD5E1; }
+[data-portal-role="customer"] [data-customer-topnav] [data-locale-switcher] button[aria-pressed="false"]:hover { background: rgba(255, 255, 255, 0.12); color: #FFFFFF; }
+[data-portal-role="customer"] [data-customer-topnav] [data-locale-switcher] button[aria-pressed="true"] { background: #1D4ED8; border-color: #2563EB; color: #FFFFFF; box-shadow: none; }
+[data-portal-role="customer"] [data-customer-topnav] #customerMobileNav [data-currency-switcher] .dropdown-menu { left: 0; right: auto; }
+
+/* Ensure JS .hidden toggles always hide the notification count badge even with inline-flex. */
+[data-notification-badge].hidden,
+[data-portal-role="customer"] [data-notification-badge].hidden { display: none !important; }
+[data-notification-badge]:not(.hidden) { display: inline-flex; }
+
+/* Floating AI Launcher & Light AI Copilot Dialog. */
+[data-portal-role="customer"] #customer-ai-launcher [data-ai-launcher] {
+    width: 3rem;
+    height: 3rem;
+    background: #0F294A;
+    border: 1px solid #0F294A;
+    color: #FFFFFF;
+    box-shadow: var(--fc-customer-shadow-lifted);
+}
+
+[data-portal-role="customer"] #customer-ai-launcher [data-ai-launcher]:hover { background: #1D4ED8; border-color: #1D4ED8; color: #FFFFFF; }
+
+[data-portal-role="customer"] #aiDialog {
+    background: #FFFFFF;
+    border: 1px solid #DCE5F0;
+    box-shadow: var(--fc-customer-shadow-lifted);
+    color: #0F172A;
+}
+
+[data-portal-role="customer"] #aiDialog > header { background: #0F294A; border-bottom-color: rgba(255, 255, 255, 0.12); color: #FFFFFF; }
+[data-portal-role="customer"] #aiDialog > header .fc-micro-label { display: none; }
+[data-portal-role="customer"] #aiDialog > header h2 { color: #FFFFFF; }
+[data-portal-role="customer"] #aiDialog > header p { color: #CBD5E1; }
+
+[data-portal-role="customer"] #aiDialog > header > div:first-child > span,
+[data-portal-role="customer"] #aiDialog > header .fc-btn-secondary,
+[data-portal-role="customer"] #aiDialog > header [data-ai-close] {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.24);
+    color: #FFFFFF;
+}
+
+[data-portal-role="customer"] #aiDialog > header .fc-btn-secondary:hover,
+[data-portal-role="customer"] #aiDialog > header [data-ai-close]:hover { background: rgba(255, 255, 255, 0.22); }
+[data-portal-role="customer"] #aiDialog > header + div { background: #F8FAFC; border-bottom-color: #E2E8F0; }
+[data-portal-role="customer"] #aiDialog > header + div button { background: #EFF6FF; border-color: #BFDBFE; color: #1E40AF; }
+[data-portal-role="customer"] #aiDialog > header + div button:hover { background: #DBEAFE; border-color: #93C5FD; color: #1E3A8A; }
+[data-portal-role="customer"] #aiMessageContainer { background: #F4F7FB; }
+[data-portal-role="customer"] #aiMessageContainer .justify-end > div { background: #1D4ED8; border-color: #1D4ED8; color: #FFFFFF; }
+[data-portal-role="customer"] #aiMessageContainer .justify-end > div .text-\[\#E0F2FE\] { color: #EFF6FF; }
+[data-portal-role="customer"] #aiDialog > footer { background: #FFFFFF; border-top-color: #E2E8F0; }

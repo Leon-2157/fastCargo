@@ -3,13 +3,14 @@
 namespace App\Modules\Customer\Controllers;
 
 use App\Modules\Shared\Models\AdmInvoice;
-use App\Modules\Shared\Models\AdmSystemSetting;
-use App\Modules\Shared\Models\Company;
+use App\Modules\Shared\Models\CustomerCreditLedger;
 use App\Modules\Shared\Models\PaymentTransaction;
+use App\Modules\Shared\Services\Documents\ShipmentDocumentGenerator;
+use App\Modules\Shared\Services\PayG\MerchantQrUnavailable;
 use App\Modules\Shared\Services\PayGPaymentGatewayService;
-use Barryvdh\DomPDF\Facade\Pdf;
-use Carbon\Carbon;
+use App\Modules\Shared\Services\UnpaidBookingExpirationService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,106 +30,86 @@ class InvoiceController extends Controller
     public function index(Request $request): View
     {
         $user = Auth::guard('customer')->user();
-        $companyIds = Company::where('user_id', $user->id)->pluck('id');
 
-        $query = AdmInvoice::whereIn('company_id', $companyIds)
-            ->with(['booking.route.originPort', 'booking.route.destinationPort'])
+        $query = AdmInvoice::where('user_id', $user->id)
+            ->with(['booking.escrowLedger', 'booking.originHub', 'booking.destinationHub', 'booking.route.originPort', 'booking.route.destinationPort'])
             ->latest();
 
-        if ($request->filled('status') && $request->status !== 'ALL') {
-            $query->where('payment_status', $request->status);
+        $status = strtoupper((string) $request->query('status', ''));
+        if ($status === 'UNPAID') {
+            $query->whereIn('payment_status', AdmInvoice::OUTSTANDING);
+        } elseif ($status !== '' && $status !== 'ALL') {
+            $query->where('payment_status', $status);
+        }
+
+        $search = trim((string) $request->query('search', ''));
+        if ($search !== '') {
+            $escaped = addcslashes($search, '%_\\');
+            $like = '%'.$escaped.'%';
+            $query->where(function (Builder $builder) use ($like): void {
+                $builder->where('invoice_number', 'like', $like)
+                    ->orWhereHas('booking', function (Builder $bookingQuery) use ($like): void {
+                        $bookingQuery->where('tracking_number', 'like', $like)
+                            ->orWhereHas('originHub', fn (Builder $hub) => $hub->where('city', 'like', $like)->orWhere('name', 'like', $like)->orWhere('id', 'like', $like))
+                            ->orWhereHas('destinationHub', fn (Builder $hub) => $hub->where('city', 'like', $like)->orWhere('name', 'like', $like)->orWhere('id', 'like', $like));
+                    });
+            });
         }
 
         $invoices = $query->paginate(10)->withQueryString();
 
         $stats = [
-            'total_unpaid' => AdmInvoice::whereIn('company_id', $companyIds)->where('payment_status', 'UNPAID')->sum('total_invoice_amount'),
-            'total_paid' => AdmInvoice::whereIn('company_id', $companyIds)->where('payment_status', 'PAID_SETTLED')->sum('total_invoice_amount'),
-            'count_unpaid' => AdmInvoice::whereIn('company_id', $companyIds)->where('payment_status', 'UNPAID')->count(),
+            'total_unpaid' => AdmInvoice::where('user_id', $user->id)->whereIn('payment_status', array_merge(AdmInvoice::OUTSTANDING, ['PENDING']))->sum('total_invoice_amount'),
+            'total_paid' => (float) AdmInvoice::where('user_id', $user->id)->where('payment_status', AdmInvoice::STATUS_PAID_SETTLED)->selectRaw('COALESCE(SUM(total_invoice_amount + COALESCE(credit_used_idr, 0)), 0) as total')->value('total'),
+            'count_unpaid' => AdmInvoice::where('user_id', $user->id)->whereIn('payment_status', array_merge(AdmInvoice::OUTSTANDING, ['PENDING']))->count(),
+            'count_paid' => AdmInvoice::where('user_id', $user->id)->where('payment_status', AdmInvoice::STATUS_PAID_SETTLED)->count(),
+            'total_refunded' => AdmInvoice::where('user_id', $user->id)->verifiedRefunds()->sum('refunded_amount'),
+            'count_refunded' => AdmInvoice::where('user_id', $user->id)->verifiedRefunds()->count(),
+            'count_cancelled' => AdmInvoice::where('user_id', $user->id)->where('payment_status', AdmInvoice::STATUS_CANCELLED)->count(),
         ];
 
-        return view('customer.invoice.index', [
+        $creditBalanceIdr = (float) ($user->credit_balance_idr ?? 0);
+        $creditLedgers = CustomerCreditLedger::where('user_id', $user->id)
+            ->latest()
+            ->orderByDesc('id')
+            ->limit(10)
+            ->get();
+
+        return view('customer.invoices.index', [
             'role' => 'customer',
             'invoices' => $invoices,
             'stats' => $stats,
+            'creditBalanceIdr' => $creditBalanceIdr,
+            'creditLedgers' => $creditLedgers,
         ]);
     }
 
     /**
-     * Display a specific invoice with live SGpay Dynamic QRIS checkout.
+     * Display a specific invoice with Direct QRIS Gateway checkout.
      */
     public function show(string $id): View
     {
         $user = Auth::guard('customer')->user();
-        $companyIds = Company::where('user_id', $user->id)->pluck('id');
 
-        $invoice = AdmInvoice::whereIn('company_id', $companyIds)
+        $invoice = AdmInvoice::where('user_id', $user->id)
             ->where('id', $id)
             ->with([
-                'company',
+                'user.addresses',
+                'booking.shipper',
+                'booking.originHub',
+                'booking.destinationHub',
                 'booking.route.originPort',
                 'booking.route.destinationPort',
+                'booking.shipmentLegs' => fn ($q) => $q->orderBy('sequence_order')->with(['fromHub', 'toHub']),
                 'booking.items',
                 'paymentTransactions' => fn ($q) => $q->orderByDesc('created_at')->orderByDesc('id'),
             ])
             ->firstOrFail();
 
-        $qrisData = null;
-        if ($invoice->payment_status !== AdmInvoice::STATUS_PAID_SETTLED) {
-            $currentStaticQr = PayGPaymentGatewayService::cleanQrisString(
-                (string) AdmSystemSetting::get('payg_sgpay_static_qr', '')
-            );
-            $currentStaticHash = md5($currentStaticQr);
+        app(UnpaidBookingExpirationService::class)->cancelIfExpired($invoice);
+        $qrisData = $this->paygService->resolveOrGenerateCheckout($invoice, $user);
 
-            $existingTx = $invoice->paymentTransactions
-                ->where('payment_status', PaymentTransaction::STATUS_PENDING)
-                ->first();
-
-            if ($existingTx) {
-                $payload = (array) ($existingTx->raw_gateway_payload ?? []);
-                $storedHash = (string) ($payload['static_qr_hash'] ?? '');
-                $storedQrString = (string) ($payload['qr_string'] ?? '');
-                $expiresAtRaw = $payload['expires_at'] ?? null;
-                $expiresAt = $expiresAtRaw ? Carbon::parse($expiresAtRaw) : null;
-
-                if ($expiresAt !== null && $expiresAt->isPast()) {
-                    $existingTx->update(['payment_status' => PaymentTransaction::STATUS_EXPIRED]);
-                } elseif ($storedQrString !== ''
-                    && $storedHash === $currentStaticHash
-                    && $expiresAt !== null
-                    && $expiresAt->isFuture()
-                    && $expiresAt->gt(now()->addMinute())) {
-                    $payableAmount = (float) $existingTx->amount;
-                    $baseAmount = (float) $invoice->total_invoice_amount;
-                    $uniqueCode = (int) ($payload['unique_code'] ?? max(0, (int) round($payableAmount - $baseAmount)));
-
-                    $qrisData = [
-                        'transaction_ref' => $existingTx->transaction_ref,
-                        'amount' => $baseAmount,
-                        'payable_amount' => $payableAmount,
-                        'unique_code' => $uniqueCode,
-                        'currency' => $invoice->currency ?? 'IDR',
-                        'qr_string' => $storedQrString,
-                        'qris_payload' => $storedQrString,
-                        'qr_svg' => $this->paygService->renderQrSvg($storedQrString),
-                        'payment_url' => (string) ($payload['payment_url'] ?? ''),
-                        'expires_at' => $expiresAt,
-                        'is_mock' => (bool) ($payload['is_mock'] ?? false),
-                        'merchant_name' => (string) ($payload['merchant_name'] ?? 'FASTCARGO ASEAN LOGISTICS'),
-                        'merchant_city' => (string) ($payload['merchant_city'] ?? 'JAKARTA'),
-                        'acquirer_label' => (string) ($payload['acquirer_label'] ?? 'SGpay QRIS'),
-                        'engine' => strtolower((string) ($existingTx->payment_gateway ?? 'sgpay')),
-                        'channel' => (string) ($existingTx->payment_channel ?? 'QRIS'),
-                    ];
-                }
-            }
-
-            if ($qrisData === null) {
-                $qrisData = $this->paygService->generateCheckout($invoice, $user);
-            }
-        }
-
-        return view('customer.invoice.show', [
+        return view('customer.invoices.show', [
             'role' => 'customer',
             'invoice' => $invoice,
             'qrisData' => $qrisData,
@@ -141,17 +122,39 @@ class InvoiceController extends Controller
     public function status(string $id): JsonResponse
     {
         $user = Auth::guard('customer')->user();
-        $companyIds = Company::where('user_id', $user->id)->pluck('id');
 
-        $invoice = AdmInvoice::whereIn('company_id', $companyIds)
+        $invoice = AdmInvoice::where('user_id', $user->id)
             ->where('id', $id)
             ->with(['paymentTransactions' => fn ($q) => $q->orderByDesc('created_at')->orderByDesc('id')])
             ->firstOrFail();
+
+        if (app(UnpaidBookingExpirationService::class)->cancelIfExpired($invoice)) {
+            $invoice->load(['paymentTransactions' => fn ($q) => $q->orderByDesc('created_at')->orderByDesc('id')]);
+        }
 
         $transactions = $invoice->paymentTransactions;
         $latestTx = $invoice->payment_status === AdmInvoice::STATUS_PAID_SETTLED
             ? ($transactions->firstWhere('payment_status', PaymentTransaction::STATUS_SETTLEMENT) ?? $transactions->first())
             : ($transactions->firstWhere('payment_status', PaymentTransaction::STATUS_PENDING) ?? $transactions->first());
+
+        $isTerminal = in_array($invoice->payment_status, [
+            AdmInvoice::STATUS_PAID_SETTLED,
+            AdmInvoice::STATUS_CANCELLED,
+            AdmInvoice::STATUS_REFUNDED,
+            AdmInvoice::STATUS_PARTIALLY_REFUNDED,
+        ], true);
+        $expiresAt = $latestTx?->qrisExpiresAt();
+        if ($expiresAt && $invoice->payment_status === AdmInvoice::STATUS_UNPAID && $invoice->created_at) {
+            $expiresAt = $expiresAt->min($invoice->created_at->copy()->addHours(UnpaidBookingExpirationService::EXPIRY_HOURS));
+        }
+        $isQrisExpired = $isTerminal || ($latestTx ? ($latestTx->hasExpiredQris() || ($expiresAt !== null && $expiresAt->lte(now()))) : false);
+
+        $checkout = $isTerminal ? null : $this->paygService->currentCheckout($invoice);
+        $qrString = ($checkout['is_active'] ?? false) ? $checkout['qr_string'] : '';
+        $payableAmount = $latestTx
+            ? (float) ($latestTx->payable_override_amount ?? $latestTx->amount)
+            : (float) $invoice->total_invoice_amount;
+        $qrSvg = $qrString !== '' ? $checkout['qr_svg'] : null;
 
         return response()->json([
             'success' => true,
@@ -161,91 +164,78 @@ class InvoiceController extends Controller
             'is_paid' => $invoice->payment_status === AdmInvoice::STATUS_PAID_SETTLED,
             'paid_at' => $invoice->paid_at?->toIso8601String(),
             'transaction_ref' => $latestTx?->transaction_ref,
-            'amount' => $latestTx ? (float) $latestTx->amount : (float) $invoice->total_invoice_amount,
+            'amount' => $payableAmount,
+            'payable_amount' => $payableAmount,
+            'unique_code' => $latestTx?->payable_override_amount !== null ? 0 : (int) ($latestTx?->raw_gateway_payload['unique_code'] ?? 0),
+            'qris_payload' => $qrString,
+            'qris_hash' => $qrString !== '' ? md5($qrString) : null,
+            'qr_svg' => $qrSvg,
+            'qris_available' => $checkout !== null,
+            'expires_at' => $expiresAt?->toIso8601String(),
+            'expires_ts' => $expiresAt?->timestamp,
+            'is_qris_expired' => $isQrisExpired,
             'latest_transaction_ref' => $latestTx?->transaction_ref,
             'latest_transaction_status' => $latestTx?->payment_status,
+            'tracking_url' => $invoice->cargo_booking_id
+                ? route('customer.tracking.show', $invoice->cargo_booking_id, false)
+                : route('customer.bookings.index', [], false),
+            'pdf_url' => route('customer.invoices.pdf', $invoice->id, false),
         ]);
     }
 
     /**
      * Download multi-language / English official invoice PDF.
      */
-    public function downloadPdf(string $id): Response
+    public function downloadPdf(string $id, ShipmentDocumentGenerator $generator): Response
     {
         $user = Auth::guard('customer')->user();
-        $companyIds = Company::where('user_id', $user->id)->pluck('id');
 
-        $invoice = AdmInvoice::whereIn('company_id', $companyIds)
+        $invoice = AdmInvoice::where('user_id', $user->id)
             ->where('id', $id)
-            ->with([
-                'company',
-                'booking.route.originPort',
-                'booking.route.destinationPort',
-                'booking.items',
-            ])
             ->firstOrFail();
 
-        $pdf = Pdf::loadView('customer.invoice.pdf', compact('invoice'))
-            ->setPaper('a4', 'portrait');
+        $binary = $generator->renderCommercialInvoicePdf($invoice);
 
-        return $pdf->download("FastCargo-Invoice-{$invoice->invoice_number}.pdf");
+        return response($binary, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="'.$generator->commercialInvoiceFilename($invoice).'"',
+        ]);
     }
 
     /**
-     * Regenerate Dynamic QRIS or (in non-production only) simulate SGpay settlement.
+     * Regenerate Dynamic QRIS checkout for an unpaid invoice.
      */
     public function initPayment(Request $request, string $id): RedirectResponse
     {
         $user = Auth::guard('customer')->user();
-        $companyIds = Company::where('user_id', $user->id)->pluck('id');
 
-        $invoice = AdmInvoice::whereIn('company_id', $companyIds)
+        $invoice = AdmInvoice::where('user_id', $user->id)
             ->where('id', $id)
             ->firstOrFail();
 
+        if ($request->input('action') !== 'regenerate') {
+            abort(403, __('Direct payment simulation is disabled.'));
+        }
+
         if ($invoice->payment_status === AdmInvoice::STATUS_PAID_SETTLED) {
-            return back()->with('info', 'This invoice has already been settled.');
+            return back()->with('info', __('This invoice has already been settled.'));
         }
 
-        if ($request->input('action') === 'regenerate') {
-            PaymentTransaction::where('invoice_id', $invoice->id)
-                ->where('payment_status', PaymentTransaction::STATUS_PENDING)
-                ->update(['payment_status' => PaymentTransaction::STATUS_EXPIRED]);
-
-            $this->paygService->generateCheckout($invoice, $user);
-
-            return redirect()->route('customer.invoices.show', $invoice->id)
-                ->with('success', 'Fresh SGpay Dynamic QRIS code generated successfully.');
+        if ($invoice->isRefundedOrPartial() || $invoice->payment_status === AdmInvoice::STATUS_CANCELLED) {
+            return back()->with('error', __('This invoice is :status and can no longer be paid.', ['status' => $invoice->payment_status]));
         }
 
-        if (app()->isProduction()) {
-            abort(403, 'Direct payment simulation is disabled in production.');
+        if (app(UnpaidBookingExpirationService::class)->cancelIfExpired($invoice)) {
+            return back()->with('error', __('This invoice expired after 24 hours without payment and was automatically cancelled.'));
         }
 
-        // Non-production test simulation: settle active pending transaction or create one first
-        $pendingTx = PaymentTransaction::where('invoice_id', $invoice->id)
-            ->where('payment_status', PaymentTransaction::STATUS_PENDING)
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->first();
-
-        $txRef = $pendingTx?->transaction_ref;
-        if (! $txRef) {
-            $checkout = $this->paygService->generateCheckout($invoice, $user);
-            $txRef = $checkout['transaction_ref'];
-        }
-
-        $result = $this->paygService->processSettlement($txRef, [
-            'source' => 'CUSTOMER_PORTAL_SIMULATOR',
-            'simulated_by_user_id' => $user->id,
-            'payment_method' => 'SGPAY_DIRECT_QRIS',
-        ]);
-
-        if (! $result['success']) {
-            return back()->with('error', $result['message']);
+        try {
+            $this->paygService->regenerateCheckout($invoice, $user);
+        } catch (MerchantQrUnavailable $error) {
+            return back()->with('error', $error->getMessage());
         }
 
         return redirect()->route('customer.invoices.show', $invoice->id)
-            ->with('success', 'SGpay Direct QRIS payment confirmed! Escrow funds locked and cargo booking updated.');
+            ->with('success', __('Fresh Dynamic QRIS code generated successfully.'));
     }
 }

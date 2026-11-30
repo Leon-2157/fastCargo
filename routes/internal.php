@@ -1,17 +1,10 @@
 <?php
 
-use App\Http\Controllers\Api\PayGWebhookController;
-use App\Http\Controllers\Api\PaymentWebhookController;
-use App\Http\Controllers\Api\WaGatewayWebhookController;
+use App\Modules\Shared\Controllers\PayGWebhookController;
+use App\Modules\Shared\Controllers\WaGatewayWebhookController;
 use Illuminate\Support\Facades\Route;
 
-/*
- * Internal API routes — diverifikasi per endpoint dengan secret header.
- */
-
-Route::post('/payment/callback', [PaymentWebhookController::class, 'handle'])
-    ->middleware('api.internal.secret');
-
+// Each endpoint is verified with its own secret header or signature.
 Route::post('/payg/webhook', [PayGWebhookController::class, 'handle'])
     ->middleware('api.payg.webhook');
 

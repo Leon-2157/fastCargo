@@ -4,10 +4,8 @@ import "time"
 
 // Supported engine identifiers
 const (
-	EngineAuto      = "auto"
-	EngineSGPay     = "sgpay"
-	EngineSoBPay    = "sobpay"
-	EngineSimulator = "simulator"
+	EngineAuto       = "auto"
+	EngineDirectQRIS = "direct_qris"
 )
 
 // Payment status constants
@@ -16,12 +14,6 @@ const (
 	StatusSettlement = "SETTLEMENT"
 	StatusExpired    = "EXPIRED"
 	StatusFailed     = "FAILED"
-)
-
-// Supported SGpay sub-providers
-const (
-	ProviderShopee = "shopee"
-	ProviderGoPay  = "gopay"
 )
 
 // Transaction represents an internal payment record tracked by PayG
@@ -58,9 +50,11 @@ type CheckoutRequest struct {
 	CustomerEmail     string  `json:"customer_email"`
 	CustomerPhone     string  `json:"customer_phone"`
 	Country           string  `json:"country"`
-	EnginePreference  string  `json:"engine_preference"`  // "sgpay", "sobpay", "simulator", "auto"
+	EnginePreference  string  `json:"engine_preference"`  // "direct_qris", "auto"
 	ChannelPreference string  `json:"channel_preference"` // e.g. "qris", "va_bca", "gopay", "shopeepay"
 	MerchantName      string  `json:"merchant_name"`
+	ExcludedAmounts   []int64 `json:"excluded_amounts,omitempty"`
+	ExpiresAt         string  `json:"expires_at,omitempty"`
 }
 
 // CheckoutResponse returned back to FastCargo

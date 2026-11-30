@@ -134,13 +134,22 @@ return [
 
     'operator_ip_whitelist_enabled' => (bool) env('OPERATOR_IP_WHITELIST_ENABLED', true),
 
-    'billing_email' => env('BILLING_EMAIL', env('MAIL_FROM_ADDRESS', 'billing@leonproject.my.id')),
+    'cli_payment_helper_enabled' => (bool) env('CLI_PAYMENT_HELPER_ENABLED', false),
+
+    'billing_email' => env('BILLING_EMAIL', env('MAIL_FROM_ADDRESS', 'billing@fastcargo.id')),
+    'billing_address' => env('BILLING_ADDRESS', 'Jakarta, Indonesia'),
 
     'portal_urls' => [
         'landing' => rtrim((string) env('APP_URL', 'http://fastcargo.local:8080'), '/'),
         'customer' => rtrim((string) env('CUSTOMER_URL', 'http://customer.fastcargo.local:8080'), '/'),
         'operator' => rtrim((string) env('OPERATOR_URL', 'http://operator.fastcargo.local:8080'), '/'),
         'admin' => rtrim((string) env('ADMIN_URL', 'http://admin.fastcargo.local:8080'), '/'),
+    ],
+
+    'operator_seeder' => [
+        'base_email' => env('ON_SEEDER_BASE_EMAIL', 'operator@example.com'),
+        'phone' => env('ON_SEEDER_PHONE', '080000000000'),
+        'default_password' => env('ON_SEEDER_DEFAULT_PASSWORD', 'password'),
     ],
 
 ];

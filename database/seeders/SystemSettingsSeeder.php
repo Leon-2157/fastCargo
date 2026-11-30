@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Modules\Shared\Models\AdmSystemSetting;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -9,12 +10,17 @@ class SystemSettingsSeeder extends Seeder
 {
     public function run(): void
     {
+        foreach (['free_storage_days' => 3, 'demurrage_daily_rate_idr' => 50000] as $key => $value) {
+            $existing = AdmSystemSetting::where('key', $key)->first();
+            AdmSystemSetting::updateOrCreate(['key' => $key], $existing ? [] : ['value' => $value, 'type' => 'integer']);
+        }
+
         $settings = [
             [
                 'key' => 'ai_provider',
                 'value' => 'custom',
                 'type' => 'string',
-                'description' => 'Active AI provider: custom or gemini',
+                'description' => 'Active AI provider: custom or rest_llm',
             ],
             [
                 'key' => 'operator_vpn_whitelist',
@@ -55,10 +61,11 @@ class SystemSettingsSeeder extends Seeder
         ];
 
         foreach ($settings as $setting) {
-            DB::table('adm_system_settings')->updateOrInsert(
-                ['key' => $setting['key']],
-                array_merge($setting, ['updated_at' => now(), 'created_at' => now()])
-            );
+            if (DB::table('adm_system_settings')->where('key', $setting['key'])->doesntExist()) {
+                DB::table('adm_system_settings')->insert(
+                    array_merge($setting, ['updated_at' => now(), 'created_at' => now()])
+                );
+            }
         }
     }
 }

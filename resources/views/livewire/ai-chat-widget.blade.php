@@ -1,124 +1,182 @@
-<div>
-  <!-- Floating Launcher Button -->
-  <button
-    wire:click="toggleChat"
-    type="button"
-    class="btn btn-primary rounded-circle shadow-lg position-fixed d-flex align-items-center justify-content-center"
-    style="bottom: 24px; right: 24px; width: 60px; height: 60px; z-index: 1050; border: 2px solid rgba(255,255,255,0.2);"
-    aria-label="Open FastCargo AI Copilot"
-  >
+<div id="aiChatRoot">
     @if($isOpen)
-      <i class="fas fa-times fs-4"></i>
-    @else
-      <i class="fas fa-robot fs-4"></i>
+        <section
+            id="aiDialog"
+            role="dialog"
+            aria-label="{{ __('FastCargo AI Copilot') }}"
+            tabindex="-1"
+            class="fc-glass-panel fixed top-[4.5rem] right-3 left-3 sm:left-auto sm:right-5 sm:w-96 z-50 flex max-w-md max-h-[calc(100dvh-5.5rem)] flex-col overflow-hidden rounded-xl"
+        >
+            <header class="flex items-center justify-between gap-3 border-b border-border-hairline bg-surface-0/70 px-4 py-3 min-w-0">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-cyan-glow/35 bg-cyan-glow/15 text-cyan-glow">
+                        <x-icon name="sparkle" :size="18" />
+                    </span>
+                    <div class="min-w-0">
+                        <h2 class="font-display text-sm font-semibold text-ink-primary truncate">{{ __('FastCargo AI Copilot') }}</h2>
+                        <p class="font-mono text-[10px] text-ink-muted truncate">{{ __('Configured engine') }} {{ $activeEngine }}</p>
+                    </div>
+                </div>
+                <div class="flex shrink-0 items-center gap-2">
+                <x-ui.button type="button" variant="secondary" size="sm" wire:click="clearChat"
+                    wire:confirm="{{ __('Clear this conversation?') }}" wire:loading.attr="disabled">{{ __('Clear Chat') }}</x-ui.button>
+                <button
+                    wire:click="toggleChat"
+                    type="button"
+                    data-ai-close
+                    aria-label="{{ __('Close FastCargo AI Copilot') }}"
+                    class="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-surface-2/70 text-ink-secondary transition hover:border-border-strong hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
+                >
+                    <x-icon name="chevron-down" :size="18" />
+                </button>
+                </div>
+            </header>
+
+            <div class="flex flex-wrap gap-2 border-b border-border-subtle bg-surface-0/55 px-3.5 py-2.5">
+                @foreach($quickPrompts as $key => $preset)
+                    <button
+                        type="button"
+                        wire:click="runQuickPrompt('{{ $key }}')"
+                        wire:loading.attr="disabled"
+                        class="inline-flex min-h-[44px] items-center rounded-lg border border-cyan-glow/35 bg-cyan-glow/10 px-3 py-1.5 text-xs font-medium text-[#7DD3FC] transition hover:bg-cyan-glow/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow disabled:opacity-60"
+                    >
+                        {{ $preset['label'] }}
+                    </button>
+                @endforeach
+            </div>
+
+            <div
+                id="aiMessageContainer"
+                role="log"
+                aria-live="polite"
+                aria-label="{{ __('AI Copilot conversation') }}"
+                class="flex-1 min-h-[220px] max-h-[340px] space-y-3 overflow-y-auto bg-surface-0/55 p-3.5"
+            >
+                @foreach($messages as $msg)
+                    @if($msg['role'] === 'assistant')
+                        <div class="flex items-start gap-2.5 min-w-0">
+                            <span class="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-cyan-glow/35 bg-cyan-glow/12 text-cyan-glow">
+                                <x-icon name="radar" :size="14" />
+                            </span>
+                            <div class="min-w-0 max-w-[82%] rounded-2xl rounded-tl-sm border border-border-hairline bg-surface-1 px-3.5 py-2.5 text-sm text-ink-primary">
+                                @php
+                                    $safeChatHtml = e($msg['content']);
+                                    $safeChatHtml = preg_replace('/\*\*(.+?)\*\*/s', '<strong>$1</strong>', $safeChatHtml) ?? $safeChatHtml;
+                                    $safeChatHtml = preg_replace('/`([^`]+)`/', '<code class="rounded bg-surface-2 px-1 py-0.5 font-mono text-xs text-cyan-glow">$1</code>', $safeChatHtml) ?? $safeChatHtml;
+                                @endphp
+                                <div class="break-words leading-relaxed">{!! nl2br($safeChatHtml) !!}</div>
+                                <div class="mt-1 text-right font-mono text-[10px] tabular-nums text-ink-muted">{{ $msg['time'] }}</div>
+                            </div>
+                        </div>
+                    @else
+                        <div class="flex justify-end min-w-0">
+                            <div class="min-w-0 max-w-[82%] rounded-2xl rounded-tr-sm border border-cyan-glow/50 bg-cyan-deep/35 px-3.5 py-2.5 text-sm text-ink-primary">
+                                <div class="break-words leading-relaxed">{{ $msg['content'] }}</div>
+                                <div class="mt-1 text-right font-mono text-[10px] tabular-nums text-[#E0F2FE]">{{ $msg['time'] }}</div>
+                            </div>
+                        </div>
+                    @endif
+                @endforeach
+
+                <div wire:loading.flex wire:target="sendMessage,runQuickPrompt" class="items-center gap-2.5 rounded-xl border border-cyan-glow/35 bg-surface-1 px-3 py-2 text-xs text-[#7DD3FC]">
+                    <span class="inline-flex items-end gap-0.5 h-3.5 shrink-0" aria-hidden="true">
+                        <span class="w-0.5 h-2 bg-cyan-glow animate-pulse"></span>
+                        <span class="w-0.5 h-3.5 bg-cyan-glow animate-pulse [animation-delay:120ms]"></span>
+                        <span class="w-0.5 h-2.5 bg-cyan-glow animate-pulse [animation-delay:240ms]"></span>
+                        <span class="w-0.5 h-3 bg-emerald-glow animate-pulse [animation-delay:360ms]"></span>
+                    </span>
+                    <span class="font-mono text-[11px] tracking-wider uppercase">{{ __('Loading...') }}</span>
+                </div>
+            </div>
+
+            <footer class="border-t border-border-subtle bg-surface-0/75 px-3.5 py-2.5">
+                <form wire:submit.prevent="sendMessage" class="flex items-center gap-2 min-w-0">
+                    <input
+                        id="aiChatInput"
+                        name="userMessage"
+                        type="text"
+                        wire:model.defer="userMessage"
+                        wire:loading.attr="disabled"
+                        class="fc-input min-h-[44px] min-w-0 flex-1 disabled:opacity-60"
+                        placeholder="{{ __('Ask anything about your operations...') }}"
+                        aria-label="{{ __('Ask anything about your operations') }}"
+                        autocomplete="off"
+                        required
+                    >
+                    <button
+                        type="submit"
+                        wire:loading.attr="disabled"
+                        aria-label="{{ __('Send message') }}"
+                        class="fc-btn fc-btn-primary inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow disabled:opacity-60"
+                    >
+                        <x-icon name="send" :size="17" />
+                    </button>
+                </form>
+            </footer>
+        </section>
     @endif
-  </button>
 
-  <!-- Slide-up Chat Panel -->
-  @if($isOpen)
-    <div
-      class="card shadow-lg position-fixed border-0 overflow-hidden"
-      style="bottom: 96px; right: 24px; width: 390px; max-width: calc(100vw - 32px); height: 540px; z-index: 1050; border-radius: 16px; background: #0E1526; color: #fff; box-shadow: 0 20px 40px rgba(0,0,0,0.4);"
-    >
-      <!-- Chat Header -->
-      <div class="card-header bg-gradient-primary text-white d-flex justify-content-between align-items-center py-3 px-3">
-        <div class="d-flex align-items-center">
-          <div class="bg-white text-primary rounded-circle p-2 me-2 d-flex align-items-center justify-content-center" style="width: 32px; height: 32px;">
-            <i class="fas fa-brain small"></i>
-          </div>
-          <div>
-            <h6 class="mb-0 fw-bold">FastCargo AI Copilot</h6>
-            <small class="text-white-50" style="font-size: 11px;">Engine: {{ $activeEngine }}</small>
-          </div>
-        </div>
-        <button wire:click="toggleChat" type="button" class="btn btn-sm btn-link text-white p-0" aria-label="Close">
-          <i class="fas fa-chevron-down"></i>
-        </button>
-      </div>
-
-      <!-- Quick Prompt Chips -->
-      <div class="px-3 py-2 border-bottom border-secondary border-opacity-25 d-flex flex-wrap gap-1" style="background: #11192E;">
-        @foreach($quickPrompts as $key => $preset)
-          <button
-            type="button"
-            wire:click="runQuickPrompt('{{ $key }}')"
-            wire:loading.attr="disabled"
-            class="btn btn-outline-info btn-sm py-0 px-2"
-            style="font-size: 11px;"
-          >
-            {{ $preset['label'] }}
-          </button>
-        @endforeach
-      </div>
-
-      <!-- Messages Body -->
-      <div class="card-body p-3 overflow-y-auto" style="height: 355px; background: #0A0F1D;" id="aiMessageContainer">
-        @foreach($messages as $msg)
-          @if($msg['role'] === 'assistant')
-            <div class="d-flex mb-3">
-              <div class="bg-primary text-white rounded-circle me-2 flex-shrink-0 d-flex align-items-center justify-content-center" style="width: 28px; height: 28px; font-size: 12px;">
-                <i class="fas fa-robot"></i>
-              </div>
-              <div class="bg-dark p-2 px-3 rounded-3 border border-secondary border-opacity-25 text-white-50" style="font-size: 13px; max-width: 82%;">
-                @php
-                  $safeChatHtml = e($msg['content']);
-                  $safeChatHtml = preg_replace('/\*\*(.+?)\*\*/s', '<strong>$1</strong>', $safeChatHtml) ?? $safeChatHtml;
-                  $safeChatHtml = preg_replace('/`([^`]+)`/', '<code>$1</code>', $safeChatHtml) ?? $safeChatHtml;
-                @endphp
-                <div class="text-white">{!! nl2br($safeChatHtml) !!}</div>
-                <div class="text-end text-white-50 mt-1" style="font-size: 10px;">{{ $msg['time'] }}</div>
-              </div>
-            </div>
-          @else
-            <div class="d-flex justify-content-end mb-3">
-              <div class="bg-primary text-white p-2 px-3 rounded-3" style="font-size: 13px; max-width: 82%;">
-                <div>{{ $msg['content'] }}</div>
-                <div class="text-end text-white-50 mt-1" style="font-size: 10px;">{{ $msg['time'] }}</div>
-              </div>
-            </div>
-          @endif
-        @endforeach
-
-        <div wire:loading.flex wire:target="sendMessage,runQuickPrompt" class="mb-2">
-          <div class="bg-dark p-2 px-3 rounded-3 text-info small">
-            <i class="fas fa-spinner fa-spin me-1"></i> FastCargo AI is analyzing logistics data...
-          </div>
-        </div>
-      </div>
-
-      <!-- Chat Footer / Input -->
-      <div class="card-footer bg-dark border-top border-secondary border-opacity-25 p-2 px-3">
-        <form wire:submit.prevent="sendMessage" class="d-flex align-items-center gap-2">
-          <input
-            id="aiChatInput"
-            name="userMessage"
-            type="text"
-            wire:model.defer="userMessage"
-            class="form-control form-control-sm bg-black text-white border-secondary border-opacity-50"
-            placeholder="Ask anything about your operations..."
-            aria-label="Ask anything about your operations"
-            autocomplete="off"
-            style="font-size: 13px;"
-            required
-          >
-          <button type="submit" class="btn btn-sm btn-primary px-3" wire:loading.attr="disabled" aria-label="Send message">
-            <i class="fas fa-paper-plane"></i>
-          </button>
-        </form>
-      </div>
-    </div>
-  @endif
-
-  <script>
-    document.addEventListener('livewire:init', () => {
-      Livewire.on('ai-chat-updated', () => {
-        setTimeout(() => {
-          const el = document.getElementById('aiMessageContainer');
-          if (el) {
-            el.scrollTop = el.scrollHeight;
-          }
-        }, 50);
-      });
-    });
-  </script>
+    <script>
+        (() => {
+            const focusEl = (el) => (el && typeof el.focus === 'function' ? (el.focus({ preventScroll: true }), true) : false);
+            const syncLauncherState = (open) => {
+                document.querySelectorAll('[data-ai-launcher]').forEach((btn) => {
+                    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+                });
+            };
+            if (!window.__fcAiChatState) {
+                const state = window.__fcAiChatState = { returnFocus: false, focusDialog: false };
+                document.addEventListener('click', (ev) => {
+                    const t = ev.target instanceof Element ? ev.target : null;
+                    const launcher = t?.closest('[data-ai-launcher]');
+                    if (launcher) {
+                        const isCurrentlyOpen = Boolean(document.getElementById('aiDialog'));
+                        state.focusDialog = !isCurrentlyOpen;
+                        state.returnFocus = isCurrentlyOpen;
+                        if (!launcher.closest('#aiChatRoot')) {
+                            const root = document.getElementById('aiChatRoot');
+                            const wireEl = root?.closest('[wire\\:id]') || root;
+                            const wireId = wireEl?.getAttribute('wire:id');
+                            if (wireId && window.Livewire?.find) {
+                                window.Livewire.find(wireId)?.call('toggleChat');
+                            }
+                        }
+                        return;
+                    }
+                    if (t?.closest('[data-ai-close]')) state.returnFocus = true;
+                });
+                document.addEventListener('keydown', (ev) => {
+                    const dialog = ev.key === 'Escape' ? document.getElementById('aiDialog') : null;
+                    if (!dialog || (document.querySelector('.modal.show') && !(ev.target instanceof Node && dialog.contains(ev.target)))) return;
+                    ev.preventDefault();
+                    state.returnFocus = true;
+                    const closeBtn = dialog.querySelector('[data-ai-close]');
+                    if (closeBtn) closeBtn.click();
+                    else {
+                        const wireId = dialog.closest('[wire\\:id]')?.getAttribute('wire:id');
+                        if (wireId && window.Livewire?.find) window.Livewire.find(wireId)?.call('toggleChat');
+                    }
+                    requestAnimationFrame(() => { if (state.returnFocus && focusEl(document.querySelector('[data-ai-launcher]'))) state.returnFocus = false; });
+                });
+                document.addEventListener('livewire:init', () => {
+                    Livewire.on('ai-chat-updated', () => setTimeout(() => {
+                        const el = document.getElementById('aiMessageContainer');
+                        if (el) el.scrollTop = el.scrollHeight;
+                    }, 50));
+                });
+            }
+            const root = document.getElementById('aiChatRoot');
+            if (root && !root.dataset.fcObserved && typeof MutationObserver !== 'undefined') {
+                root.dataset.fcObserved = '1';
+                const state = window.__fcAiChatState;
+                syncLauncherState(Boolean(root.querySelector('#aiDialog')));
+                new MutationObserver(() => {
+                    const isCurrentlyOpen = Boolean(root.querySelector('#aiDialog'));
+                    syncLauncherState(isCurrentlyOpen);
+                    if (state.returnFocus && !isCurrentlyOpen && focusEl(document.querySelector('[data-ai-launcher]'))) state.returnFocus = false;
+                    if (state.focusDialog && isCurrentlyOpen && focusEl(root.querySelector('#aiChatInput') || root.querySelector('#aiDialog'))) state.focusDialog = false;
+                }).observe(root, { childList: true, subtree: true });
+            }
+        })();
+    </script>
 </div>

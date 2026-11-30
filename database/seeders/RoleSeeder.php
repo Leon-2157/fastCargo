@@ -20,17 +20,11 @@ class RoleSeeder extends Seeder
         Role::firstOrCreate(['name' => 'operator_international', 'guard_name' => 'operator']);
 
         Role::firstOrCreate(['name' => 'retail_customer', 'guard_name' => 'customer']);
-        Role::firstOrCreate(['name' => 'corporate_user', 'guard_name' => 'customer']);
 
         // Assign seed users
         $admin = User::where('email', 'admin@fastcargo.internal')->first();
         if ($admin) {
             $admin->assignRole(Role::findByName('super_admin', 'admin'));
-        }
-
-        $operator = User::where('email', 'operator@fastcargo.com')->first();
-        if ($operator) {
-            $operator->assignRole(Role::findByName('operator_domestic', 'operator'));
         }
 
         $customer = User::where('email', 'customer@example.com')->first();

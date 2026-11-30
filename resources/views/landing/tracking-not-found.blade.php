@@ -1,45 +1,91 @@
 @extends('layouts.landing')
 
-@section('title', 'Shipment Not Found — FastCargo')
+@section('title', __('Shipment Not Found - FastCargo'))
 @section('body-class', 'page-dark')
 @section('header-class', 'site-header--solid')
 
 @section('content')
-<div class="container py-5 text-center text-white" style="padding-top: 130px !important; min-height: 70vh;">
-  <div class="card p-4 p-md-5 mx-auto" style="max-width: 620px; background: linear-gradient(145deg, #10192e 0%, #090e1a 100%); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 18px; box-shadow: 0 20px 45px -10px rgba(0, 0, 0, 0.7), 0 0 35px -5px rgba(245, 158, 11, 0.12);">
-    
-    <div class="mb-3">
-      <span class="badge bg-warning bg-opacity-15 text-warning border border-warning border-opacity-30 rounded-circle p-3 d-inline-flex align-items-center justify-content-center" style="width: 60px; height: 60px; font-size: 1.7rem;">
-        ⚠️
-      </span>
-    </div>
-
-    <h2 class="text-white mb-2 fs-3 fw-bold">Tracking Number Not Found</h2>
-    <p class="text-white-50 mb-4 small">No shipment was located under the tracking identifier <code class="text-warning bg-black bg-opacity-40 px-2 py-1 rounded font-monospace">{{ $trackingNumber }}</code>. Please verify your waybill number or try our live demo shipment.</p>
-
-    <!-- Inline Search Form -->
-    <div class="p-3 rounded-3 mb-4 text-start" style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08);">
-      <form action="" method="GET" onsubmit="event.preventDefault(); const resi = document.getElementById('notFoundInput').value.trim(); if(resi) window.location.href='/track/'+encodeURIComponent(resi);">
-        <label class="form-label text-white-50 small mb-1" for="notFoundInput">Re-enter Waybill Number</label>
-        <div class="input-group">
-          <input type="text" id="notFoundInput" class="form-control landing-input" placeholder="e.g. RPN-20261106-001" autocomplete="off" required>
-          <button class="btn btn-primary px-3 fw-semibold" type="submit">Search Again</button>
+<div class="fc-orbital-grid min-h-[75vh] flex items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
+  <div class="w-full max-w-xl">
+    <x-ui.card padding="p-6 sm:p-8" class="border-amber-glow/35">
+      <div class="text-center space-y-5">
+        <div class="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-glow/35 bg-amber-glow/10 text-amber-glow">
+          <x-icon name="alert" :size="28" />
         </div>
-      </form>
-      <div class="mt-2 text-center">
-        <a href="/track/RPN-20261106-001" class="text-info text-decoration-none small">
-          &rarr; View Live Demo Shipment (RPN-20261106-001)
-        </a>
+
+        <div class="space-y-2">
+          <x-ui.badge tone="amber" size="xs" dot>{{ __('Waybill Lookup') }}</x-ui.badge>
+          <h1 class="font-display text-2xl sm:text-3xl font-bold text-ink-primary">
+            {{ __('Tracking Number Not Found') }}
+          </h1>
+          <p class="text-sm leading-relaxed text-ink-secondary">
+            {{ __('No shipment was located under tracking identifier') }}
+            <code class="font-mono text-xs text-amber-glow bg-canvas/80 border border-amber-glow/30 px-2 py-0.5 rounded">{{ $trackingNumber }}</code>.
+            {{ __('Verify the waybill code and search again.') }}
+          </p>
+        </div>
+
+        <div class="fc-surface-elevated p-4 text-left space-y-3">
+          <form id="notFoundTrackForm" action="" method="GET" class="space-y-2.5">
+            <label for="notFoundInput" class="fc-label">{{ __('Re-enter Waybill Number') }}</label>
+            <div class="flex flex-col gap-2.5 sm:flex-row">
+              <input
+                type="text"
+                id="notFoundInput"
+                class="fc-input min-h-[44px] flex-1 font-mono text-sm"
+                placeholder="{{ __('Enter waybill number (e.g. RPN-...)') }}"
+                autocomplete="off"
+                required
+              >
+              <x-ui.button type="submit" variant="primary" size="md" icon="search" class="w-full sm:w-auto shrink-0">
+                {{ __('Search Again') }}
+              </x-ui.button>
+            </div>
+          </form>
+        </div>
+
+        <div class="flex flex-col gap-2.5 sm:flex-row sm:justify-center">
+          <x-ui.button variant="secondary" href="/" class="w-full sm:w-auto">
+            {{ __('Back to Home') }}
+          </x-ui.button>
+          @if(!empty($waSupportPhone))
+            <x-ui.button
+              variant="emerald"
+              href="https://wa.me/{{ $waSupportPhone }}?text={{ urlencode(__('Hello FastCargo, I need assistance tracking waybill :tracking', ['tracking' => $trackingNumber])) }}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="w-full sm:w-auto"
+            >
+              {{ __('Contact WhatsApp Support') }}
+            </x-ui.button>
+          @endif
+        </div>
       </div>
-    </div>
-
-    <div class="d-flex justify-content-center flex-wrap gap-2">
-      <a href="/" class="btn btn-outline-light px-4">Back to Home</a>
-      <a href="https://wa.me/6285836290424?text=Halo%20FastCargo,%20saya%20butuh%20bantuan%20cek%20resi%20{{ urlencode($trackingNumber) }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-info px-4">
-        Contact WhatsApp Support
-      </a>
-    </div>
-
+    </x-ui.card>
   </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+  (function () {
+    const bindNotFoundSearch = () => {
+      const form = document.getElementById('notFoundTrackForm');
+      const input = document.getElementById('notFoundInput');
+      if (!form || !input) return;
+      form.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const code = input.value.trim();
+        if (code) {
+          window.location.href = '/track/' + encodeURIComponent(code);
+        }
+      });
+    };
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bindNotFoundSearch, { once: true });
+    } else {
+      bindNotFoundSearch();
+    }
+  })();
+</script>
+@endpush

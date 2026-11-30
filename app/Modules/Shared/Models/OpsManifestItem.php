@@ -12,6 +12,7 @@ class OpsManifestItem extends Model
     protected $fillable = [
         'manifest_id',
         'cargo_booking_id',
+        'shipment_leg_id',
         'container_serial_number',
         'container_type',
         'seal_number',
@@ -25,5 +26,10 @@ class OpsManifestItem extends Model
     public function cargoBooking(): BelongsTo
     {
         return $this->belongsTo(OpsCargoBooking::class, 'cargo_booking_id');
+    }
+
+    public function shipmentLeg(): BelongsTo
+    {
+        return $this->belongsTo(OpsShipmentLeg::class, 'shipment_leg_id');
     }
 }

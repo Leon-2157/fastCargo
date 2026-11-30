@@ -1,70 +1,74 @@
-## FastCargo — Development Makefile
-## Jalankan: make <target>
+# FastCargo — Container & Development Makefile
 
-.PHONY: up down restart migrate fresh seed logs shell artisan
+COMPOSE ?= $(shell if command -v podman-compose >/dev/null 2>&1; then echo "podman-compose -f compose.yaml"; else echo "docker compose -f compose.yaml"; fi)
 
-# Jalankan semua container
+.PHONY: up down restart migrate fresh seed logs shell artisan build cache clear npm-build npm-dev settle-latest
+
+# Start all container services in detached mode.
 up:
-	podman-compose up -d
+	$(COMPOSE) up -d
 
-# Hentikan semua container
+# Stop and remove all container services.
 down:
-	podman-compose down
+	$(COMPOSE) down
 
-# Restart semua container
+# Restart all container services.
 restart:
-	podman-compose restart
+	$(COMPOSE) restart
 
-# Jalankan migration
+# Run pending database migrations.
 migrate:
-	podman-compose exec php php artisan migrate
+	$(COMPOSE) exec php php artisan migrate
 
-# Reset database + migrate + seed
+# Reset the database and run all migrations with seeders.
 fresh:
-	podman-compose exec php php artisan migrate:fresh --seed
+	$(COMPOSE) exec php php artisan migrate:fresh --seed
 
-# Seed saja
+# Run database seeders.
 seed:
-	podman-compose exec php php artisan db:seed
+	$(COMPOSE) exec php php artisan db:seed
 
-# Lihat log semua container
+# Stream logs from all services.
 logs:
-	podman-compose logs -f
+	$(COMPOSE) logs -f
 
-# Lihat log container tertentu: make logs-php
+# Stream logs from a specific service: make logs-php
 logs-%:
-	podman-compose logs -f $*
+	$(COMPOSE) logs -f $*
 
-# Masuk ke shell container PHP
+# Open an interactive shell inside the PHP container.
 shell:
-	podman-compose exec php sh
+	$(COMPOSE) exec php sh
 
-# Jalankan artisan command: make artisan CMD="route:list"
+# Execute an Artisan command: make artisan CMD="route:list"
 artisan:
-	podman-compose exec php php artisan $(CMD)
+	$(COMPOSE) exec php php artisan $(CMD)
 
-# Build image ulang
+# Rebuild container images without cache.
 build:
-	podman-compose build --no-cache
+	$(COMPOSE) build --no-cache
 
-# Cache config untuk production
+# Cache configuration, routes, and views for production.
 cache:
-	podman-compose exec php php artisan config:cache
-	podman-compose exec php php artisan route:cache
-	podman-compose exec php php artisan view:cache
+	$(COMPOSE) exec php php artisan config:cache
+	$(COMPOSE) exec php php artisan route:cache
+	$(COMPOSE) exec php php artisan view:cache
 
-# Clear semua cache
+# Clear all application caches.
 clear:
-	podman-compose exec php php artisan config:clear
-	podman-compose exec php php artisan route:clear
-	podman-compose exec php php artisan view:clear
-	podman-compose exec php php artisan cache:clear
+	$(COMPOSE) exec php php artisan config:clear
+	$(COMPOSE) exec php php artisan route:clear
+	$(COMPOSE) exec php php artisan view:clear
+	$(COMPOSE) exec php php artisan cache:clear
 
-# Install npm dan build assets
+# Install npm dependencies and build production frontend assets.
 npm-build:
 	npm install && npm run build
 
-# Dev mode Vite
+# Start Vite development server.
 npm-dev:
 	npm run dev
 
+# Settle the latest pending PayG QRIS transaction via tinker.
+settle-latest:
+	$(COMPOSE) exec php php artisan tinker --execute="$$tx = \App\Modules\Shared\Models\PaymentTransaction::where('payment_status', 'PENDING')->latest('created_at')->first(); if (!$$tx) { echo 'No pending transaction found.\n'; exit(1); } $$res = app(\App\Modules\Shared\Services\PayGPaymentGatewayService::class)->processSettlement($$tx->transaction_ref); echo 'Settled tx ' . $$tx->transaction_ref . ': ' . ($$res['success'] ? 'SUCCESS' : 'FAILED: ' . $$res['message']) . '\n';"

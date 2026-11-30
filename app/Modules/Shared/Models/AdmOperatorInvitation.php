@@ -20,9 +20,12 @@ class AdmOperatorInvitation extends Model
         'hub_name',
         'city',
         'status',
+        'assigned_scope_level',
+        'assigned_country_code',
         'assigned_hub_id',
         'assigned_role_tier',
         'invited_by_admin_id',
+        'proposed_by_user_id',
         'rejection_reason',
         'expires_at',
     ];
@@ -34,7 +37,7 @@ class AdmOperatorInvitation extends Model
         ];
     }
 
-    // Status undangan operator — hindari magic string di seluruh codebase
+    // Avoid hardcoded invitation status strings across modules.
     const STATUS_PENDING_REVIEW = 'PENDING_REVIEW';
 
     const STATUS_INVITATION_SENT = 'INVITATION_SENT';
@@ -53,6 +56,11 @@ class AdmOperatorInvitation extends Model
     public function invitedByAdmin(): BelongsTo
     {
         return $this->belongsTo(User::class, 'invited_by_admin_id');
+    }
+
+    public function proposedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'proposed_by_user_id');
     }
 
     public function isExpired(): bool

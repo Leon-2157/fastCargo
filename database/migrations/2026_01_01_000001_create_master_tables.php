@@ -4,7 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-// Tabel master: users, addresses, companies, ports, routes, hs_codes, exchange_rates
+// Master tables: users, addresses, companies, ports, routes, hs_codes, exchange_rates.
 return new class extends Migration
 {
     public function up(): void
@@ -30,7 +30,7 @@ return new class extends Migration
             $table->timestamp('ktp_verified_at')->nullable();
             $table->string('ktp_file_url')->nullable();
             $table->string('business_type', 50)->nullable();
-            // Timezone customer — auto-detect browser saat login pertama
+            // Auto-detected from browser upon first login for local timestamp display.
             $table->string('timezone', 50)->nullable();
             $table->timestamp('email_verified_at')->nullable();
             $table->rememberToken();
@@ -74,7 +74,7 @@ return new class extends Migration
         });
 
         Schema::create('ports', function (Blueprint $table) {
-            // ID port pakai kode IATA/ICODE: IDJKT, IDSUB, SGSIN, dsb
+            // Port IDs use IATA/UN LOCODE strings such as IDJKT, IDSUB, and SGSIN.
             $table->string('id', 10)->primary();
             $table->string('name');
             $table->string('city', 100);

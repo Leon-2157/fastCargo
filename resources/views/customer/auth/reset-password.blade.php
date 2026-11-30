@@ -1,76 +1,93 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
-  <title>Set New Password — FastCargo Customer Portal</title>
-  <link rel="stylesheet" href="/assets/dashboard/bootstrap/css/bootstrap.min.css">
-  <link rel="stylesheet" href="https://use.fontawesome.com/releases/v5.12.0/css/all.css">
-  <link rel="stylesheet" href="/assets/dashboard/css/styles.min.css?v=2">
-</head>
-<body class="bg-gradient-primary" style="background: linear-gradient(135deg, #0e1526 0%, #1e3a8a 100%);">
-<div class="container">
-  <div class="row justify-content-center">
-    <div class="col-md-8 col-lg-6 col-xl-5">
-      <div class="card shadow-lg my-5 border-0 rounded-4 overflow-hidden" style="background: #ffffff;">
-        <div class="card-body p-4 p-md-5">
-          <div class="text-center mb-4">
-            <div class="mb-2 text-primary">
-              <i class="fas fa-key fa-3x"></i>
-            </div>
-            <h4 class="text-dark fw-bold mb-1">Set New Password</h4>
-            <span class="text-muted small">Establish new login credentials for your customer account</span>
-          </div>
+@extends('layouts.auth')
 
-          @if($errors->any())
-            <div class="alert alert-danger small mb-3">
-              <ul class="mb-0 ps-3">
-                @foreach($errors->all() as $err)
-                  <li>{{ $err }}</li>
-                @endforeach
-              </ul>
-            </div>
-          @endif
+@section('title', __('Set New Password | FastCargo Customer Portal'))
 
-          <form action="{{ route('customer.password.update', [], false) }}" method="POST" class="user">
-            @csrf
-            <input type="hidden" name="token" value="{{ $token }}">
-
-            <div class="mb-3">
-              <label class="form-label small text-muted" for="email">Account Email</label>
-              <input class="form-control form-control-user" type="email" id="email" name="email" value="{{ old('email', $email) }}" required autocomplete="email" readonly>
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label small text-muted" for="password">New Password</label>
-              <input class="form-control form-control-user" type="password" id="password" name="password" placeholder="Minimum 8 characters" autocomplete="new-password" required autofocus>
-              <div class="form-text small" style="font-size: 11px;">Must be at least 8 characters with letters and numbers.</div>
-            </div>
-
-            <div class="mb-3">
-              <label class="form-label small text-muted" for="password_confirmation">Confirm New Password</label>
-              <input class="form-control form-control-user" type="password" id="password_confirmation" name="password_confirmation" placeholder="Re-enter password" autocomplete="new-password" required>
-            </div>
-
-            <div class="p-3 bg-light rounded-3 mb-3 border text-muted" style="font-size: 12px;">
-              <i class="fas fa-lock text-primary me-1"></i>
-              <strong>Security Protocol:</strong> Following password update, you will be prompted to complete Two-Factor Authentication (2FA) verification during sign-in.
-            </div>
-
-            <button class="btn btn-primary d-block w-100 btn-user py-2 fw-bold" type="submit">
-              <i class="fas fa-check-circle me-1"></i> Update Password &amp; Sign In
-            </button>
-          </form>
-
-          <hr class="my-4">
-          <div class="text-center small">
-            <a href="{{ route('customer.login', [], false) }}" class="fw-bold text-primary">Return to Sign In</a>
-          </div>
+@section('content')
+<div class="w-full max-w-md mx-auto">
+  <section class="rounded-2xl border border-[#DCE5F0] bg-white shadow-sm overflow-hidden">
+    <div class="p-6 sm:p-8">
+      <div class="flex items-center justify-between gap-3 pb-5 mb-6 border-b border-[#E2E8F0]">
+        <div class="flex items-center gap-3 min-w-0">
+          <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]">
+            <x-icon name="shield" :size="20" />
+          </span>
+          <span class="font-display text-sm font-semibold tracking-tight text-[#0F172A] truncate">FastCargo</span>
         </div>
+        <x-ui.badge tone="cyan" size="sm">{{ __('Password Reset') }}</x-ui.badge>
       </div>
-    </div>
-  </div>
-</div>
-</body>
-</html>
 
+      <div class="mb-6">
+        <h1 class="font-display text-xl sm:text-2xl font-semibold tracking-tight text-[#0F172A]">
+          {{ __('Set New Password') }}
+        </h1>
+        <p class="mt-1.5 text-sm text-[#334155]">
+          {{ __('Establish new login credentials for your customer account.') }}
+        </p>
+      </div>
+
+      @if($errors->any())
+        <x-ui.alert type="danger" :dismissible="false" class="mb-5">
+          <ul class="list-disc pl-4 space-y-1">
+            @foreach($errors->all() as $err)
+              <li>{{ $err }}</li>
+            @endforeach
+          </ul>
+        </x-ui.alert>
+      @endif
+
+      <form action="{{ route('customer.password.update', [], false) }}" method="POST" class="space-y-4">
+        @csrf
+        <input type="hidden" name="token" value="{{ $token }}">
+
+        @php($isEmailLocked = filled($email))
+        <x-ui.input
+          id="email"
+          name="email"
+          type="email"
+          :label="__('Account Email')"
+          :value="old('email', $email)"
+          autocomplete="email"
+          :readonly="$isEmailLocked"
+          required
+          :class="$isEmailLocked ? 'bg-[#F8FAFC] text-[#475569] cursor-not-allowed' : ''"
+        />
+
+        <x-ui.input
+          id="password"
+          name="password"
+          type="password"
+          :label="__('New Password')"
+          :placeholder="__('Minimum 8 characters')"
+          :hint="__('Use at least 8 characters with letters and numbers.')"
+          autocomplete="new-password"
+          required
+          autofocus
+        />
+
+        <x-ui.input
+          id="password_confirmation"
+          name="password_confirmation"
+          type="password"
+          :label="__('Confirm New Password')"
+          :placeholder="__('Re-enter password')"
+          autocomplete="new-password"
+          required
+        />
+
+        <x-ui.button type="submit" variant="primary" size="lg" icon="check" class="w-full">
+          {{ __('Update Password & Sign In') }}
+        </x-ui.button>
+      </form>
+    </div>
+
+    <div class="border-t border-[#E2E8F0] bg-[#F8FAFC] px-6 py-4 text-center">
+      <a
+        href="{{ route('customer.login', [], false) }}"
+        class="inline-flex min-h-[44px] items-center px-2 text-xs font-semibold text-[#1D4ED8] hover:text-[#1E40AF] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8] rounded-md"
+      >
+        {{ __('Return to Sign In') }}
+      </a>
+    </div>
+  </section>
+</div>
+@endsection

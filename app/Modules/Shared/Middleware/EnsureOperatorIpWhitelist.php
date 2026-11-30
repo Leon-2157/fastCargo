@@ -8,30 +8,31 @@ use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\IpUtils;
 use Symfony\Component\HttpFoundation\Response;
 
-/**
- * Tolak request dari IP yang tidak ada di whitelist VPN operator.
- * Whitelist di-load dari adm_system_settings untuk bisa diubah via admin dashboard.
- */
+// Restrict operator portal access to whitelisted VPN CIDR ranges managed in system settings.
 class EnsureOperatorIpWhitelist
 {
-    /**
-     * Validate that the operator portal request originates from an allowed VPN CIDR.
-     */
     public function handle(Request $request, Closure $next): Response
     {
-        // Saat dev lokal atau proteksi dialihkan ke Zero Trust, skip whitelist check
+        $this->assertAllowed($request);
+
+        return $next($request);
+    }
+
+    public function assertAllowed(Request $request): void
+    {
+        // Skip IP filtering in local development or when delegated to Cloudflare Zero Trust.
         if ($this->appShouldBypassWhitelist()) {
-            return $next($request);
+            return;
         }
 
         $clientIp = $request->ip();
         $allowedRanges = $this->loadAllowedRanges();
 
         if (! empty($clientIp) && ! empty($allowedRanges) && IpUtils::checkIp($clientIp, $allowedRanges)) {
-            return $next($request);
+            return;
         }
 
-        abort(403, 'Access denied: IP not in operator VPN whitelist.');
+        abort(403, __('Access denied: IP not in operator VPN whitelist.'));
     }
 
     private function appShouldBypassWhitelist(): bool
@@ -44,7 +45,7 @@ class EnsureOperatorIpWhitelist
      */
     private function loadAllowedRanges(): array
     {
-        // shortcut: cache 5 menit agar tidak query DB tiap request
+        // Cache CIDR ranges for 5 minutes to avoid querying the database on every request.
         $ranges = cache()->remember('operator_vpn_whitelist', 300, function (): array {
             $setting = DB::table('adm_system_settings')
                 ->where('key', 'operator_vpn_whitelist')

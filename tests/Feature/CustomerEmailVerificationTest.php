@@ -32,12 +32,14 @@ class CustomerEmailVerificationTest extends TestCase
                 'phone' => '+628123456789',
                 'password' => 'SecurePass123!',
                 'password_confirmation' => 'SecurePass123!',
+                'privacy_consent' => '1',
             ]);
 
         $user = User::where('email', 'new-customer@example.test')->firstOrFail();
 
         $response->assertRedirect(route('verification.notice'));
         $this->assertNull($user->email_verified_at);
+        $this->assertNotNull($user->consent_accepted_at);
         Notification::assertSentTo($user, VerifyEmail::class);
     }
 
@@ -61,7 +63,7 @@ class CustomerEmailVerificationTest extends TestCase
 
         $response = $this->actingAs($user, 'customer')->get($url);
 
-        $response->assertRedirect(route('customer.login', [], false));
+        $response->assertRedirectToRoute('customer.dashboard');
         $this->assertTrue($user->fresh()->hasVerifiedEmail());
         Event::assertDispatched(Verified::class);
     }

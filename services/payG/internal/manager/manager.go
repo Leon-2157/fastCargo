@@ -6,11 +6,10 @@ import (
 	"sync"
 	"time"
 
-	"fastcargo/payg/internal/SGpay"
-	"fastcargo/payg/internal/SoBpay"
 	"fastcargo/payg/internal/config"
 	"fastcargo/payg/internal/core"
-	"fastcargo/payg/internal/simulator"
+	"fastcargo/payg/internal/directqris"
+	"fastcargo/payg/internal/directqris/qris"
 	"fastcargo/payg/internal/store"
 )
 
@@ -18,31 +17,25 @@ type Manager struct {
 	mu         sync.RWMutex
 	cfg        *config.Config
 	store      *store.Store
-	sgpay      *SGpay.Engine
-	sobpay     *SoBpay.Engine
-	simulator  *simulator.Engine
+	directqris *directqris.Engine
 	dispatcher *WebhookDispatcher
 	stopChan   chan struct{}
 }
 
 func NewManager(cfg *config.Config, s *store.Store) *Manager {
-	sg := SGpay.NewEngine(s.GetSGPayStaticQR())
+	staticQR := s.GetQRISStaticPayload()
+	if staticQR == "" || cfg.EnvironmentManaged() {
+		staticQR = cfg.QRISStaticPayload
+	}
+	dq := directqris.NewEngine(staticQR)
 	for _, tx := range s.ListRecentTransactions(150) {
-		if tx != nil && tx.Engine == core.EngineSGPay && tx.Status == core.StatusPending {
-			sg.RestorePendingOrder(tx)
+		if tx != nil && (tx.Engine == core.EngineDirectQRIS || tx.Engine == "sgpay") && tx.Status == core.StatusPending {
+			dq.RestorePendingOrder(tx)
 		}
 	}
-	if sess := s.GetShopeeSession(); sess.IsLoggedIn {
-		sg.Shopee().SetSession(sess)
-	}
-	if sess := s.GetGoPaySession(); sess.IsLoggedIn {
-		sg.GoPay().SetSession(sess)
-	}
 
-	sob := SoBpay.NewEngine(s.GetSobpayUsername())
-	sim := simulator.NewEngine()
 	sharedSecret := s.GetSharedSecret()
-	if sharedSecret == "" {
+	if sharedSecret == "" || cfg.EnvironmentManaged() {
 		sharedSecret = cfg.SharedSecret
 	}
 	disp := NewWebhookDispatcher(cfg.WebhookURL, sharedSecret)
@@ -50,28 +43,22 @@ func NewManager(cfg *config.Config, s *store.Store) *Manager {
 	return &Manager{
 		cfg:        cfg,
 		store:      s,
-		sgpay:      sg,
-		sobpay:     sob,
-		simulator:  sim,
+		directqris: dq,
 		dispatcher: disp,
 		stopChan:   make(chan struct{}),
 	}
+}
+
+func (m *Manager) EnvironmentManaged() bool {
+	return m.cfg.EnvironmentManaged()
 }
 
 func (m *Manager) Store() *store.Store {
 	return m.store
 }
 
-func (m *Manager) SGPay() *SGpay.Engine {
-	return m.sgpay
-}
-
-func (m *Manager) SoBPay() *SoBpay.Engine {
-	return m.sobpay
-}
-
-func (m *Manager) Simulator() *simulator.Engine {
-	return m.simulator
+func (m *Manager) DirectQRIS() *directqris.Engine {
+	return m.directqris
 }
 
 func (m *Manager) Dispatcher() *WebhookDispatcher {
@@ -85,9 +72,7 @@ func (m *Manager) GetSystemStatus() core.SystemStatus {
 
 	activeMode := m.store.GetActiveMode()
 	engines := map[string]core.EngineStatus{
-		core.EngineSGPay:     m.sgpay.Status(),
-		core.EngineSoBPay:    m.sobpay.Status(),
-		core.EngineSimulator: m.simulator.Status(),
+		core.EngineDirectQRIS: m.directqris.Status(),
 	}
 
 	txs := m.store.ListRecentTransactions(150)
@@ -111,60 +96,17 @@ func (m *Manager) GetSystemStatus() core.SystemStatus {
 	}
 }
 
-// ResolveEngine decides which engine to route checkout to
-func (m *Manager) ResolveEngine(pref string) string {
-	if pref != "" && pref != core.EngineAuto {
-		return pref
-	}
-
-	globalMode := m.store.GetActiveMode()
-	if globalMode != "" && globalMode != core.EngineAuto {
-		return globalMode
-	}
-
-	// Auto heuristics: SGpay connected > SoBpay connected > Simulator
-	if m.sgpay.Status().Connected {
-		return core.EngineSGPay
-	}
-	if m.sobpay.Status().Connected {
-		return core.EngineSoBPay
-	}
-	return core.EngineSimulator
-}
-
-// CreateCheckout routes payment creation to the designated engine
+// CreateCheckout routes payment creation to the directqris engine
 func (m *Manager) CreateCheckout(ctx context.Context, req core.CheckoutRequest) (*core.CheckoutResponse, error) {
-	chosenEngine := m.ResolveEngine(req.EnginePreference)
-
-	var res *core.CheckoutResponse
-	var err error
-
-	switch chosenEngine {
-	case core.EngineSGPay:
-		res, err = m.sgpay.CreateCheckout(ctx, req)
-	case core.EngineSoBPay:
-		res, err = m.sobpay.CreateCheckout(ctx, req)
-	default:
-		chosenEngine = core.EngineSimulator
-		res, err = m.simulator.CreateCheckout(ctx, req)
-	}
-
+	res, err := m.directqris.CreateCheckout(ctx, req)
 	if err != nil {
-		// Graceful fallback to Simulator if real gateway returns error
-		log.Printf("[PayG] Engine %s failed checkout: %v. Falling back to Simulator.", chosenEngine, err)
-		chosenEngine = core.EngineSimulator
-		res, err = m.simulator.CreateCheckout(ctx, req)
-		if err != nil {
-			return nil, err
-		}
+		return nil, err
 	}
 
-	// Generate QR SVG if QRString is present but QRSvg is empty
 	if res.QRString != "" && res.QRSvg == "" {
-		res.QRSvg, _ = simulator.GenerateQRSvg(res.QRString, 280)
+		res.QRSvg, _ = qris.GenerateQRSvg(res.QRString, 280)
 	}
 
-	// Persist transaction record
 	now := time.Now()
 	expiresAt, _ := time.Parse(time.RFC3339, res.ExpiresAt)
 	tx := &core.Transaction{
@@ -205,6 +147,18 @@ func (m *Manager) SettleTransaction(ctx context.Context, ref string, rawDetails 
 	}
 
 	now := time.Now()
+	if tx.Status == core.StatusExpired || (!tx.ExpiresAt.IsZero() && !now.Before(tx.ExpiresAt)) {
+		if tx.RawDetails == nil {
+			tx.RawDetails = make(map[string]any)
+		}
+		tx.RawDetails["reconciliation_required_at"] = now.UTC().Format(time.RFC3339)
+		tx.Status = core.StatusExpired
+		if err := m.store.RecordTransaction(tx); err != nil {
+			return err
+		}
+		return core.NewAppErrorf(core.CodeInvalidRequest, "QRIS %s has expired. Manual reconciliation is required.", ref)
+	}
+
 	tx.Status = core.StatusSettlement
 	tx.SettledAt = &now
 	if rawDetails != nil {
@@ -216,9 +170,8 @@ func (m *Manager) SettleTransaction(ctx context.Context, ref string, rawDetails 
 		}
 	}
 
-	// Release SGpay unique amount slot
-	if tx.Engine == core.EngineSGPay {
-		m.sgpay.ReleaseUniqueAmount(tx.PayableAmount)
+	if tx.Engine == core.EngineDirectQRIS || tx.Engine == "sgpay" {
+		m.directqris.ReleaseUniqueAmount(tx.PayableAmount)
 	}
 
 	_ = m.store.RecordTransaction(tx)
@@ -273,8 +226,8 @@ func (m *Manager) FailTransaction(ctx context.Context, ref string, status string
 		}
 	}
 
-	if tx.Engine == core.EngineSGPay {
-		m.sgpay.ReleaseUniqueAmount(tx.PayableAmount)
+	if tx.Engine == core.EngineDirectQRIS || tx.Engine == "sgpay" {
+		m.directqris.ReleaseUniqueAmount(tx.PayableAmount)
 	}
 
 	_ = m.store.RecordTransaction(tx)
@@ -335,21 +288,7 @@ func (m *Manager) StartBackgroundPoller() {
 }
 
 func (m *Manager) pollTick() {
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-	defer cancel()
-
-	// 1. SoBpay status check
-	settledSoB := m.sobpay.CheckPendingStatuses(ctx)
-	for _, ref := range settledSoB {
-		_ = m.SettleTransaction(ctx, ref, map[string]any{"source": "sobpay_poller"})
-	}
-
-	// 2. Clean expired orders in SGpay and SoBpay
-	_ = m.sgpay.CleanExpiredOrders()
-	_ = m.sobpay.CleanExpiredOrders()
-
-	// 3. SGpay Shopee & GoPay mutation feeds
-	// In production, matches mutations with e.takenAmounts and settles matches
+	_ = m.directqris.CleanExpiredOrders()
 }
 
 func (m *Manager) Stop() {

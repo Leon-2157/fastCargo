@@ -14,6 +14,8 @@ return [
     |
     */
 
+    'openweather' => ['key' => env('OPENWEATHER_API_KEY')],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],
@@ -33,6 +35,14 @@ return [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
             'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
         ],
+    ],
+
+    'routing' => [
+        'osrm_url' => env('OSRM_BASE_URL', 'https://router.project-osrm.org'),
+    ],
+
+    'fx' => [
+        'endpoint' => env('FX_API_ENDPOINT', 'https://open.er-api.com/v6/latest/IDR'),
     ],
 
 ];

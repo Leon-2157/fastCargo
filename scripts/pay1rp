@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+USAGE="Usage: ${0##*/} <QRIS payment ref>"
+if [[ $# -eq 1 && "$1" == --help ]]; then
+  printf '%s\n' "$USAGE"
+  exit 0
+fi
+if [[ $# -ne 1 || -z "${1:-}" ]]; then
+  printf '%s\n' "$USAGE" >&2
+  exit 1
+fi
+
+REF="$1"
+
+if command -v podman >/dev/null 2>&1 && podman ps --format "{{.Names}}" | grep -qx "fastcargo_php_1"; then
+  exec podman exec fastcargo_php_1 php artisan cli:pay1rp -- "$REF"
+elif command -v docker >/dev/null 2>&1 && docker ps --format "{{.Names}}" | grep -qx "fastcargo_php_1"; then
+  exec docker exec fastcargo_php_1 php artisan cli:pay1rp -- "$REF"
+else
+  SCRIPT_PATH="$(readlink -f -- "${BASH_SOURCE[0]}")"
+  PROJECT_ROOT="$(cd -- "$(dirname -- "$SCRIPT_PATH")/.." && pwd -P)"
+  exec php "$PROJECT_ROOT/artisan" cli:pay1rp -- "$REF"
+fi

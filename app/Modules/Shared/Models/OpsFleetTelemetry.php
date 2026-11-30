@@ -9,7 +9,7 @@ class OpsFleetTelemetry extends Model
 {
     protected $table = 'ops_fleet_telemetry';
 
-    // Tabel hanya menyimpan created_at, tidak ada updated_at
+    // Telemetry rows are append-only time-series points without updated_at.
     const UPDATED_AT = null;
 
     protected $fillable = [
@@ -20,6 +20,7 @@ class OpsFleetTelemetry extends Model
         'speed_knots',
         'heading_degrees',
         'recorded_at',
+        'measured_at_ms',
     ];
 
     protected function casts(): array
@@ -30,6 +31,7 @@ class OpsFleetTelemetry extends Model
             'speed_knots' => 'decimal:2',
             'heading_degrees' => 'decimal:2',
             'recorded_at' => 'datetime',
+        'measured_at_ms' => 'integer',
         ];
     }
 

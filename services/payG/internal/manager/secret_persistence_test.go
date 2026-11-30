@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
-	"fastcargo/payg/internal/SGpay/qris"
 	"fastcargo/payg/internal/config"
 	"fastcargo/payg/internal/core"
+	"fastcargo/payg/internal/directqris/qris"
 	"fastcargo/payg/internal/store"
 )
 
@@ -55,7 +55,7 @@ func TestSharedSecretPersistsAcrossStoreAndManagerRestarts(t *testing.T) {
 	}
 }
 
-func TestSGPayCheckoutPreservesRealMerchantNameFromStaticQR(t *testing.T) {
+func TestDirectQrisCheckoutPreservesRealMerchantNameFromStaticQR(t *testing.T) {
 	dir := t.TempDir()
 	st, err := store.NewStore(dir)
 	if err != nil {
@@ -76,8 +76,8 @@ func TestSGPayCheckoutPreservesRealMerchantNameFromStaticQR(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildEmv failed: %v", err)
 	}
-	if err := st.SetSGPayStaticQR(staticQR); err != nil {
-		t.Fatalf("SetSGPayStaticQR failed: %v", err)
+	if err := st.SetQRISStaticPayload(staticQR); err != nil {
+		t.Fatalf("SetQRISStaticPayload failed: %v", err)
 	}
 
 	cfg := &config.Config{
@@ -92,7 +92,7 @@ func TestSGPayCheckoutPreservesRealMerchantNameFromStaticQR(t *testing.T) {
 		InvoiceNumber:    "INV-TEST-01",
 		Amount:           150000,
 		Currency:         "IDR",
-		EnginePreference: core.EngineSGPay,
+		EnginePreference: core.EngineDirectQRIS,
 		MerchantName:     "FASTCARGO ASEAN LOGISTICS",
 	})
 	if err != nil {
@@ -107,7 +107,7 @@ func TestSGPayCheckoutPreservesRealMerchantNameFromStaticQR(t *testing.T) {
 	}
 }
 
-func TestSGPayPendingUniqueAmountsSurviveRestart(t *testing.T) {
+func TestDirectQrisPendingUniqueAmountsSurviveRestart(t *testing.T) {
 	dir := t.TempDir()
 	st1, err := store.NewStore(dir)
 	if err != nil {
@@ -121,12 +121,15 @@ func TestSGPayPendingUniqueAmountsSurviveRestart(t *testing.T) {
 		PollIntervalSecond: 10,
 	}
 
+	if err := st1.SetQRISStaticPayload("00020101021126610014COM.GO-JEK.WWW01189360091400001234560210GOPAY123450303UMI51440014ID.CO.QRIS.WWW0215ID10200300400500303UMI5204541153033605802ID5914TOKO MAJU JAYA6015JAKARTA SELATAN6105121906304822D"); err != nil {
+		t.Fatal(err)
+	}
 	mgr1 := NewManager(cfg, st1)
 	res1, err := mgr1.CreateCheckout(context.Background(), core.CheckoutRequest{
 		InvoiceNumber:    "INV-RESTART-01",
 		Amount:           100000,
 		Currency:         "IDR",
-		EnginePreference: core.EngineSGPay,
+		EnginePreference: core.EngineDirectQRIS,
 	})
 	if err != nil {
 		t.Fatalf("CreateCheckout 1 failed: %v", err)
@@ -143,36 +146,36 @@ func TestSGPayPendingUniqueAmountsSurviveRestart(t *testing.T) {
 		InvoiceNumber:    "INV-RESTART-02",
 		Amount:           100000,
 		Currency:         "IDR",
-		EnginePreference: core.EngineSGPay,
+		EnginePreference: core.EngineDirectQRIS,
 	})
 	if err != nil {
 		t.Fatalf("CreateCheckout 2 after restart failed: %v", err)
 	}
 
 	if int64(res2.PayableAmount) == int64(res1.PayableAmount) {
-		t.Fatalf("expected restarted SGpay engine to avoid taken payable amount %.0f", res1.PayableAmount)
+		t.Fatalf("expected restarted directqris engine to avoid taken payable amount %.0f", res1.PayableAmount)
 	}
 }
 
-func TestStoreCanClearSGPayStaticQR(t *testing.T) {
+func TestStoreCanClearDirectQrisStaticQR(t *testing.T) {
 	dir := t.TempDir()
 	st, err := store.NewStore(dir)
 	if err != nil {
 		t.Fatalf("NewStore failed: %v", err)
 	}
 
-	if err := st.SetSGPayStaticQR("0002010102116304ABCD"); err != nil {
-		t.Fatalf("SetSGPayStaticQR set failed: %v", err)
+	if err := st.SetQRISStaticPayload("0002010102116304ABCD"); err != nil {
+		t.Fatalf("SetQRISStaticPayload set failed: %v", err)
 	}
-	if err := st.SetSGPayStaticQR(""); err != nil {
-		t.Fatalf("SetSGPayStaticQR clear failed: %v", err)
+	if err := st.SetQRISStaticPayload(""); err != nil {
+		t.Fatalf("SetQRISStaticPayload clear failed: %v", err)
 	}
 
 	stReload, err := store.NewStore(dir)
 	if err != nil {
 		t.Fatalf("NewStore reload failed: %v", err)
 	}
-	if got := stReload.GetSGPayStaticQR(); got != "" {
+	if got := stReload.GetQRISStaticPayload(); got != "" {
 		t.Fatalf("expected cleared static QR '', got %q", got)
 	}
 }
