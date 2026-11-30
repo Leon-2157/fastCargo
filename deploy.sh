@@ -54,15 +54,15 @@ for file in uas/ARCHITECTURE.md uas/API.md uas/DEMO.md uas/VERIFICATION.md uas/R
     [[ -s "$stage/$file" ]] || { printf 'Missing candidate artifact %s\n' "$file" >&2; exit 1; }
 done
 
+"${stage_compose[@]}" run --rm --no-deps --build --user "$(id -u):$(id -g)" \
+    -e COMPOSER_HOME=/tmp/fastcargo-composer php \
+    composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-scripts
 (
     cd "$stage"
     npm ci
     npm run build
     node scripts/verify-vite-build.mjs
 )
-"${stage_compose[@]}" run --rm --no-deps --build --user "$(id -u):$(id -g)" \
-    -e COMPOSER_HOME=/tmp/fastcargo-composer php \
-    composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader --no-scripts
 
 compose=(docker compose --env-file "$env_file")
 options=()
