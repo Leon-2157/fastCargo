@@ -24,7 +24,15 @@ previous="$(git rev-parse HEAD)"
 stage="$(mktemp -d "$backup_dir/.release-XXXXXX")"
 stage_suffix="${stage##*-}"
 stage_project="fastcargo-candidate-${stage_suffix,,}"
-current_compose=(docker compose --env-file "$env_file" --profile tunnel)
+current_compose_file=""
+for candidate in "$root/compose.yaml" "$root/compose.yml" "$root/docker-compose.yaml" "$root/docker-compose.yml" "$root/podman-compose.yml"; do
+    if [[ -f "$candidate" ]]; then
+        current_compose_file="$candidate"
+        break
+    fi
+done
+[[ -n "$current_compose_file" ]] || { echo "No compose file found in $root." >&2; exit 1; }
+current_compose=(docker compose --env-file "$env_file" -f "$current_compose_file" --profile tunnel)
 stage_compose=(docker compose --env-file "$env_file" -p "$stage_project" -f "$stage/compose.yaml")
 mutating=false
 cleanup() {
