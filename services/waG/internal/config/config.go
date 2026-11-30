@@ -24,8 +24,7 @@ type Config struct {
 	AppEnv        string `json:"app_env"`
 	GatewaySecret string `json:"-"`
 
-	// WhatsApp Business Cloud API. The unofficial WhatsApp Web client is
-	// retained for isolated development only and is rejected in production.
+	// Whatsmeow uses a persisted device session. Cloud API uses the credentials below.
 	WhatsAppMode               string `json:"whatsapp_mode"`
 	WhatsAppCloudAccessToken   string `json:"-"`
 	WhatsAppPhoneNumberID      string `json:"-"`
@@ -134,9 +133,23 @@ func loadConfig() *Config {
 	// Try loading .env if exists
 	_ = godotenv.Load(".env")
 	if path := strings.TrimSpace(os.Getenv("CONFIG_FILE")); path != "" && path != ".env" {
-		// Runtime override files are written by authenticated dashboard changes.
-		// They intentionally take precedence over the deployment's initial env.
-		_ = godotenv.Overload(path)
+		overrides, _ := godotenv.Read(path)
+		production := strings.EqualFold(getStringEnv("APP_ENV", "production"), "production")
+		for key, value := range overrides {
+			if production && environmentOnlyKey(key) {
+				continue
+			}
+			// A volume restored from development must not disable production validation.
+			switch key {
+			case "APP_ENV", "WHATSAPP_MODE", "WEBHOOK_URL", "GATEWAY_SECRET", "SESSION_DB_PATH", "AI_ENABLED":
+				if _, supplied := os.LookupEnv(key); supplied {
+					continue
+				}
+			}
+			if managedEnvKey(key) {
+				_ = os.Setenv(key, value)
+			}
+		}
 	}
 
 	c := &Config{
@@ -217,26 +230,28 @@ func (c *Config) ValidateForProduction() error {
 	if len(c.GatewaySecret) < 32 || c.GatewaySecret == "rideon-wa-secret-2026" {
 		return fmt.Errorf("GATEWAY_SECRET wajib berupa secret acak dengan minimal 32 byte")
 	}
-	if c.WhatsAppMode != "cloud" {
-		return fmt.Errorf("production hanya mendukung WHATSAPP_MODE=cloud; klien WhatsApp Web tidak didukung")
+	if c.WhatsAppMode != "cloud" && c.WhatsAppMode != "whatsmeow" {
+		return fmt.Errorf("WHATSAPP_MODE production harus cloud atau whatsmeow")
 	}
-	if len(c.WhatsAppCloudAccessToken) < 32 || c.WhatsAppPhoneNumberID == "" || c.WhatsAppAppSecret == "" || c.WhatsAppWebhookVerifyToken == "" {
-		return fmt.Errorf("kredensial WhatsApp Cloud API belum lengkap")
-	}
-	if len(c.WhatsAppAppSecret) < 32 || len(c.WhatsAppWebhookVerifyToken) < 32 {
-		return fmt.Errorf("WHATSAPP_APP_SECRET dan WHATSAPP_WEBHOOK_VERIFY_TOKEN harus berupa secret kuat minimal 32 byte")
-	}
-	if !validGraphVersion(c.WhatsAppGraphAPIVersion) {
-		return fmt.Errorf("WHATSAPP_GRAPH_API_VERSION harus diisi dengan versi Graph API yang didukung, misalnya vNN.N")
-	}
-	if !digitsOnly(c.WhatsAppPhoneNumberID) {
-		return fmt.Errorf("WHATSAPP_PHONE_NUMBER_ID harus berisi ID numerik")
-	}
-	if !validTemplateName(c.WhatsAppOTPTemplateDefault) || !validTemplateName(c.WhatsAppOTPTemplateReset) {
-		return fmt.Errorf("nama template OTP Cloud API default dan reset wajib diisi")
-	}
-	if !validLanguageCode(c.WhatsAppOTPLanguage) {
-		return fmt.Errorf("WHATSAPP_OTP_LANGUAGE tidak valid")
+	if c.WhatsAppMode == "cloud" {
+		if len(c.WhatsAppCloudAccessToken) < 32 || c.WhatsAppPhoneNumberID == "" || c.WhatsAppAppSecret == "" || c.WhatsAppWebhookVerifyToken == "" {
+			return fmt.Errorf("kredensial WhatsApp Cloud API belum lengkap")
+		}
+		if len(c.WhatsAppAppSecret) < 32 || len(c.WhatsAppWebhookVerifyToken) < 32 {
+			return fmt.Errorf("WHATSAPP_APP_SECRET dan WHATSAPP_WEBHOOK_VERIFY_TOKEN harus berupa secret kuat minimal 32 byte")
+		}
+		if !validGraphVersion(c.WhatsAppGraphAPIVersion) {
+			return fmt.Errorf("WHATSAPP_GRAPH_API_VERSION harus diisi dengan versi Graph API yang didukung, misalnya vNN.N")
+		}
+		if !digitsOnly(c.WhatsAppPhoneNumberID) {
+			return fmt.Errorf("WHATSAPP_PHONE_NUMBER_ID harus berisi ID numerik")
+		}
+		if !validTemplateName(c.WhatsAppOTPTemplateDefault) || !validTemplateName(c.WhatsAppOTPTemplateReset) {
+			return fmt.Errorf("nama template OTP Cloud API default dan reset wajib diisi")
+		}
+		if !validLanguageCode(c.WhatsAppOTPLanguage) {
+			return fmt.Errorf("WHATSAPP_OTP_LANGUAGE tidak valid")
+		}
 	}
 	if c.DashboardPasswordDefault != "" {
 		return fmt.Errorf("DASHBOARD_PASSWORD_DEFAULT tidak boleh dipakai di production; gunakan ADMIN_PASSWORD_HASH")
@@ -402,6 +417,15 @@ func (c *Config) UpdateAndPersist(updates map[string]string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
+	production := strings.EqualFold(c.AppEnv, "production")
+	if production {
+		for key := range updates {
+			if environmentOnlyKey(key) {
+				return fmt.Errorf("setting %s is managed through the environment", key)
+			}
+		}
+	}
+
 	// Read existing .env file into map
 	path := strings.TrimSpace(os.Getenv("CONFIG_FILE"))
 	if path == "" {
@@ -411,7 +435,7 @@ func (c *Config) UpdateAndPersist(updates map[string]string) error {
 	if readErr != nil {
 		envMap = make(map[string]string)
 		for _, item := range os.Environ() {
-			if key, value, ok := strings.Cut(item, "="); ok && managedEnvKey(key) {
+			if key, value, ok := strings.Cut(item, "="); ok && managedEnvKey(key) && (!production || !environmentOnlyKey(key)) {
 				envMap[key] = value
 			}
 		}
@@ -484,6 +508,18 @@ func (c *Config) UpdateAndPersist(updates map[string]string) error {
 	}
 
 	return nil
+}
+
+func environmentOnlyKey(key string) bool {
+	switch key {
+	case "APP_ENV", "WHATSAPP_MODE", "WEBHOOK_URL", "GATEWAY_SECRET", "SESSION_DB_PATH",
+		"ADMIN_PASSWORD_HASH", "DASHBOARD_PASSWORD_DEFAULT", "WHATSAPP_CLOUD_ACCESS_TOKEN",
+		"WHATSAPP_APP_SECRET", "WHATSAPP_WEBHOOK_VERIFY_TOKEN", "WHATSAPP_PHONE_NUMBER_ID",
+		"AI_ENABLED", "AI_API_KEY", "AI_BASE_URL":
+		return true
+	default:
+		return false
+	}
 }
 
 func managedEnvKey(key string) bool {

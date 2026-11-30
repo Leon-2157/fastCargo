@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'enabled' => (bool) env('AI_ENABLED', env('APP_ENV', 'production') !== 'production'),
+
     'default' => env('AI_DEFAULT_PROVIDER', 'custom'),
 
     'timeout' => (int) env('AI_TIMEOUT', 30),

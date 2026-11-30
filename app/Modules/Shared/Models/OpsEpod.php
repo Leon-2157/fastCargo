@@ -12,6 +12,7 @@ class OpsEpod extends Model
     protected $fillable = [
         'cargo_booking_id',
         'recipient_name',
+        'recipient_relation',
         'recipient_phone',
         'signature_image_path',
         'photo_proof_path',

@@ -52,9 +52,10 @@ class EscrowSettlementService
         OpsIncidentEscalation $incident,
         string $adminName,
         ?string $notes = null,
-        bool $toWallet = false
+        bool $toWallet = false,
+        ?string $adminUserId = null,
     ): array {
-        return $this->refundService->refundCustomerFromEscrow($incident, $adminName, $notes, $toWallet);
+        return $this->refundService->refundCustomerFromEscrow($incident, $adminName, $notes, $toWallet, $adminUserId);
     }
 
     /**
@@ -64,8 +65,10 @@ class EscrowSettlementService
         OpsIncidentEscalation $incident,
         float $demurrageAmount,
         string $adminName,
-        ?string $notes = null
+        ?string $notes = null,
+        bool $toWallet = false,
+        ?string $adminUserId = null,
     ): array {
-        return $this->refundService->settleHubDemurrageAndPartialRefund($incident, $demurrageAmount, $adminName, $notes);
+        return $this->refundService->settleHubDemurrageAndPartialRefund($incident, $demurrageAmount, $adminName, $notes, $toWallet, $adminUserId);
     }
 }

@@ -4,6 +4,7 @@ namespace App\Modules\Shared\Controllers;
 
 use App\Jobs\SendWhatsAppNotification;
 use App\Modules\Shared\Models\AdmSystemSetting;
+use App\Modules\Shared\Services\PilotAudience;
 use App\Modules\Shared\WhatsApp\WaGatewayClient;
 use App\Modules\Shared\WhatsApp\WhatsAppAiAgentService;
 use Illuminate\Http\JsonResponse;
@@ -52,7 +53,11 @@ class WaGatewayWebhookController extends Controller
         $eventId = trim((string) ($request->header('Idempotency-Key') ?? $request->input('event_id') ?? ''));
 
         if (strlen($sender) < 8 || strlen($sender) > 15) {
-            return response()->json(['status' => 'error', 'error' => 'Invalid sender phone number.'], 422);
+            return response()->json(['status' => 'error', 'error' => __('Invalid sender phone number.')], 422);
+        }
+
+        if (! PilotAudience::allowsPhone($sender)) {
+            return response()->json(['status' => 'ignored']);
         }
 
         if ($message === '') {

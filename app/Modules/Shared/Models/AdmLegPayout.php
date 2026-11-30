@@ -15,6 +15,7 @@ class AdmLegPayout extends Model
     protected $fillable = [
         'cargo_booking_id',
         'shipment_leg_id',
+        'incident_id',
         'operator_profile_id',
         'payout_amount_idr',
         'weight_ratio',
@@ -39,6 +40,10 @@ class AdmLegPayout extends Model
     {
         if ($this->disbursed_at) {
             return 'DISBURSED';
+        }
+
+        if ($this->incident_id !== null) {
+            return $this->settled_at && $this->operator_profile_id ? 'READY' : 'HELD';
         }
 
         $escrow ??= $this->cargoBooking?->escrowLedger;

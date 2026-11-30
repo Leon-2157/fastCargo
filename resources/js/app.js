@@ -1,3 +1,4 @@
+import { t, currentLocale, translateStatus } from './ui/i18n.js';
 import { initCustomerCockpit } from './dashboard/customer-cockpit.js';
 import { initGlobalStarfield } from './ui/global-starfield.js';
 import { initModalController, Modal, Dropdown } from './ui/modal-controller.js';
@@ -9,19 +10,23 @@ import { initGovernanceContent } from './ui/governance-content.js';
 import { initOperatorQrScanner } from './operator/qr-scanner.js';
 import { initBulkLegActions } from './operator/bulk-leg-actions.js';
 import { initLiveGpsPush } from './operator/live-gps-push.js';
+import { syncWizardQrisCountdown } from './qris/wizard-countdown.js';
 import * as FastCargoQris from './qris/decoder.js';
 import { initAdminSettings, focusTestButton } from './settings/index.js';
 
 const MAP_SELECTOR = [
     '#shipmentMap',
+    '#adminShipmentMap',
     '#trackingMap',
     '#fleetMap',
+    '#operatorBookingMap',
     '#countryBookingMap',
     '#bookingWizardGeoRoot',
     '#wizardRoutePreviewMap',
     '[id$="CockpitMap"]',
     '[id$="CoordinateMap"]',
     '[data-cockpit-map-root]',
+    '[data-corridor-map-root]',
     '[data-map-picker]',
     '[data-map-module]',
 ].join(', ');
@@ -58,7 +63,6 @@ function installLazyMapProxies() {
         const stub = {
             __fcLazyQueue: true,
             init: (...args) => queueCall('wizardInit', args),
-            updateQrisCountdown: () => {},
         };
         window.FastCargoWizardMap = stub;
         window.FastCargoWizardPlanner = stub;
@@ -134,6 +138,7 @@ function exposeGlobals() {
     installLazyMapProxies();
 
     window.FastCargo = Object.assign(window.FastCargo || {}, {
+        i18n: { t, currentLocale, translateStatus },
         ui: { Modal, Dropdown, Collapse, copyToClipboard },
         qris: window.FastCargoQris,
         settings: window.FastCargoAdminSettings,
@@ -162,6 +167,7 @@ export function initFastCargoApp() {
     initLiveGpsPush();
     initAdminSettings();
     detectAndBootMaps();
+    syncWizardQrisCountdown();
     registerServiceWorker();
 }
 
@@ -193,13 +199,17 @@ if (typeof document !== 'undefined') {
         initClipboard();
         initAdminSettings();
         detectAndBootMaps();
+        syncWizardQrisCountdown();
     });
 
     document.addEventListener('livewire:init', () => {
         if (window.Livewire && typeof window.Livewire.hook === 'function' && !window.__fcAppCommitHooked) {
             window.__fcAppCommitHooked = true;
             window.Livewire.hook('commit', ({ succeed }) => {
-                succeed(() => requestAnimationFrame(detectAndBootMaps));
+                succeed(() => requestAnimationFrame(() => {
+                    detectAndBootMaps();
+                    syncWizardQrisCountdown();
+                }));
             });
         }
     });

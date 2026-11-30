@@ -16,25 +16,53 @@ class LegDispatchController extends Controller
     {
         $actor = Auth::guard('operator')->user()?->operatorProfile;
         if (! $actor) {
-            abort(403, 'Operator profile missing.');
+            abort(403, __('Operator profile missing.'));
         }
 
         $leg = OpsShipmentLeg::findOrFail($legId);
         $this->legExecution->dispatchLeg($leg, $actor);
 
-        return back()->with('success', "Leg #{$leg->sequence_order} ({$leg->leg_type}) dispatched; live GPS telemetry started.");
+        return back()->with('success', __('Leg #:seq (:type) dispatched; live GPS telemetry started.', [
+            'seq' => $leg->sequence_order,
+            'type' => __(str_replace('_', ' ', $leg->leg_type)),
+        ]));
     }
 
     public function handover(string $legId): RedirectResponse
     {
         $actor = Auth::guard('operator')->user()?->operatorProfile;
         if (! $actor) {
-            abort(403, 'Operator profile missing.');
+            abort(403, __('Operator profile missing.'));
         }
 
         $leg = OpsShipmentLeg::findOrFail($legId);
         $this->legExecution->confirmHandover($leg, $actor);
 
-        return back()->with('success', "Leg #{$leg->sequence_order} handover confirmed and routed to next station.");
+        return back()->with('success', __('Leg #:seq handover confirmed and routed to next station.', [
+            'seq' => $leg->sequence_order,
+        ]));
+    }
+
+    public function handoverAndDispatch(string $legId): RedirectResponse
+    {
+        $actor = Auth::guard('operator')->user()?->operatorProfile;
+        if (! $actor) {
+            abort(403, __('Operator profile missing.'));
+        }
+
+        $leg = OpsShipmentLeg::findOrFail($legId);
+        $nextLeg = $this->legExecution->confirmHandoverAndDispatchNext($leg, $actor);
+
+        if ($nextLeg) {
+            return back()->with('success', __('Leg #:seq handed over and Leg #:next_seq (:next_type) dispatched; live GPS telemetry started.', [
+                'seq' => $leg->sequence_order,
+                'next_seq' => $nextLeg->sequence_order,
+                'next_type' => __(str_replace('_', ' ', $nextLeg->leg_type)),
+            ]));
+        }
+
+        return back()->with('success', __('Leg #:seq handover confirmed and routed to next station.', [
+            'seq' => $leg->sequence_order,
+        ]));
     }
 }

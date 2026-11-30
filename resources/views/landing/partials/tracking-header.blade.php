@@ -34,7 +34,7 @@
           role="status"
           aria-live="polite"
         >
-          {{ str_replace('_', ' ', strtoupper($booking->cargo_status ?? 'BOOKED')) }}
+          {{ __(str_replace('_', ' ', strtoupper($booking->cargo_status ?? 'BOOKED'))) }}
         </x-ui.badge>
 
         @if(!empty($waSupportPhone))
@@ -43,7 +43,7 @@
             target="_blank"
             rel="noopener noreferrer"
             class="min-h-[44px] inline-flex items-center gap-2 rounded-full border border-emerald-glow/50 bg-[#047857] px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-[#065F46] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
-            title="Ask FastCargo WhatsApp Support Bot"
+            title="{{ __('Ask FastCargo WhatsApp Support Bot') }}"
           >
             <i class="fab fa-whatsapp text-base" aria-hidden="true"></i>
             <span>{{ __('tracking.ask_bot') }}</span>
@@ -63,13 +63,13 @@
             {{ $pubOriginHub?->name ?? $booking->origin_hub_id ?? $booking->route?->origin_port_id }}
           </h2>
           <p class="text-xs font-mono text-cyan-glow">
-            {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($pubOriginHub) ?: 'ASEAN Hub' }}
+            {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($pubOriginHub) ?: __('World Hub') }}
           </p>
         </div>
 
         <div class="flex flex-col items-center gap-2 md:col-span-4">
           <x-ui.badge tone="cyan" size="xs">
-            {{ $booking->service_tier ?: 'REGULAR' }} MULTI-LEG
+            {{ __($booking->service_tier ?: 'REGULAR') }} {{ __('MULTI-LEG') }}
           </x-ui.badge>
           <div class="relative flex w-full items-center justify-center py-2">
             <div class="h-0.5 w-full rounded-full bg-gradient-to-r from-cyan-glow via-emerald-glow to-cyan-glow shadow-glow-cyan"></div>
@@ -93,7 +93,7 @@
             {{ $pubDestHub?->name ?? $booking->destination_hub_id ?? $booking->route?->destination_port_id }}
           </h2>
           <p class="text-xs font-mono text-cyan-glow">
-            {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($pubDestHub) ?: 'ASEAN Hub' }}
+            {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($pubDestHub) ?: __('World Hub') }}
           </p>
         </div>
       </div>
@@ -108,7 +108,7 @@
       <div class="fc-surface-elevated p-3.5">
         <span class="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{{ __('tracking.service_tier') }}</span>
         <span class="mt-1 block font-display text-sm font-semibold text-ink-primary">
-          {{ $booking->service_tier ?: 'REGULAR' }} &middot; {{ $booking->cargo_type ?? 'GENERAL' }}
+          {{ __($booking->service_tier ?: 'REGULAR') }} &middot; {{ __(str_replace('_', ' ', (string) ($booking->cargo_type ?? 'GENERAL'))) }}
         </span>
       </div>
       <div class="fc-surface-elevated p-3.5">
@@ -126,7 +126,7 @@
       <div class="fc-surface-elevated p-3.5">
         <span class="block text-[11px] font-semibold uppercase tracking-wider text-ink-muted">{{ __('tracking.customs_clearance') }}</span>
         <div class="mt-1">
-          <x-ui.badge :tone="$channelTone" size="sm" dot>{{ $cleanChannel }} CHANNEL</x-ui.badge>
+          <x-ui.badge :tone="$channelTone" size="sm" dot>{{ __($cleanChannel . ' CHANNEL') }}</x-ui.badge>
         </div>
       </div>
     </div>

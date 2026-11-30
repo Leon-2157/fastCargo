@@ -3,6 +3,7 @@
 namespace App\Modules\Admin\Services\Settings;
 
 use App\Modules\Shared\Models\AdmSystemSetting;
+use App\Modules\Shared\Services\EmvcoQrisService;
 use App\Modules\Shared\Services\PayG\PaymentWebhookMatcher;
 use App\Modules\Shared\Services\PayGPaymentGatewayService;
 use Illuminate\Validation\ValidationException;
@@ -21,11 +22,15 @@ class PaymentSettingsManager
     {
         $paygStatus = $this->paygService->getGatewayStatus();
         $paygActiveMode = AdmSystemSetting::get('payg_active_mode', 'direct_qris');
-        $rawStaticQr = AdmSystemSetting::get('payg_qris_static_payload')
-            ?? AdmSystemSetting::get('payg_sgpay_static_qr', '');
+        $rawStaticQr = PayGPaymentGatewayService::configuredMerchantQr();
         $paygStaticQr = PayGPaymentGatewayService::cleanQrisString((string) $rawStaticQr);
-        $paygSecret = (string) AdmSystemSetting::get('payg_secret', config('payg.secret', ''));
-        $merchantPreview = $paygStaticQr !== '' ? $this->paygService->parseEmvcoMetadata($paygStaticQr) : null;
+        $paygSecret = PayGPaymentGatewayService::configuredSharedSecret();
+        $metadata = $this->paygService->parseEmvcoMetadata($paygStaticQr);
+        $isMerchantConfigured = app(EmvcoQrisService::class)->isPilotMerchantQr($metadata);
+        if (app()->isProduction()) {
+            $paygStaticQr = '';
+        }
+        $merchantPreview = $paygStaticQr !== '' ? $metadata : null;
         $staticQrSvg = ($paygStaticQr !== '' && ($merchantPreview['valid'] ?? false))
             ? $this->paygService->renderQrSvg($paygStaticQr)
             : null;
@@ -39,8 +44,9 @@ class PaymentSettingsManager
                 'merchant_preview' => $merchantPreview,
                 'static_qr_svg' => $staticQrSvg,
                 'secret' => $paygSecret !== '' ? '••••••••••••••••' : '',
+                'is_merchant_configured' => $isMerchantConfigured,
                 'is_secret_configured' => $paygSecret !== '',
-                'webhook_url' => url('/api/internal/payg/webhook'),
+                'webhook_url' => rtrim(config('app.portal_urls.landing'), '/').'/api/internal/payg/webhook',
             ],
             'merchantPreview' => $merchantPreview,
             'staticQrSvg' => $staticQrSvg,
@@ -67,12 +73,12 @@ class PaymentSettingsManager
             }
 
             $cleanedQr = PayGPaymentGatewayService::cleanQrisString((string) $validated[$fieldKey]);
-            if ($cleanedQr !== '' && ! $this->paygService->isValidEmvcoQris($cleanedQr)) {
-                $meta = $this->paygService->parseEmvcoMetadata($cleanedQr);
-                $reason = $meta['error'] ?? 'Invalid EMVCo ASPI QRIS format or CRC-16 checksum.';
+            $meta = $this->paygService->parseEmvcoMetadata($cleanedQr);
+            if ($cleanedQr !== '' && ! app(EmvcoQrisService::class)->isPilotMerchantQr($meta)) {
+                $reason = $meta['error'] ?? __('A static IDR GoPay merchant QRIS is required.');
 
                 throw ValidationException::withMessages([
-                    $fieldKey => "Invalid static QRIS: {$reason}",
+                    $fieldKey => __('Invalid static QRIS: :reason', ['reason' => $reason]),
                 ]);
             }
 
@@ -159,7 +165,7 @@ class PaymentSettingsManager
                     'success' => false,
                     'amount' => null,
                     'matching_invoices' => 0,
-                    'message' => 'No positive IDR amount was found in the notification text.',
+                    'message' => __('No positive IDR amount was found in the notification text.'),
                 ],
             ];
         }
@@ -174,10 +180,10 @@ class PaymentSettingsManager
                 'formatted_amount' => 'Rp '.number_format($amount, 0, ',', '.'),
                 'matching_invoices' => $matchingInvoices,
                 'message' => $matchingInvoices === 1
-                    ? 'Amount detected and uniquely matches 1 pending invoice.'
+                    ? __('Amount detected and uniquely matches 1 pending invoice.')
                     : ($matchingInvoices > 1
-                        ? "Warning: {$matchingInvoices} pending invoices share this amount (409 Conflict)."
-                        : 'Amount extracted; no pending invoice with this amount in the last 24 hours.'),
+                        ? __('Warning: :count pending invoices share this amount (409 Conflict).', ['count' => $matchingInvoices])
+                        : __('Amount extracted; no pending invoice with this amount in the last 24 hours.')),
             ],
         ];
     }

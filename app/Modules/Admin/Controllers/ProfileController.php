@@ -2,6 +2,7 @@
 
 namespace App\Modules\Admin\Controllers;
 
+use App\Modules\Shared\Services\AuditLogService;
 use App\Modules\Shared\Services\ProfilePasswordService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -35,9 +36,21 @@ class ProfileController
             $validated['notification_preferences'] = array_map(boolval(...), $validated['notification_preferences']);
         }
 
+        $auditFields = ['name', 'email', 'username', 'phone', 'notification_preferences'];
+        $before = $user->only($auditFields);
         $user->update($validated);
+        $after = $user->fresh()->only($auditFields);
 
-        return back()->with('success', 'Profile updated successfully.');
+        AuditLogService::record(
+            'ADMIN_PROFILE_UPDATED',
+            'users',
+            (string) $user->id,
+            $before,
+            $after,
+            $request
+        );
+
+        return back()->with('success', __('Profile updated successfully.'));
     }
 
     public function updatePassword(Request $request, ProfilePasswordService $passwords): RedirectResponse

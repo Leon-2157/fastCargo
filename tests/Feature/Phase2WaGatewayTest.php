@@ -5,10 +5,13 @@ namespace Tests\Feature;
 use App\Jobs\SendWhatsAppNotification;
 use App\Modules\Customer\Livewire\BookingWizard;
 use App\Modules\Shared\AI\AiManager;
+use App\Modules\Shared\Livewire\AiChatWidget;
+use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Models\OpsCargoBooking;
-use App\Modules\Shared\Models\OpsOperatorProfile;
+use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\User;
+use App\Modules\Shared\Services\RoutingEngineService;
 use App\Modules\Shared\WhatsApp\WaGatewayClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -23,6 +26,7 @@ class Phase2WaGatewayTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->configureTestMerchant();
         $this->seed();
         AiManager::reset();
     }
@@ -70,6 +74,22 @@ class Phase2WaGatewayTest extends TestCase
             return ($request['target'] ?? null) === '6281234567890'
                 && ($request['message'] ?? null) === 'Cargo alert!';
         });
+    }
+
+    public function test_gateway_needs_positive_acknowledgement_and_message_id(): void
+    {
+        Http::fake(['wag.test/send' => Http::sequence()
+            ->push(['status' => false, 'messageId' => 'old'])
+            ->push(['status' => true])
+            ->push(['status' => true, 'messageId' => '  '])
+            ->pushFailedConnection('HTTP fixture timed out after the configured deadline.')
+            ->push(['status' => true, 'messageId' => 'accepted'])]);
+        $client = new WaGatewayClient('http://wag.test', 'test');
+        $this->assertFalse($client->sendText('628111111111', 'test'));
+        $this->assertFalse($client->sendText('628111111111', 'test'));
+        $this->assertFalse($client->sendText('628111111111', 'test'));
+        $this->assertFalse($client->sendText('628111111111', 'test'));
+        $this->assertTrue($client->sendText('628111111111', 'test'));
     }
 
     public function test_wag_client_falls_back_to_public_status_when_internal_status_returns_404(): void
@@ -170,28 +190,42 @@ class Phase2WaGatewayTest extends TestCase
         Http::assertSent(fn ($request): bool => str_ends_with($request->url(), '/logout'));
     }
 
+    public function test_wa_process_session_and_last_seen_are_independent(): void
+    {
+        config(['wagateway.base_url' => 'http://wag.test']);
+        $admin = User::where('email', 'admin@fastcargo.internal')->sole();
+        AdmSystemSetting::set('wag_connected', '1');
+        Http::fake([
+            'wag.test/internal/status' => Http::sequence()
+                ->push(['paired' => true, 'status' => 'connected'])
+                ->push(['ready' => true, 'status' => 'connected'])
+                ->push(['ready' => false, 'paired' => true, 'status' => 'disconnected'])
+                ->pushFailedConnection('HTTP fixture timed out after the configured deadline.'),
+            'wag.test/qr' => Http::response([], 404),
+        ]);
+        Http::preventStrayRequests();
+        $this->freezeTime();
+        $url = 'http://admin.fastcargo.local/wa-gateway/status';
+        $this->actingAs($admin, 'admin')->getJson($url)->assertOk()
+            ->assertJsonPath('reachable', true)->assertJsonPath('connected', false);
+        $connected = $this->getJson($url)->assertOk()
+            ->assertJsonPath('reachable', true)->assertJsonPath('connected', true);
+        $lastSeen = $connected->json('last_seen');
+        $this->assertNotEmpty($lastSeen);
+
+        $this->travel(5)->minutes();
+        $this->getJson($url)->assertOk()
+            ->assertJsonPath('reachable', true)->assertJsonPath('connected', false)->assertJsonPath('last_seen', $lastSeen);
+        $this->getJson($url)->assertOk()
+            ->assertJsonPath('reachable', false)->assertJsonPath('connected', false)->assertJsonPath('last_seen', $lastSeen);
+    }
+
     public function test_booking_and_operator_milestones_dispatch_whatsapp_notifications(): void
     {
         Queue::fake();
 
         $customer = User::where('email', 'customer@example.com')->firstOrFail();
-        $operator = User::where('email', 'operator@fastcargo.com')->firstOrFail();
-
-        $sinOperator = User::create([
-            'name' => 'Singapore Hub Operator',
-            'email' => 'sgsin.operator@fastcargo.com',
-            'password' => bcrypt('password'),
-            'user_type' => 'OPERATOR_USER',
-            'status' => 'ACTIVE',
-        ]);
-        OpsOperatorProfile::create([
-            'user_id' => $sinOperator->id,
-            'employee_id' => 'OPS-SIN-001',
-            'assigned_hub_id' => 'SGSIN',
-            'role_tier' => 'OPERATOR_INTERNATIONAL',
-            'kpi_rating' => 4.90,
-            'is_on_duty' => true,
-        ]);
+        $operator = User::where('email', 'operator.id@fastcargo.com')->firstOrFail();
 
         Livewire::actingAs($customer, 'customer')
             ->test(BookingWizard::class)
@@ -241,15 +275,19 @@ class Phase2WaGatewayTest extends TestCase
                 && str_contains($job->message, 'SAILING');
         });
 
-        $this->actingAs($operator, 'operator')
+        $destinationOperator = User::where('email', 'operator.sg@fastcargo.com')->firstOrFail();
+        $seededBooking->update(['cargo_status' => 'OUT_FOR_DELIVERY']);
+
+        $this->actingAs($destinationOperator, 'operator')
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/epod/{$seededBooking->id}", [
                 'recipient_name' => 'Budi Santoso',
                 'recipient_phone' => '+6281999888777',
                 'latitude' => 1.2644,
                 'longitude' => 103.8222,
+                'signature_data' => $this->drawnSignatureDataUri(),
             ])
-            ->assertRedirect();
+            ->assertRedirect()->assertSessionHasNoErrors();
 
         Queue::assertPushed(SendWhatsAppNotification::class, function (SendWhatsAppNotification $job): bool {
             return $job->contextTag === 'booking_delivered_recipient'
@@ -346,6 +384,53 @@ class Phase2WaGatewayTest extends TestCase
         Queue::assertPushed(SendWhatsAppNotification::class, 2);
     }
 
+    public function test_web_and_whatsapp_use_the_same_authorized_shipment_invoice_and_tariff_facts(): void
+    {
+        Queue::fake();
+        Http::fake();
+        Http::preventStrayRequests();
+        $customer = User::where('email', 'customer@example.com')->sole();
+        $booking = OpsCargoBooking::where('shipper_id', $customer->id)->firstOrFail();
+        $invoice = AdmInvoice::where('user_id', $customer->id)->firstOrFail();
+        $invoice->update(['payment_status' => 'PAID_SETTLED', 'total_invoice_amount' => 1456799]);
+        $other = User::factory()->create(['email_verified_at' => now(), 'user_type' => 'RETAIL_CUSTOMER', 'status' => 'ACTIVE']);
+        $foreignInvoice = $invoice->replicate();
+        $foreignInvoice->fill([
+            'invoice_number' => 'INV-PRIVATE-FIXTURE',
+            'user_id' => $other->id,
+            'cargo_booking_id' => null,
+            'total_invoice_amount' => 9876543,
+        ])->save();
+
+        $route = app(RoutingEngineService::class)->planRoute(
+            Port::findOrFail('IDJKT'),
+            Port::findOrFail('SGSIN'),
+            'REGULAR', 'GENERAL_CARGO', 20, 0,
+        );
+        $cases = [
+            ["Cek resi {$booking->tracking_number}", str_replace('_', ' ', $booking->cargo_status), null],
+            ['Cek resi RPN-UNKNOWN-FIXTURE', 'No matching FastCargo data', null],
+            ["Apakah pembayaran {$invoice->invoice_number} lunas?", 'PAID_SETTLED · IDR 1,456,799', null],
+            ['Cek INV-PRIVATE-FIXTURE', 'No matching FastCargo data', '9,876,543'],
+            ['Tarif dari IDJKT ke SGSIN untuk 20 kg', number_format($route['total_fee_idr']), null],
+        ];
+        $web = Livewire::actingAs($customer, 'customer')->test(AiChatWidget::class);
+        foreach ($cases as [$question, $expected, $hidden]) {
+            $web->set('userMessage', $question)->call('sendMessage');
+            $webReply = collect($web->get('messages'))->last()['content'];
+            $response = $this->postJson('http://fastcargo.local/api/internal/wag/webhook', [
+                'sender' => $customer->phone, 'message' => $question,
+            ], ['X-Gateway-Secret' => 'testing-wag-secret'])->assertOk();
+            $this->assertSame($webReply, $response->json('reply'));
+            $this->assertStringContainsString($expected, $webReply);
+            if ($hidden !== null) {
+                $this->assertStringNotContainsString($hidden, $webReply);
+            }
+        }
+        Http::assertNothingSent();
+        Queue::assertPushed(SendWhatsAppNotification::class, count($cases));
+    }
+
     public function test_incoming_wa_message_skips_ai_when_wa_ai_is_disabled(): void
     {
         Queue::fake();
@@ -364,10 +449,10 @@ class Phase2WaGatewayTest extends TestCase
 
         $resp->assertStatus(200)->assertJson([
             'status' => 'ok',
-            'intent' => 'help_fallback',
+            'intent' => 'rate_quote',
         ]);
 
-        $this->assertStringContainsString('FastCargo Automated Assistant', (string) $resp->json('reply'));
+        $this->assertStringContainsString('origin, destination and weight', (string) $resp->json('reply'));
         Queue::assertPushed(SendWhatsAppNotification::class, 1);
     }
 
@@ -400,7 +485,7 @@ class Phase2WaGatewayTest extends TestCase
         $resp->assertStatus(200)->assertJson([
             'status' => 'ok',
             'intent' => 'ai_support',
-            'reply' => 'Sea freight to Manila departs weekly on Tuesdays.',
+            'reply' => __('Answered by Gemini API (fallback)')."\nSea freight to Manila departs weekly on Tuesdays.",
         ]);
 
         Queue::assertPushed(SendWhatsAppNotification::class, 1);

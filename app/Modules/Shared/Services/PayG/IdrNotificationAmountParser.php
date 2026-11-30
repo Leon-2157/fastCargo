@@ -11,7 +11,7 @@ class IdrNotificationAmountParser
     {
         $normalized = (string) preg_replace("/[\u{00A0}\u{202F}\u{2007}\u{2009}\r\n\t]+/u", ' ', $text);
         $normalized = trim($normalized);
-        if ($normalized === '') {
+        if ($normalized === '' || self::hasMultipleAmounts($normalized)) {
             return null;
         }
 
@@ -39,47 +39,29 @@ class IdrNotificationAmountParser
             return null;
         }
 
-        $hasDot = str_contains($rawNumber, '.');
-        $hasComma = str_contains($rawNumber, ',');
-
-        if ($hasDot && $hasComma) {
-            $lastDot = (int) strrpos($rawNumber, '.');
-            $lastComma = (int) strrpos($rawNumber, ',');
-
-            if ($lastComma > $lastDot) {
-                $integerDigits = str_replace('.', '', substr($rawNumber, 0, $lastComma));
-            } else {
-                $integerDigits = str_replace(',', '', substr($rawNumber, 0, $lastDot));
-            }
-        } elseif ($hasComma) {
-            if (preg_match('/^\d+(?:,\d{3})+$/', $rawNumber) === 1) {
-                $integerDigits = str_replace(',', '', $rawNumber);
-            } elseif (preg_match('/^(\d+),\d{1,2}$/', $rawNumber, $m) === 1) {
-                $integerDigits = $m[1];
-            } else {
-                $integerDigits = str_replace(',', '', $rawNumber);
-            }
-        } elseif ($hasDot) {
-            if (preg_match('/^(\d+(?:\.\d{3})+)\.\d{1,2}$/', $rawNumber, $m) === 1) {
-                $integerDigits = str_replace('.', '', $m[1]);
-            } elseif (preg_match('/^\d+(?:\.\d{3})+$/', $rawNumber) === 1) {
-                $integerDigits = str_replace('.', '', $rawNumber);
-            } elseif (preg_match('/^(\d+)\.\d{1,2}$/', $rawNumber, $m) === 1) {
-                $integerDigits = $m[1];
-            } else {
-                $integerDigits = str_replace('.', '', $rawNumber);
-            }
-        } else {
+        if (preg_match('/^\d+$/D', $rawNumber) === 1) {
             $integerDigits = $rawNumber;
+        } elseif (preg_match('/^(\d{1,3}(?:\.\d{3})+)(?:,0{1,2})?$/D', $rawNumber, $groups) === 1) {
+            $integerDigits = str_replace('.', '', $groups[1]);
+        } elseif (preg_match('/^(\d{1,3}(?:,\d{3})+)(?:\.0{1,2})?$/D', $rawNumber, $groups) === 1) {
+            $integerDigits = str_replace(',', '', $groups[1]);
+        } elseif (preg_match('/^(\d+)[.,]0{1,2}$/D', $rawNumber, $groups) === 1) {
+            $integerDigits = $groups[1];
+        } else {
+            return null;
         }
 
-        $integerDigits = (string) preg_replace('/\D/', '', $integerDigits);
-        if ($integerDigits === '') {
+        if ((float) $integerDigits >= PHP_INT_MAX) {
             return null;
         }
 
         $parsed = (int) $integerDigits;
 
         return $parsed > 0 ? $parsed : null;
+    }
+
+    public static function hasMultipleAmounts(string $text): bool
+    {
+        return preg_match_all('/(?:Rp\.?|IDR)\s*-?\d[\d.,]*|-?\d[\d.,]*\s*IDR\b/iu', $text) > 1;
     }
 }

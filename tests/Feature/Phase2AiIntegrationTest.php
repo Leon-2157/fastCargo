@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Modules\Admin\Services\Settings\AiSettingsManager;
 use App\Modules\Shared\AI\AiManager;
 use App\Modules\Shared\AI\Providers\NativeRestLlmProvider;
 use App\Modules\Shared\AI\Providers\OpenAiCompatibleProvider;
@@ -11,6 +12,7 @@ use App\Modules\Shared\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -25,9 +27,65 @@ class Phase2AiIntegrationTest extends TestCase
         AiManager::reset();
     }
 
+    public function test_connection_probe_requires_model_content_for_each_engine(): void
+    {
+        Http::fake(['*' => Http::sequence()->push([])->push([])]);
+        $settings = app(AiSettingsManager::class);
+        $this->assertFalse($settings->testConnection(['provider' => 'custom',
+            'custom_ai_base_url' => 'http://audit.test', 'custom_ai_api_key' => 'testing'])['success']);
+        $this->assertFalse($settings->testConnection(['provider' => 'gemini',
+            'gemini_api_key' => 'testing'])['success']);
+    }
+
+    public function test_web_and_whatsapp_report_gemini_fallback_and_both_provider_failure(): void
+    {
+        config([
+            'ai.default' => 'custom',
+            'ai.providers.custom.base_url' => 'https://openai-compatible.example.test/v1',
+            'ai.providers.custom.api_key' => 'fixture-custom-key',
+            'ai.providers.custom.model' => 'fixture-custom-model',
+            'ai.providers.rest_llm.api_key' => 'fixture-gemini-key',
+        ]);
+        AiManager::reset();
+        Queue::fake();
+        Http::fake([
+            'https://openai-compatible.example.test/v1/chat/completions' => Http::sequence()
+                ->push([])->push([])->push(['error' => 'upstream private details'], 503)->push([]),
+            'https://generativelanguage.googleapis.com/*' => Http::sequence()
+                ->push(['candidates' => [['content' => ['parts' => [['text' => 'Gemini fixture answer']]]]]])
+                ->push(['candidates' => [['content' => ['parts' => [['text' => 'Gemini fixture answer']]]]]])
+                ->push([])->push([], 503),
+        ]);
+        Http::preventStrayRequests();
+        $customer = User::where('email', 'customer@example.com')->sole();
+        $web = Livewire::actingAs($customer, 'customer')->test(AiChatWidget::class);
+        $web->set('userMessage', 'Explain packing materials')->call('sendMessage')
+            ->assertSee('Answered by Gemini API (fallback)')->assertSee('Gemini fixture answer');
+        $wa = fn (string $message) => $this->postJson('http://fastcargo.local/api/internal/wag/webhook', [
+            'sender' => $customer->phone, 'message' => $message,
+        ], ['X-Gateway-Secret' => 'testing-wag-secret']);
+        $wa('Explain packing materials')->assertOk()
+            ->assertJsonPath('reply', "Answered by Gemini API (fallback)\nGemini fixture answer");
+        $web->set('userMessage', 'Explain types of pallets')->call('sendMessage')
+            ->assertSee('AI Assistant is temporarily unavailable')->assertDontSee('upstream private details');
+        $wa('Explain types of pallets')->assertOk()
+            ->assertJsonPath('intent', 'provider_unavailable')
+            ->assertJsonPath('reply', 'AI Assistant is temporarily unavailable. Please try again in a moment.');
+        Http::assertSentCount(8);
+    }
+
     public function test_admin_can_switch_ai_provider_and_audit_trail_records_change(): void
     {
         $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
+        foreach ([
+            'rest_llm_api_key' => 'test-rest-key',
+            'rest_llm_model' => 'test-rest-model',
+            'custom_ai_api_key' => 'test-custom-key',
+            'custom_ai_base_url' => 'https://custom-ai.test/v1',
+            'custom_ai_model' => 'test-custom-model',
+        ] as $key => $value) {
+            AdmSystemSetting::updateOrCreate(['key' => $key], ['value' => $value, 'type' => 'string']);
+        }
 
         $response = $this->actingAs($admin, 'admin')
             ->withHeader('Sec-Fetch-Site', 'same-origin')
@@ -145,7 +203,7 @@ class Phase2AiIntegrationTest extends TestCase
         $this->assertSame('Route IDJKT to SGSIN takes ~2 days via SEA.', $reply);
 
         $fallbackReply = AiManager::summarize(['active_shipments' => 3], 'Customer summary');
-        $this->assertSame('Fallback Gemini summary ready.', $fallbackReply);
+        $this->assertSame("Answered by Gemini API (fallback)\nFallback Gemini summary ready.", $fallbackReply);
 
         Http::assertSent(function ($request): bool {
             if (! str_contains($request->url(), 'generativelanguage.googleapis.com')) {
@@ -166,7 +224,7 @@ class Phase2AiIntegrationTest extends TestCase
 
         Http::fake([
             'custom-ai.test/v1/chat/completions' => Http::sequence()
-                ->push(['choices' => [['message' => ['content' => 'You have 1 active shipment RPN-20261106-001.']]]], 200)
+
                 ->push(['error' => 'failed'], 500),
         ]);
 
@@ -177,11 +235,15 @@ class Phase2AiIntegrationTest extends TestCase
                 'role' => 'customer',
                 'pageContext' => ['active_shipments' => 1],
             ])
+            ->assertSet('isOpen', false)
+            ->call('toggleChat')
+            ->assertSet('isOpen', true)
             ->assertSee('FastCargo AI Copilot')
             ->set('userMessage', 'Summarize my booking')
             ->call('sendMessage')
             ->assertSet('userMessage', '')
-            ->assertSee('You have 1 active shipment RPN-20261106-001.');
+            ->assertSee('RPN-20261106-001');
+        Http::assertNothingSent();
 
         // Dashboard overviews must no longer render the removed AI Insight card
         $this->actingAs($customer, 'customer')

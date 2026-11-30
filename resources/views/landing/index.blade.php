@@ -26,7 +26,7 @@
 
 {{-- Floating Right-Edge Slide Navigation HUD (Up/Down Arrows + Slide Indicators) --}}
 <aside
-  aria-label="Slide deck navigation"
+  aria-label="{{ __('Slide deck navigation') }}"
   class="fc-glass-panel fc-spacex-frame fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center gap-2.5 rounded-xl p-2"
 >
   <span class="fc-corner-tl" aria-hidden="true"></span>
@@ -36,17 +36,17 @@
   <button
     type="button"
     data-slide-prev
-    aria-label="Previous slide"
-    title="Previous slide (Up Arrow)"
+    aria-label="{{ __('Previous slide') }}"
+    title="{{ __('Previous slide (Up Arrow)') }}"
     class="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-border-hairline bg-surface-2/90 text-ink-primary hover:border-cyan-glow hover:text-cyan-glow disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
   >
     <x-icon name="chevron-right" :size="18" class="-rotate-90" />
   </button>
 
-  <div class="flex flex-col items-center gap-2 py-1" role="tablist" aria-label="Landing slides">
-    <button type="button" data-slide-dot="0" aria-label="Slide 1: Cockpit & Cargo Tracker" class="h-2.5 w-2.5 rounded-full bg-cyan-glow shadow-glow-cyan transition-all cursor-pointer"></button>
-    <button type="button" data-slide-dot="1" aria-label="Slide 2: ASEAN Multi-Modal Grid" class="h-2.5 w-2.5 rounded-full bg-ink-muted/40 hover:bg-ink-secondary transition-all cursor-pointer"></button>
-    <button type="button" data-slide-dot="2" aria-label="Slide 3: Hub Operator Application" class="h-2.5 w-2.5 rounded-full bg-ink-muted/40 hover:bg-ink-secondary transition-all cursor-pointer"></button>
+  <div class="flex flex-col items-center gap-2 py-1" role="tablist" aria-label="{{ __('Landing slides') }}">
+    <button type="button" data-slide-dot="0" aria-label="{{ __('Slide 1: Cockpit & Cargo Tracker') }}" class="h-2.5 w-2.5 rounded-full bg-cyan-glow shadow-glow-cyan transition-all cursor-pointer"></button>
+    <button type="button" data-slide-dot="1" aria-label="{{ __('Slide 2: World Multi-Modal Grid') }}" class="h-2.5 w-2.5 rounded-full bg-ink-muted/40 hover:bg-ink-secondary transition-all cursor-pointer"></button>
+    <button type="button" data-slide-dot="2" aria-label="{{ __('Slide 3: Hub Operator Application') }}" class="h-2.5 w-2.5 rounded-full bg-ink-muted/40 hover:bg-ink-secondary transition-all cursor-pointer"></button>
   </div>
 
   <div id="landingSlideCounter" class="font-mono text-[10px] font-semibold tracking-wider text-cyan-glow tabular-nums">01/03</div>
@@ -54,8 +54,8 @@
   <button
     type="button"
     data-slide-next
-    aria-label="Next slide"
-    title="Next slide (Down Arrow)"
+    aria-label="{{ __('Next slide') }}"
+    title="{{ __('Next slide (Down Arrow)') }}"
     class="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-border-hairline bg-surface-2/90 text-ink-primary hover:border-cyan-glow hover:text-cyan-glow disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
   >
     <x-icon name="chevron-down" :size="18" />
@@ -102,7 +102,7 @@
           </ul>
         </div>
 
-        <aside class="lg:col-span-5" aria-label="ASEAN network overview">
+        <aside class="lg:col-span-5" aria-label="{{ __('World network overview') }}">
           <div class="fc-glass-panel fc-spacex-frame rounded-xl p-4 sm:p-5 space-y-4">
             <span class="fc-corner-tl" aria-hidden="true"></span>
             <span class="fc-corner-tr" aria-hidden="true"></span>
@@ -142,7 +142,7 @@
     </div>
   </section>
 
-  {{-- SLIDE 2: Multi-Modal Corridors & 10 ASEAN Hub Gateways --}}
+  {{-- SLIDE 2: Multi-Modal Corridors & World Hub Gateways --}}
   <section class="fc-landing-slide flex items-center" id="services" data-landing-slide="1" aria-labelledby="services-title">
     <div class="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 space-y-5">
       <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -185,7 +185,7 @@
         <span class="fc-corner-br" aria-hidden="true"></span>
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h3 class="font-display text-xs sm:text-sm font-semibold uppercase tracking-wider text-ink-primary">{{ __('landing.gateways_heading', ['count' => count($aseanGateways)]) }}</h3>
-          <span class="font-mono text-xs text-ink-muted">{{ $gatewayCountryCodes->map(fn ($code) => app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($code))->filter()->implode(' · ') ?: 'ASEAN' }}</span>
+          <span class="font-mono text-xs text-ink-muted">{{ $gatewayCountryCodes->map(fn ($code) => app(\App\Modules\Shared\Services\CountryDirectoryService::class)->countryName($code))->filter()->implode(' · ') ?: __('World') }}</span>
         </div>
         <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5">
           @foreach($aseanGateways as $gw)
@@ -223,7 +223,7 @@
         @endif
 
         @if($errors->any())
-          <x-ui.alert type="danger" title="Please check the highlighted fields" class="mb-4">
+          <x-ui.alert type="danger" :title="__('Please check the highlighted fields')" class="mb-4">
             <ul class="list-disc pl-4 space-y-1">
               @foreach($errors->all() as $err)
                 <li>{{ $err }}</li>
@@ -235,14 +235,20 @@
         <form action="{{ route('operator.apply', [], false) }}" method="POST" class="space-y-3.5">
           @csrf
           <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            <x-ui.input id="operator_name" name="name" label="Full Name (PIC)" :value="old('name')" :error="$errors->first('name')" placeholder="Station Manager name" autocomplete="name" required />
-            <x-ui.input id="operator_email" name="email" type="email" label="Business Email Address" :value="old('email')" :error="$errors->first('email')" placeholder="ops@station-example.org" autocomplete="email" required />
-            <x-ui.input id="operator_phone" name="phone" label="Direct Phone / WhatsApp Number" :value="old('phone')" :error="$errors->first('phone')" placeholder="+628123456789" autocomplete="tel" required />
-            <x-ui.input id="operator_hub_name" name="hub_name" label="Hub / Organization Name" :value="old('hub_name')" :error="$errors->first('hub_name')" placeholder="PT Nusantara Logistik Hub" autocomplete="organization" required />
+            <x-ui.input id="operator_name" name="name" :label="__('Full Name (PIC)')" :value="old('name')" :error="$errors->first('name')" :placeholder="__('Station Manager name')" autocomplete="name" required />
+            <x-ui.input id="operator_email" name="email" type="email" :label="__('Business Email Address')" :value="old('email')" :error="$errors->first('email')" placeholder="ops@station-example.org" autocomplete="email" required />
+            <x-ui.input id="operator_phone" name="phone" :label="__('Direct Phone / WhatsApp Number')" :value="old('phone')" :error="$errors->first('phone')" placeholder="+628123456789" autocomplete="tel" required />
+            <x-ui.input id="operator_hub_name" name="hub_name" :label="__('Hub / Organization Name')" :value="old('hub_name')" :error="$errors->first('hub_name')" placeholder="PT Nusantara Logistik Hub" autocomplete="organization" required />
           </div>
-          <x-ui.input id="operator_city" name="city" label="Operating City & Country" :value="old('city')" :error="$errors->first('city')" placeholder="Batam / Riau Islands, Indonesia" autocomplete="off" list="operator_cities" required />
+          <x-ui.input id="operator_city" name="city" :label="__('Operating City & Country')" :value="old('city')" :error="$errors->first('city')" :placeholder="__('Tokyo, Japan or Sydney, Australia')" autocomplete="off" list="operator_cities" required />
           <input id="operator_country_code" type="hidden" name="country_code" value="{{ old('country_code') }}">
           <datalist id="operator_cities"></datalist>
+          @if (! empty($registeredCountries))
+            <p class="text-[11px] text-ink-muted">
+              {{ __('Registered countries (slot closed unless removed by Admin):') }}
+              <span class="font-mono text-ink-secondary">{{ implode(', ', $registeredCountries) }}</span>
+            </p>
+          @endif
 
           <div class="pt-1 space-y-1.5 text-center">
             <x-ui.button type="submit" variant="primary" size="lg" class="w-full">{{ __('landing.submit_application') }}</x-ui.button>
@@ -253,7 +259,7 @@
     </div>
 
     <div class="mx-auto flex w-full max-w-7xl items-center justify-between gap-3 px-4 pt-3 text-[11px] text-ink-muted sm:px-6 lg:px-8">
-      <span>© 2026 FastCargo Enterprise. ASEAN Freight &amp; Multi-Modal Logistics Operating System.</span>
+      <span>{{ __('© 2026 FastCargo Enterprise. World Freight & Multi-Modal Logistics Operating System.') }}</span>
       <button type="button" data-slide-goto="0" class="text-cyan-glow hover:underline cursor-pointer">{{ __('landing.back_to_slide_1') }} &uarr;</button>
     </div>
   </section>

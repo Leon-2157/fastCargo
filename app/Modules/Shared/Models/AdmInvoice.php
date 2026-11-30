@@ -2,6 +2,7 @@
 
 namespace App\Modules\Shared\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -66,6 +67,26 @@ class AdmInvoice extends Model
     const STATUS_PARTIALLY_REFUNDED = 'PARTIALLY_REFUNDED';
 
     public const OUTSTANDING = [self::STATUS_UNPAID, self::STATUS_PARTIALLY_PAID, self::STATUS_OVERDUE];
+
+    public function refundDisbursementState(): ?string
+    {
+        if (! $this->isRefundedOrPartial()) {
+            return null;
+        }
+
+        $ledger = $this->booking?->escrowLedger;
+
+        return $ledger && $ledger->refund_transaction_ref === $this->refund_transaction_ref
+            ? ($ledger->refundDisbursementState() ?? 'legacy')
+            : 'legacy';
+    }
+
+    public function scopeVerifiedRefunds(Builder $query): Builder
+    {
+        return $query->whereNotNull('refunded_at')->whereIn('payment_status', [self::STATUS_REFUNDED, self::STATUS_PARTIALLY_REFUNDED])
+            ->whereHas('booking.escrowLedger', fn (Builder $ledger) => $ledger->verifiedRefunds()
+                ->whereColumn('adm_escrow_ledgers.refund_transaction_ref', 'adm_invoices.refund_transaction_ref'));
+    }
 
     public function isRefundedOrPartial(): bool
     {

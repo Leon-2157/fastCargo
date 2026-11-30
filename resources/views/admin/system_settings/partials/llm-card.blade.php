@@ -3,25 +3,25 @@
     $isPrimaryRest = in_array($currentAi, ['rest_llm', 'gemini'], true);
 @endphp
 
-<x-ui.card title="AI / LLM Engine" subtitle="Active inference router, credentials, and model registry" icon="sparkle" padding="p-5">
+<x-ui.card :title="__('AI / LLM Engine')" :subtitle="__('Active inference router, credentials, and model registry')" icon="sparkle" padding="p-5">
     <x-slot:actions>
         <span id="activeAiBadge" class="fc-badge {{ $isPrimaryRest ? 'fc-badge-cyan' : 'fc-badge-indigo' }}">
-            Active: {{ $aiConfig['active_label'] ?? strtoupper($currentAi) }}
+            {{ __('Active: :provider', ['provider' => $aiConfig['active_label'] ?? strtoupper($currentAi)]) }}
         </span>
     </x-slot:actions>
 
     <div class="space-y-5 min-w-0">
         <form id="aiSwitchForm" method="POST" action="{{ route('admin.settings.ai.switch', [], false) }}" class="fc-surface-elevated p-3.5 space-y-2">
             @csrf
-            <label class="fc-label mb-1" for="ai_provider_select">Select Active AI Engine</label>
+            <label class="fc-label mb-1" for="ai_provider_select">{{ __('Select Active AI Engine') }}</label>
             <div class="flex flex-col sm:flex-row gap-2 min-w-0">
                 <select id="ai_provider_select" name="ai_provider" class="fc-select min-h-[44px] flex-1 min-w-0">
-                    <option value="rest_llm" {{ $isPrimaryRest ? 'selected' : '' }}>Primary REST LLM</option>
-                    <option value="custom" {{ !$isPrimaryRest ? 'selected' : '' }}>OpenAI Compatible</option>
+                    <option value="rest_llm" {{ $isPrimaryRest ? 'selected' : '' }}>{{ __('Primary REST LLM') }}</option>
+                    <option value="custom" {{ !$isPrimaryRest ? 'selected' : '' }}>{{ __('OpenAI Compatible') }}</option>
                 </select>
                 <button id="btnSwitchEngine" type="submit" class="fc-btn fc-btn-primary min-h-[44px] shrink-0">
                     <i class="fas fa-sync-alt" aria-hidden="true"></i>
-                    <span>Switch Engine</span>
+                    <span>{{ __('Switch Engine') }}</span>
                 </button>
             </div>
         </form>
@@ -38,11 +38,11 @@
             <div class="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-border-subtle">
                 <button id="btnTestAiConnection" type="button" class="fc-btn fc-btn-ghost min-h-[44px]">
                     <i class="fas fa-satellite-dish text-cyan-glow" aria-hidden="true"></i>
-                    <span>Check Connection</span>
+                    <span>{{ __('Check Connection') }}</span>
                 </button>
                 <button id="btnSaveAiSettings" type="submit" class="fc-btn fc-btn-primary min-h-[44px]">
                     <i class="fas fa-save" aria-hidden="true"></i>
-                    <span>Save Settings</span>
+                    <span>{{ __('Save Settings') }}</span>
                 </button>
             </div>
         </form>

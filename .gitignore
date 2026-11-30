@@ -36,6 +36,8 @@ Thumbs.db
 /PRODUCT.md
 /boost.json
 /.impeccable/
+/.agents/
+/TASK.md
 /docs/
 *.sql
 *.sql.gz

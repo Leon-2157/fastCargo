@@ -40,7 +40,10 @@ class AuthLoginGuardService
 
         $minutes = (int) ceil($seconds / 60);
 
-        return "Too many failed sign-in attempts. Please wait {$minutes} minutes ({$seconds} seconds) before trying again.";
+        return __('Too many failed sign-in attempts. Please wait :minutes minutes (:seconds seconds) before trying again.', [
+            'minutes' => $minutes,
+            'seconds' => $seconds,
+        ]);
     }
 
     public function recordFailedAttempt(string $key): void

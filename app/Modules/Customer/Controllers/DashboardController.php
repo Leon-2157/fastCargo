@@ -25,6 +25,7 @@ class DashboardController extends Controller
             'active_shipments' => $dashboard['kpis']['active']['count'],
             'completed' => $dashboard['mode_sla']['sla']['delivered_count'],
             'unpaid_idr' => $dashboard['kpis']['unpaid']['amount_idr'],
+            'credit_wallet_balance_idr' => $dashboard['credit_wallet']['balance_idr'],
             'customer_type' => $user->user_type,
             'recent_waybills' => collect($dashboard['consignments'])->take(5)->map(fn ($row) => [
                 'tracking_number' => $row['tracking_number'], 'status' => $row['cargo_status'],

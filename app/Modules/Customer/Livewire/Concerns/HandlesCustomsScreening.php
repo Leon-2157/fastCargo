@@ -17,6 +17,13 @@ trait HandlesCustomsScreening
         $this->recalculateSummary();
         $this->validateRoutingSafety();
         $this->validateCustomsScreening();
+        if ($this->isDomesticRoute()) {
+            $this->reviewingCheckout = false;
+            $this->reviewingPayment = true;
+            $this->dispatch('wizard-step-changed', step: 3);
+
+            return;
+        }
         $this->reviewingCheckout = true;
         $this->dispatch('wizard-step-changed', step: 3);
     }
@@ -24,6 +31,7 @@ trait HandlesCustomsScreening
     public function editCustomsReview(): void
     {
         $this->reviewingCheckout = false;
+        $this->reviewingPayment = false;
         $this->dispatch('wizard-step-changed', step: 2);
     }
 

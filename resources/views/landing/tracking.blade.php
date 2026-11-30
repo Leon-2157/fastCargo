@@ -1,6 +1,6 @@
 @extends('layouts.landing')
 
-@section('title', 'Shipment Tracking #' . $booking->tracking_number . ' — FastCargo')
+@section('title', __('Shipment Tracking #:tracking - FastCargo', ['tracking' => $booking->tracking_number]))
 @section('body-attrs', 'data-global-starfield')
 @section('body-class', 'page-dark')
 @section('header-class', 'site-header--solid')
@@ -36,7 +36,7 @@
 @section('content')
 <div class="fc-orbital-grid min-h-[75vh] py-8 sm:py-12">
   <div class="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-6">
-    <nav aria-label="Breadcrumb">
+    <nav aria-label="{{ __('Breadcrumb') }}">
       <ol class="flex flex-wrap items-center gap-2 text-xs font-medium text-ink-muted" role="list">
         <li>
           <a href="/" class="inline-flex min-h-[44px] items-center text-cyan-glow hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow rounded-md px-1">

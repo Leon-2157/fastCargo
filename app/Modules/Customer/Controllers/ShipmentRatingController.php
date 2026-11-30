@@ -25,6 +25,6 @@ class ShipmentRatingController
             ]);
         });
 
-        return back()->with('success', 'Shipment rating saved.');
+        return back()->with('success', __('Shipment rating saved.'));
     }
 }

@@ -1,8 +1,9 @@
 import maplibregl from 'maplibre-gl';
 import { createGlobeMap } from './globe-core.js';
-import { openCountryStatusPopup } from './country-geofence-layer.js';
+import { openCountryStatusPopup, queryBlockedCountryFeature } from './country-geofence-layer.js';
 import { attachGeocoderInput, reverseGeocode } from './geocoder.js';
 import { drawWizardPreview, mountWizardLayers } from './wizard-map-scene.js';
+import { t } from '../ui/i18n.js';
 
 let activeMapState = null;
 let pendingPreviewPayload = null;
@@ -79,12 +80,27 @@ export function initWizardRoutePlanner(rootEl = null) {
                 return;
             }
             const method = mode === 'origin' ? 'setOriginCoordinates' : 'setDestinationCoordinates';
-            if (!result || await getWire()?.call(method, lat, lng, result.label, result.countryCode) !== true || signal.aborted) return;
+            const wire = getWire();
+            const accepted = result ? await wire?.call(method, lat, lng, result.label, result.countryCode) : false;
+            if (signal.aborted) return;
+            if (!result || accepted !== true) {
+                openCountryStatusPopup(map, [lng, lat], {
+                    name: result?.countryName || result?.title || t('maps.geofence.shipping_location', 'Shipping location'),
+                    state: 'SUSPENDED',
+                    message: t('maps.wizard.pin_rejected', 'No active FastCargo hub covers this location. Please choose another address or pin.'),
+                });
+                return;
+            }
             if (inputFor(mode)) inputFor(mode).value = result.label;
             ensureMarker(mode, lat, lng);
             if (mode === 'origin' && destLat === null) setPinTarget('dest');
-        } catch {
-            if (!signal.aborted) openCountryStatusPopup(map, [lng, lat], { message: 'Address lookup is unavailable. Try again.' });
+        } catch (error) {
+            if (!signal.aborted) {
+                openCountryStatusPopup(map, [lng, lat], {
+                    state: 'SUSPENDED',
+                    message: error?.message || t('maps.wizard.lookup_unavailable', 'Address lookup is unavailable. Try again.'),
+                });
+            }
         } finally {
             if (!signal.aborted && markers[mode] && previousPoint(mode)[0] !== null) {
                 const [savedLat, savedLng] = previousPoint(mode);
@@ -101,7 +117,9 @@ export function initWizardRoutePlanner(rootEl = null) {
             return;
         }
         const color = mode === 'origin' ? '#10B981' : '#F43F5E';
-        const title = mode === 'origin' ? 'Pickup Pin' : 'Delivery Pin';
+        const title = mode === 'origin'
+            ? t('maps.wizard.pickup_pin', 'Pickup Pin')
+            : t('maps.wizard.delivery_pin', 'Delivery Pin');
         const pinEl = document.createElement('div');
         pinEl.title = title;
         pinEl.style.cssText = `width:18px;height:18px;border-radius:9999px;background:${color};border:3px solid #F8FAFC;box-shadow:0 0 12px ${color};cursor:grab;`;
@@ -123,6 +141,7 @@ export function initWizardRoutePlanner(rootEl = null) {
 
     map.on('click', (event) => {
         if (!event.lngLat || (map.getLayer('fc-wizard-hubs') && map.queryRenderedFeatures(event.point, { layers: ['fc-wizard-hubs'] }).length)) return;
+        if (queryBlockedCountryFeature(map, event.point)) return;
         validatePin(activePinTarget, Number(event.lngLat.lat.toFixed(6)), Number(event.lngLat.lng.toFixed(6)));
     });
 
@@ -157,10 +176,13 @@ export function initWizardRoutePlanner(rootEl = null) {
         drawWizardPreview(map, payload, bounds, pointCount, layersReady);
     };
 
-    const clearAddress = (target) => {
+    const clearAddress = (target, clearInput = false) => {
         pending[target]?.abort();
         const isOrigin = target === 'origin';
-        if ((isOrigin ? origLat : destLat) === null) return;
+        if (clearInput && inputFor(target)) {
+            inputFor(target).value = '';
+        }
+        if ((isOrigin ? origLat : destLat) === null && !clearInput) return;
 
         renderRoutePreview({
             originLat: isOrigin ? null : origLat,
@@ -175,9 +197,19 @@ export function initWizardRoutePlanner(rootEl = null) {
         attachGeocoderInput({
             inputEl: `${target}PinGeocodeInput`,
             resultsEl: `${target}PinGeocodeResults`,
-            onInput: () => clearAddress(target),
+            onInput: (val) => {
+                if (typeof val === 'string' && val.trim() === '') {
+                    clearAddress(target);
+                }
+            },
             onSelect: (match) => validatePin(target, match.lat, match.lng, match),
         });
+
+        const clearBtn = document.getElementById(`${target}PinClearBtn`);
+        if (clearBtn && clearBtn.dataset.bound !== '1') {
+            clearBtn.dataset.bound = '1';
+            clearBtn.addEventListener('click', () => clearAddress(target, true));
+        }
     }
 
     map.on('load', () => {
@@ -214,6 +246,14 @@ if (typeof window !== 'undefined' && !globalsBound) {
         const payload = Array.isArray(detail) ? detail[0] || {} : detail;
         if (activeMapState && document.body.contains(activeMapState.canvas)) activeMapState.renderRoutePreview(payload);
         else pendingPreviewPayload = payload;
+    });
+    window.addEventListener('wizard-addresses-synced', (ev) => {
+        const detail = ev.detail || {};
+        const payload = Array.isArray(detail) ? detail[0] || {} : detail;
+        const originInput = document.getElementById('originPinGeocodeInput');
+        const destInput = document.getElementById('destPinGeocodeInput');
+        if (originInput && typeof payload.originAddress === 'string') originInput.value = payload.originAddress;
+        if (destInput && typeof payload.destinationAddress === 'string') destInput.value = payload.destinationAddress;
     });
     window.addEventListener('wizard-step-changed', () => setTimeout(syncWizardUi, 50));
     document.addEventListener('DOMContentLoaded', () => {

@@ -21,13 +21,13 @@ class EscrowHoldService
                 ->lockForUpdate()
                 ->first();
 
-            if ($existing && ($existing->isFrozenOrRefunded() || $existing->escrow_status === AdmEscrowLedger::STATUS_FULLY_SETTLED)) {
+            if ($existing) {
                 return $existing;
             }
 
-            // Allocate 30% Gate-In, 40% Sailing, and 30% Delivered to prevent early full payout.
-            $m1 = round($total * 0.30, 2);
-            $m2 = round($total * 0.40, 2);
+            $percentages = EscrowPolicy::percentages(EscrowPolicy::MILESTONES);
+            $m1 = round($total * (float) $percentages['escrow_milestone_1_percent'] / 100, 2);
+            $m2 = min(round($total - $m1, 2), round($total * (float) $percentages['escrow_milestone_2_percent'] / 100, 2));
             $m3 = round($total - $m1 - $m2, 2);
 
             $escrow = AdmEscrowLedger::updateOrCreate(

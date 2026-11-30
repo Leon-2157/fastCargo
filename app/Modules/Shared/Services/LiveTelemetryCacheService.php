@@ -2,6 +2,7 @@
 
 namespace App\Modules\Shared\Services;
 
+use App\Modules\Customer\Services\CustomerDashboardActivity;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use Illuminate\Support\Facades\Cache;
@@ -40,9 +41,17 @@ class LiveTelemetryCacheService
             return null;
         }
 
+        if (($payload['position_source'] ?? null) === 'simulation'
+            && ($payload['status'] ?? null) === OpsShipmentLeg::STATUS_ARRIVED_HUB) {
+            $payload['status'] = OpsShipmentLeg::query()
+                ->where('cargo_booking_id', $bookingId)
+                ->whereKey($payload['leg_id'] ?? null)
+                ->value('status');
+        }
+
         if ($maskLocalCoords && ! empty($payload['is_local_delivery'])) {
-            $payload['latitude'] = $payload['masked_latitude'] ?? $payload['latitude'];
-            $payload['longitude'] = $payload['masked_longitude'] ?? $payload['longitude'];
+            $payload['latitude'] = $payload['masked_latitude'] ?? null;
+            $payload['longitude'] = $payload['masked_longitude'] ?? null;
             unset($payload['geometry']);
         }
 
@@ -83,11 +92,30 @@ class LiveTelemetryCacheService
      *
      * @return array<string, mixed>
      */
-    public function buildBookingSnapshot(OpsCargoBooking $booking, bool $maskLocalCoords = false): array
+    public function buildBookingSnapshot(OpsCargoBooking $booking, bool $maskLocalCoords = false, bool $staff = false): array
     {
         $booking->loadMissing(['shipmentLegs', 'originHub', 'destinationHub', 'route.originPort', 'route.destinationPort']);
         $live = $this->getForBooking($booking->id, $maskLocalCoords);
         $inTransitLeg = $booking->shipmentLegs->firstWhere('status', OpsShipmentLeg::STATUS_IN_TRANSIT);
+        $activity = app(CustomerDashboardActivity::class);
+        $tzService = app(UserTimezoneService::class);
+        $events = $maskLocalCoords ? [] : $booking->trackingEvents()
+            ->when($staff, fn ($query) => $query->with(['actor:id,name', 'operator.user:id,name']))
+            ->limit(15)
+            ->get()
+            ->map(function ($event) use ($staff, $activity, $tzService): array {
+                $data = $event->timelineData($staff);
+
+                return [
+                    ...$data,
+                    'event_name' => $activity->localizeNotificationText($data['event_name']),
+                    'latitude' => $data['latitude'] !== null ? (float) $data['latitude'] : null,
+                    'longitude' => $data['longitude'] !== null ? (float) $data['longitude'] : null,
+                    'display_metadata' => $event->displayMetadata($staff),
+                    'formatted_time' => $tzService->format($event->effectiveTimestamp(), format: 'd M, H:i T'),
+                ];
+            })
+            ->all();
 
         return [
             'cargo_booking_id' => $booking->id,
@@ -96,7 +124,7 @@ class LiveTelemetryCacheService
             'active_leg_id' => $inTransitLeg?->id ?? ($live['leg_id'] ?? null),
             'active_mode' => $live['transport_mode'] ?? $inTransitLeg?->transport_mode,
             'live' => $live,
-            'legs' => $booking->shipmentLegs->map(fn (OpsShipmentLeg $leg): array => [
+            'legs' => $booking->shipmentLegs->sortBy('sequence_order')->map(fn (OpsShipmentLeg $leg): array => [
                 'id' => $leg->id,
                 'sequence_order' => $leg->sequence_order,
                 'leg_type' => $leg->leg_type,
@@ -105,6 +133,7 @@ class LiveTelemetryCacheService
                 'telemetry_started_at' => $leg->telemetry_started_at?->toIso8601String(),
                 'telemetry_duration_ms' => $leg->telemetry_duration_ms,
             ])->values()->all(),
+            'events' => $events,
         ];
     }
 }

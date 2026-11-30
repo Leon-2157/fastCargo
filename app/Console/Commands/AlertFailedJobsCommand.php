@@ -23,9 +23,9 @@ class AlertFailedJobsCommand extends Command
         $previous = (int) Cache::get($key, 0);
 
         if ($count > $previous) {
-            $message = ($count - $previous)." additional failed queue jobs. {$count} require review.";
+            $message = __(':diff additional failed queue jobs. :total require review.', ['diff' => $count - $previous, 'total' => $count]);
             $url = route('admin.health.index');
-            $notification = new ShipmentStatusNotification('', 'QUEUE_FAILURES', 'Queue Failures Increased', $message, $url);
+            $notification = new ShipmentStatusNotification('', 'QUEUE_FAILURES', __('Queue Failures Increased'), $message, $url);
             User::where('user_type', 'ADMIN_USER')->where('status', 'ACTIVE')->chunkById(100, function ($admins) use ($notification): void {
                 foreach ($admins as $admin) {
                     try {

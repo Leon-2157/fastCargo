@@ -26,7 +26,7 @@ class TrackingPublicController extends Controller
                 'shipmentLegs.toHub',
                 'route.originPort',
                 'route.destinationPort',
-                'trackingEvents' => fn ($q) => $q->latest('event_timestamp')->take(8),
+                'trackingEvents' => fn ($q) => $q->latestTimeline()->take(8),
             ])
             ->first();
 

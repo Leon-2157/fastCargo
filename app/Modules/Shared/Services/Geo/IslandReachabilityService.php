@@ -27,6 +27,10 @@ class IslandReachabilityService
         return self::$boundaries;
     }
 
+    private const COASTAL_TOLERANCE_KM = 5.0;
+
+    private const COASTAL_BBOX_PAD_DEG = 0.06;
+
     public function locateCountry(float $lat, float $lng): ?string
     {
         if (! is_finite($lat) || ! is_finite($lng) || abs($lat) > 90 || abs($lng) > 180) {
@@ -39,7 +43,80 @@ class IslandReachabilityService
             }
         }
 
-        return null;
+        return $this->locateCoastalCountry($lat, $lng);
+    }
+
+    private function locateCoastalCountry(float $lat, float $lng): ?string
+    {
+        $bestCode = null;
+        $bestKm = self::COASTAL_TOLERANCE_KM;
+
+        foreach ($this->boundaries() as $code => $polygons) {
+            $km = $this->minDistanceToPolygonsKm($polygons, $lat, $lng, $bestKm);
+            if ($km !== null && $km <= $bestKm) {
+                $bestKm = $km;
+                $bestCode = $code;
+            }
+        }
+
+        return $bestCode;
+    }
+
+    private function minDistanceToPolygonsKm(array $polygons, float $lat, float $lng, float $limitKm): ?float
+    {
+        $best = null;
+        $cosLat = max(0.1, cos(deg2rad($lat)));
+
+        foreach ($polygons as $polygon) {
+            [$west, $south, $east, $north, $rings] = $polygon;
+            if (
+                $lng < $west - self::COASTAL_BBOX_PAD_DEG
+                || $lng > $east + self::COASTAL_BBOX_PAD_DEG
+                || $lat < $south - self::COASTAL_BBOX_PAD_DEG
+                || $lat > $north + self::COASTAL_BBOX_PAD_DEG
+            ) {
+                continue;
+            }
+
+            $ring = $rings[0];
+            for ($i = 1, $count = count($ring); $i < $count; $i++) {
+                [$x1, $y1] = $ring[$i - 1];
+                [$x2, $y2] = $ring[$i];
+                $km = $this->pointToSegmentKm($lat, $lng, $y1, $x1, $y2, $x2, $cosLat);
+                if ($km <= $limitKm && ($best === null || $km < $best)) {
+                    $best = $km;
+                    $limitKm = $km;
+                }
+            }
+        }
+
+        return $best;
+    }
+
+    private function pointToSegmentKm(
+        float $lat,
+        float $lng,
+        float $y1,
+        float $x1,
+        float $y2,
+        float $x2,
+        float $cosLat
+    ): float {
+        $px = $lng * $cosLat;
+        $py = $lat;
+        $ax = $x1 * $cosLat;
+        $ay = $y1;
+        $bx = $x2 * $cosLat;
+        $by = $y2;
+
+        $dx = $bx - $ax;
+        $dy = $by - $ay;
+        $lenSq = $dx * $dx + $dy * $dy;
+        $t = $lenSq > 0.0 ? max(0.0, min(1.0, (($px - $ax) * $dx + ($py - $ay) * $dy) / $lenSq)) : 0.0;
+        $cx = $ax + $t * $dx;
+        $cy = $ay + $t * $dy;
+
+        return hypot($px - $cx, $py - $cy) * 111.32;
     }
 
     private function containingPolygon(array $polygons, float $lat, float $lng): ?array
@@ -105,16 +182,19 @@ class IslandReachabilityService
     private function indonesianIsland(float $lat, float $lng): string
     {
         return match (true) {
-            $lng > 102.8 && $lng < 108.5 && $lat >= -0.95 && $lat < 3.0 => 'KEPRI_BATAM',
+            // Kepri/Batam islands only; keep Riau/Jambi mainland coast in Sumatra.
+            $lng >= 105.5 && $lng < 108.5 && $lat >= 0.5 => 'KEPRI_BATAM',
+            $lat >= 0.55 && $lng >= 103.30 && $lng < 105.5 => 'KEPRI_BATAM',
+            $lat >= -0.75 && $lat < 0.55 && $lng >= 104.10 && $lng < 105.5 => 'KEPRI_BATAM',
             $lng < 104.6 && $lat > -6.1 => 'SUMATRA',
-            $lat >= -0.95 && $lng < 108.5 => 'KEPRI_BATAM',
             $lat > -3.4 && $lng < 108.6 && $lng >= 105 => 'BANGKA_BELITUNG',
-            $lng < 106 && $lat > -6.0 => 'SUMATRA',
+            $lng < 106.2 && $lat > -6.0 => 'SUMATRA',
             $lng < 114.64 && $lat < -5.3 => 'JAVA',
             $lng < 116 && $lat < -7.5 => 'BALI',
             $lng < 119.32 && $lat < -7.5 => 'LOMBOK_SUMBAWA',
             $lng < 125.3 && $lat < -7.5 => 'NTT',
-            $lng < 118 && $lat >= -4.6 => 'KALIMANTAN',
+            // East Kalimantan extends east to 119.01E (Mangkalihat/Derawan) north of -0.5.
+            ($lat >= -0.5 && $lng < 119.4) || ($lat >= -4.6 && $lng < 118.2) => 'KALIMANTAN',
             $lng < 125.7 && $lat >= -7.5 => 'SULAWESI',
             $lng < 130.7 => 'MALUKU',
             default => 'PAPUA',

@@ -1,9 +1,26 @@
-<x-ui.card title="Incident Log &amp; Resolution Notes" icon="clipboard">
-  <pre class="rounded-xl border border-border-subtle bg-surface-0/80 p-3.5 text-xs text-ink-secondary whitespace-pre-wrap font-sans leading-relaxed">{{ $incident->admin_notes ?: 'No field or administrative notes recorded yet.' }}</pre>
-</x-ui.card>
+<section class="adm-panel p-5 min-w-0" aria-label="{{ __('Incident Log & Resolution Notes') }}">
+  <header class="flex items-center gap-2.5 pb-3.5 mb-4 border-b border-slate-400/15">
+    <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-cyan-glow/30 bg-cyan-glow/10 text-cyan-glow">
+      <x-icon name="clipboard" :size="16" />
+    </span>
+    <h2 class="font-display text-sm font-semibold text-slate-100">{{ __('Incident Log & Resolution Notes') }}</h2>
+  </header>
 
-<x-ui.card title="Executive Governance Decision" icon="shield">
+  <pre class="adm-panel-elevated p-3.5 text-xs text-slate-300 whitespace-pre-wrap break-words font-sans leading-relaxed">{{ $incident->admin_notes ?: __('No field or administrative notes recorded yet.') }}</pre>
+</section>
+
+<section class="adm-panel p-5 min-w-0" aria-label="{{ __('Executive Governance Decision') }}">
+  @inject('fx', 'App\Modules\Shared\Services\ExchangeRateService')
+  <header class="flex items-center gap-2.5 pb-3.5 mb-4 border-b border-slate-400/15">
+    <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-cyan-glow/30 bg-cyan-glow/10 text-cyan-glow">
+      <x-icon name="shield" :size="16" />
+    </span>
+    <h2 class="font-display text-sm font-semibold text-slate-100">{{ __('Executive Governance Decision') }}</h2>
+  </header>
+
   @php
+    $activeCurrency = $fx->activeCurrency();
+    $fmt = fn (float $amount): string => $fx->convertFromIdr($amount, $activeCurrency)['formatted'];
     $linkedBooking = $incident->cargoBooking;
     $linkedEscrow = $linkedBooking?->escrowLedger;
     $linkedInvoice = $linkedBooking?->invoices?->first();
@@ -15,41 +32,47 @@
     if ($meteredCharge > 0 && $meteredCharge < $escrowTotal) {
       $defaultDemurrage = $meteredCharge;
     }
-    $canRefundEscrow = $linkedEscrow && ! $linkedEscrow->isFrozenOrRefunded() && ! $incident->isFinanciallyResolved();
+    $hasDisbursedPayout = $linkedBooking?->legPayouts?->contains(fn ($p) => $p->disbursed_at !== null) ?? false;
+    $refundState = $linkedEscrow?->refundDisbursementState();
+    $canRefundEscrow = $linkedBooking
+      && $linkedEscrow
+      && $linkedEscrow->allowsIncidentRefund($incident, $linkedBooking)
+      && ! $hasDisbursedPayout;
     $escrowBadgeTone = $linkedEscrow?->escrow_status === 'REFUNDED'
       ? 'cyan'
-      : ($linkedEscrow?->escrow_status === 'PARTIAL_REFUNDED' ? 'indigo' : 'slate');
+      : (in_array($linkedEscrow?->escrow_status, ['PARTIAL_REFUNDED', 'PARTIALLY_REFUNDED'], true) ? 'indigo' : 'slate');
   @endphp
+
   @if ($meteredCharge > 0)
-    <p class="mb-3 text-sm text-amber-glow">Hub storage estimate: Rp {{ number_format($meteredCharge, 0, ',', '.') }} over {{ $storageMeter['overdue_days'] }} overdue day(s).</p>
+    <p class="mb-3 text-sm text-[#FCD34D]">{{ __('Hub storage estimate: :amount over :days overdue day(s).', ['amount' => $fmt((float) $meteredCharge), 'days' => $storageMeter['overdue_days']]) }}</p>
   @endif
 
   @if($linkedEscrow || $linkedInvoice)
-    <div class="rounded-xl border border-border-hairline bg-surface-0/75 p-3.5 mb-4 text-xs space-y-2.5">
+    <div class="adm-panel-elevated p-3.5 mb-4 text-xs space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <span class="font-semibold text-ink-primary">Escrow &amp; Invoice Ledger Status</span>
-        <x-ui.badge :tone="$escrowBadgeTone" size="xs">{{ $linkedEscrow?->escrow_status ?? 'NO_ESCROW' }}</x-ui.badge>
+        <span class="font-semibold text-slate-100">{{ __('Escrow & Invoice Ledger Status') }}</span>
+        <x-ui.badge :tone="$escrowBadgeTone" size="xs">{{ $refundState ? __('refund.status.' . $refundState) : ($linkedEscrow?->escrow_status ? __(str_replace('_', ' ', (string) $linkedEscrow->escrow_status)) : __('NO ESCROW')) }}</x-ui.badge>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 tabular-nums">
         <div>
-          <span class="text-ink-muted">Escrow Funded:</span>
-          <strong class="font-mono text-ink-primary">IDR {{ number_format($escrowTotal, 0, ',', '.') }}</strong>
+          <span class="text-slate-400">{{ __('Escrow Funded:') }}</span>
+          <strong class="font-mono text-slate-100">{{ $fmt($escrowTotal) }}</strong>
         </div>
         <div>
-          <span class="text-ink-muted">Invoice Status:</span>
-          <strong class="font-mono text-ink-primary">{{ $linkedInvoice?->payment_status ?? 'N/A' }}</strong>
+          <span class="text-slate-400">{{ __('Invoice Status:') }}</span>
+          <strong class="font-mono text-slate-100">{{ $linkedInvoice?->payment_status ? __(str_replace('_', ' ', (string) $linkedInvoice->payment_status)) : __('N/A') }}</strong>
         </div>
         @if($linkedEscrow?->refund_transaction_ref)
-          <div>
-            <span class="text-ink-muted">Refund Ref:</span>
-            <code class="font-mono text-cyan-glow">{{ $linkedEscrow->refund_transaction_ref }}</code>
+          <div class="min-w-0">
+            <span class="text-slate-400">{{ __('Refund Ref:') }}</span>
+            <code class="font-mono text-cyan-glow break-all">{{ $linkedEscrow->refund_transaction_ref }}</code>
           </div>
           <div>
-            <span class="text-ink-muted">Refunded / Demurrage:</span>
-            <strong class="font-mono text-ink-primary">IDR {{ number_format((float) ($linkedEscrow->refunded_amount ?? 0), 0, ',', '.') }}</strong>
+            <span class="text-slate-400">{{ __('Refund amount') }}</span>
+            <strong class="font-mono text-slate-100">{{ $fmt((float) ($linkedEscrow->approved_refund_amount ?? $linkedEscrow->refunded_amount ?? 0)) }}</strong>
             @if((float) ($linkedEscrow->demurrage_amount ?? 0) > 0)
-              <span class="font-mono text-ink-muted">/ Hub IDR {{ number_format((float) $linkedEscrow->demurrage_amount, 0, ',', '.') }}</span>
+              <span class="font-mono text-slate-400">/ {{ __('Hub') }} {{ $fmt((float) $linkedEscrow->demurrage_amount) }}</span>
             @endif
           </div>
         @endif
@@ -57,11 +80,15 @@
     </div>
   @endif
 
-  @if($incident->isFinanciallyResolved())
-    <x-ui.alert type="info" :dismissible="false">
-      Escrow settlement completed under decision <strong>{{ str_replace('_', ' ', $incident->approval_status) }}</strong>.
+  @if(! $incident->isPending())
+    <x-ui.alert :type="$incident->approval_status === 'REJECTED' ? 'warning' : 'info'" :dismissible="false">
+      @if($incident->isFinanciallyResolved() && $refundState)
+        <strong>{{ __('refund.status.' . $refundState) }}</strong>
+      @else
+        {{ __('This incident has already been adjudicated under decision') }} <strong>{{ __(str_replace('_', ' ', (string) $incident->approval_status)) }}</strong>.
+      @endif
       @if($linkedEscrow?->refund_transaction_ref)
-        Reference: <code class="font-mono text-cyan-glow">{{ $linkedEscrow->refund_transaction_ref }}</code>.
+        {{ __('Reference:') }} <code class="font-mono text-cyan-glow">{{ $linkedEscrow->refund_transaction_ref }}</code>.
       @endif
     </x-ui.alert>
   @else
@@ -71,29 +98,32 @@
         id="incidentAdminNotes"
         type="textarea"
         name="admin_notes"
-        label="Resolution Notes / Audit Rationale"
+        :label="__('Resolution Notes / Audit Rationale')"
         :value="old('admin_notes')"
         rows="3"
-        placeholder="Document the rationale for refund, hub demurrage, or claim decision..."
-        hint="Appended with timestamp and your administrator identity into the immutable audit log."
+        :placeholder="__('Document the rationale for refund, hub demurrage, or claim decision...')"
+        :hint="__('Appended with timestamp and your administrator identity into the immutable audit log.')"
       />
-      <label class="flex items-center gap-2 text-sm">
-        <input type="checkbox" name="refund_to_wallet" value="1"> Send full claim refund to the customer's Credit Wallet
-      </label>
 
       @if($canRefundEscrow && $escrowTotal > 0)
-        <div class="rounded-xl border border-border-hairline bg-surface-0/75 p-3.5 space-y-3">
-          <h4 class="font-display text-xs font-semibold uppercase tracking-wider text-ink-primary">
-            Escrow Dispute Settlement
-          </h4>
+        <div class="adm-panel-elevated p-3.5 space-y-3">
+          <h3 class="font-display text-xs font-semibold uppercase tracking-wider text-slate-100">
+            {{ __('Escrow Dispute Settlement') }}
+          </h3>
+
+          <label class="flex items-center gap-2.5 min-h-[44px] sm:min-h-0 text-sm text-slate-200 cursor-pointer">
+            <input type="checkbox" name="refund_to_wallet" value="1" class="h-4 w-4 rounded accent-cyan-glow" @checked(old('refund_to_wallet'))>
+            <span>{{ __("Send claim refund to the customer's Credit Wallet") }}</span>
+          </label>
 
           <x-ui.input
             id="demurrageAmountInput"
             type="number"
             name="demurrage_amount"
-            :label="'Hub Demurrage Deduction (IDR, strictly less than ' . number_format($escrowTotal, 0, ',', '.') . ')'"
+            :label="__('Hub Demurrage Deduction (IDR, strictly less than :max)', ['max' => number_format($escrowTotal, 0, ',', '.')])"
             :value="old('demurrage_amount', $defaultDemurrage)"
             :error="$errors->first('demurrage_amount')"
+            :hint="$activeCurrency !== 'IDR' ? __('Default converted preview: :amount', ['amount' => $fmt((float) $defaultDemurrage)]) : null"
             step="0.01"
             min="1"
             max="{{ max(1, $escrowTotal - 1) }}"
@@ -107,26 +137,39 @@
               size="sm"
               formaction="{{ route('admin.incidents.refund', $incident->id) }}"
               formnovalidate
-              onclick="return confirm('Approve 100% escrow refund (IDR {{ number_format($escrowTotal, 0, ',', '.') }}) back to the customer?');"
+              onclick="return confirm({{ json_encode(__('Approve 100% escrow refund (:amount) back to the customer?', ['amount' => $fmt($escrowTotal)])) }});"
             >
-              Approve Refund to Customer
+              {{ __('Approve Refund to Customer') }}
             </x-ui.button>
             <x-ui.button
               type="submit"
               variant="amber"
               size="sm"
               formaction="{{ route('admin.incidents.demurrage', $incident->id) }}"
-              onclick="return confirm('Authorize hub demurrage payout and refund remaining balance to customer?');"
+              onclick="return confirm({{ json_encode(__('Authorize hub demurrage payout and refund remaining balance to customer?')) }});"
             >
-              Authorize Hub Demurrage &amp; Partial Payout
+              {{ __('Authorize Hub Demurrage & Partial Payout') }}
             </x-ui.button>
           </div>
         </div>
+      @elseif($linkedEscrow)
+        <p class="text-xs text-slate-400">
+          {{ $hasDisbursedPayout
+              ? __('Escrow refund actions are locked because an operator payout has already been disbursed for this shipment.')
+              : __('Escrow refund actions are unavailable for the current ledger and shipment state.') }}
+        </p>
       @endif
 
       <div class="flex flex-wrap gap-2">
-        <x-ui.button type="submit" variant="emerald" size="sm" icon="check" formnovalidate>
-          Approve &amp; Authorize
+        <x-ui.button
+          type="submit"
+          variant="emerald"
+          size="sm"
+          icon="check"
+          formnovalidate
+          onclick="return confirm({{ json_encode(__('Approve and authorize incident :ticket?', ['ticket' => $incident->incident_ticket_no])) }});"
+        >
+          {{ __('Approve & Authorize') }}
         </x-ui.button>
         <x-ui.button
           type="submit"
@@ -135,10 +178,11 @@
           icon="close"
           formaction="{{ route('admin.incidents.reject', $incident->id) }}"
           formnovalidate
+          onclick="return confirm({{ json_encode(__('Reject incident :ticket? Any active hold will be evaluated for release.', ['ticket' => $incident->incident_ticket_no])) }});"
         >
-          Reject Claim
+          {{ __('Reject Claim') }}
         </x-ui.button>
       </div>
     </form>
   @endif
-</x-ui.card>
+</section>

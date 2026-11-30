@@ -1,4 +1,4 @@
-@props(['label' => 'Password', 'placeholder' => 'Enter your password'])
+@props(['label' => __('Password'), 'placeholder' => __('Enter your password')])
 
 <div class="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
   <x-ui.input
@@ -11,7 +11,7 @@
     required
   />
   <x-ui.button type="button" variant="ghost" size="sm" aria-controls="password" data-password-visibility hidden>
-    Show password
+    {{ __('Show password') }}
   </x-ui.button>
 </div>
 
@@ -25,7 +25,7 @@
         button.addEventListener('click', () => {
           const reveal = input.type === 'password';
           input.type = reveal ? 'text' : 'password';
-          button.textContent = reveal ? 'Hide password' : 'Show password';
+          button.textContent = reveal ? @js(__('Hide password')) : @js(__('Show password'));
         });
         button.hidden = false;
       });

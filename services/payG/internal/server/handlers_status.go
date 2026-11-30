@@ -64,12 +64,16 @@ func (h *StatusHandler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if body.ActiveMode != "" {
-		_ = h.mgr.Store().SetActiveMode(body.ActiveMode)
-	}
 	staticPayload := body.QrisStaticPayload
 	if staticPayload == nil {
 		staticPayload = body.LegacyStaticQR
+	}
+	if h.mgr.EnvironmentManaged() && (staticPayload != nil || body.SharedSecret != "") {
+		http.Error(w, `{"error":"configure merchant QR and shared secret through the environment"}`, http.StatusForbidden)
+		return
+	}
+	if body.ActiveMode != "" {
+		_ = h.mgr.Store().SetActiveMode(body.ActiveMode)
 	}
 	if staticPayload != nil {
 		cleanQR := strings.TrimSpace(strings.ReplaceAll(strings.ReplaceAll(*staticPayload, "\r", ""), "\n", ""))
@@ -90,6 +94,11 @@ func (h *StatusHandler) UpdateConfig(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *StatusHandler) ConfigureStaticQR(w http.ResponseWriter, r *http.Request) {
+	if h.mgr.EnvironmentManaged() {
+		http.Error(w, `{"error":"configure merchant QR through the environment"}`, http.StatusForbidden)
+		return
+	}
+
 	var body struct {
 		QrisStaticPayload *string `json:"qris_static_payload"`
 		StaticQR          *string `json:"static_qris"`

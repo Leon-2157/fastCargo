@@ -20,6 +20,7 @@ class OpsFleetTelemetry extends Model
         'speed_knots',
         'heading_degrees',
         'recorded_at',
+        'measured_at_ms',
     ];
 
     protected function casts(): array
@@ -30,6 +31,7 @@ class OpsFleetTelemetry extends Model
             'speed_knots' => 'decimal:2',
             'heading_degrees' => 'decimal:2',
             'recorded_at' => 'datetime',
+        'measured_at_ms' => 'integer',
         ];
     }
 

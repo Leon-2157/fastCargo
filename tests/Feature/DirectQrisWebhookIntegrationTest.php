@@ -10,8 +10,11 @@ use App\Modules\Shared\Models\PaymentTransaction;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\Route;
 use App\Modules\Shared\Models\User;
+use App\Modules\Shared\Services\MailSettingsService;
+use App\Modules\Shared\Services\PayG\PaymentWebhookMatcher;
 use App\Modules\Shared\Services\PayGPaymentGatewayService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -20,8 +23,6 @@ use Tests\TestCase;
 class DirectQrisWebhookIntegrationTest extends TestCase
 {
     use RefreshDatabase;
-
-    private const VALID_GOPAY_STATIC_QRIS = '00020101021126610014COM.GO-JEK.WWW01189360091400001234560210GOPAY123450303UMI51440014ID.CO.QRIS.WWW0215ID10200300400500303UMI5204541153033605802ID5914TOKO MAJU JAYA6015JAKARTA SELATAN6105121906304822D';
 
     private User $admin;
 
@@ -32,6 +33,7 @@ class DirectQrisWebhookIntegrationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->configureTestMerchant();
 
         $this->admin = User::create([
             'id' => Str::uuid()->toString(),
@@ -98,6 +100,55 @@ class DirectQrisWebhookIntegrationTest extends TestCase
             'payment_status' => AdmInvoice::STATUS_UNPAID,
             'due_date' => now()->addDays(7),
         ]);
+    }
+
+    public function test_production_integrations_use_environment_and_admin_cannot_write_or_reveal_them(): void
+    {
+        $this->app->instance('env', 'production');
+        config([
+            'payg.secret' => 'fixture-environment-payg',
+            'payg.static_qris' => '',
+            'mail.default' => 'log',
+            'services.resend.key' => 'fixture-environment-mail',
+            'ai.providers.custom.api_key' => 'fixture-environment-ai',
+            'ai.providers.custom.base_url' => 'https://openai-compatible.example.test/v1',
+        ]);
+        AdmSystemSetting::set('payg_secret', 'fixture-db-payg');
+        AdmSystemSetting::set('mail_mailer', 'resend');
+        AdmSystemSetting::set('mail_resend_key', 'fixture-db-mail');
+        AdmSystemSetting::set('custom_ai_api_key', 'fixture-db-ai');
+        AdmSystemSetting::set('custom_ai_base_url', 'https://obsolete.example.test/v1');
+
+        MailSettingsService::apply();
+        $this->assertSame('log', config('mail.default'));
+        $this->assertSame('fixture-environment-mail', config('services.resend.key'));
+        $this->assertSame('fixture-environment-payg', PayGPaymentGatewayService::configuredSharedSecret());
+        $this->assertSame('', PayGPaymentGatewayService::configuredMerchantQr());
+
+        Http::fake([
+            'http://127.0.0.1:9/*' => Http::response([], 503),
+            'https://openai-compatible.example.test/v1/chat/completions' => Http::response([
+                'choices' => [['message' => ['content' => 'OK']]],
+            ]),
+        ]);
+        Http::preventStrayRequests();
+        $this->actingAs($this->admin, 'admin')
+            ->withHeader('Sec-Fetch-Site', 'same-origin')
+            ->putJson('http://admin.fastcargo.local/settings', ['payg_secret' => 'fixture-override'])
+            ->assertForbidden();
+        $this->postJson('http://admin.fastcargo.local'.route('admin.settings.payment.reveal-secret', [], false))
+            ->assertForbidden();
+        $this->postJson('http://admin.fastcargo.local'.route('admin.settings.ai.test', [], false), [
+            'provider' => 'custom',
+            'custom_ai_base_url' => 'https://other.example.test/v1',
+            'custom_ai_api_key' => 'fixture-override',
+        ])->assertOk()->assertJsonPath('success', true)->assertDontSee('fixture-environment-ai');
+        Http::assertSent(fn (\Illuminate\Http\Client\Request $request): bool => $request->hasHeader('Authorization', 'Bearer fixture-environment-ai'));
+        $this->get('http://admin.fastcargo.local/settings')->assertOk()
+            ->assertSee('Payment gateway status')->assertSee('Check Gemini')
+            ->assertDontSee('fixture-environment-payg')->assertDontSee('fixture-environment-mail')
+            ->assertDontSee('fixture-environment-ai')->assertDontSee('obsolete.example.test');
+        $this->assertSame('fixture-db-payg', AdmSystemSetting::get('payg_secret'));
     }
 
     public function test_admin_rejects_invalid_emvco_or_corrupt_crc_static_qris(): void
@@ -200,7 +251,7 @@ class DirectQrisWebhookIntegrationTest extends TestCase
 
         $secretResp = $this->actingAs($this->admin, 'admin')
             ->withHeader('Sec-Fetch-Site', 'same-origin')
-            ->postJson('http://admin.fastcargo.local/settings/payment/reveal-secret');
+            ->postJson('http://admin.fastcargo.local/settings/payment/reveal-secret', ['password' => 'AdminPass123!']);
 
         $secretResp->assertStatus(200)
             ->assertJson([
@@ -232,6 +283,78 @@ class DirectQrisWebhookIntegrationTest extends TestCase
 
         $dryRunBad->assertStatus(422)
             ->assertJson(['success' => false]);
+    }
+
+    public function test_missing_merchant_hides_legacy_checkout_even_with_override(): void
+    {
+        Http::fake(['*' => Http::response([], 503)]);
+        $invoice = $this->createUnpaidInvoice();
+        $service = app(PayGPaymentGatewayService::class);
+        $checkout = $service->generateCheckout($invoice, $this->customer);
+        $tx = PaymentTransaction::where('transaction_ref', $checkout['transaction_ref'])->firstOrFail();
+        $tx->update(['payable_override_amount' => $tx->amount]);
+        AdmSystemSetting::set('payg_qris_static_payload', '');
+
+        $url = "http://customer.fastcargo.local/invoices/{$invoice->id}";
+        $this->actingAs($this->customer, 'customer')->get($url)->assertOk()
+            ->assertDontSee('Direct QRIS Live')->assertDontSee($checkout['qr_string']);
+        $this->getJson($url.'/status')->assertOk()->assertJsonPath('qris_available', false)
+            ->assertJsonPath('qris_payload', '')->assertJsonPath('qr_svg', null);
+        $this->withHeader('Sec-Fetch-Site', 'same-origin')->post($url.'/pay', ['action' => 'regenerate'])
+            ->assertRedirect()->assertSessionHas('error');
+        $this->assertSame(1, $invoice->paymentTransactions()->count());
+    }
+
+    private function merchantPayload(int $amount): array
+    {
+        return ['qr_string' => app(PayGPaymentGatewayService::class)->injectDynamicAmountIntoStaticQris(self::VALID_GOPAY_STATIC_QRIS, $amount)];
+    }
+
+    public function test_synthetic_checkout_is_hidden_and_neither_webhook_shape_can_settle_it(): void
+    {
+        Http::fake(['*' => Http::response([], 503)]);
+        AdmSystemSetting::set('payg_secret', 'fixture-payg-secret');
+        $invoice = $this->createUnpaidInvoice();
+        $checkout = app(PayGPaymentGatewayService::class)->generateCheckout($invoice, $this->customer);
+        $transaction = $invoice->paymentTransactions()->sole();
+        $synthetic = substr(str_replace('TOKO MAJU JAYA', 'TOKO TEST JAYA', $checkout['qr_string']), 0, -4);
+        $transaction->update(['raw_gateway_payload' => [
+            'qr_string' => $synthetic.PayGPaymentGatewayService::calculateCrc16Ccitt($synthetic),
+        ]]);
+
+        $invoiceUrl = "http://customer.fastcargo.local/invoices/{$invoice->id}";
+        $this->actingAs($this->customer, 'customer')->getJson($invoiceUrl.'/status')->assertOk()
+            ->assertJsonPath('qris_available', false);
+        $headers = ['X-PayG-Secret' => 'fixture-payg-secret'];
+        $url = 'http://fastcargo.local/api/internal/payg/webhook';
+        $this->postJson($url, ['notification_text' => 'Pembayaran Rp'.(int) $checkout['payable_amount']], $headers)
+            ->assertNotFound()->assertJsonPath('success', false);
+        $this->postJson($url, ['transaction_ref' => $transaction->transaction_ref, 'status' => 'SETTLEMENT'], $headers)
+            ->assertNotFound()->assertJsonPath('success', false);
+        $this->postJson($url, ['notification_text' => 'Pembayaran Rp150.101 dari saldo Rp200.000'], $headers)
+            ->assertUnprocessable();
+        $this->postJson($url, ['amount' => 150101, 'notification_text' => 'Pembayaran Rp150.102'], $headers)
+            ->assertUnprocessable();
+
+        $this->assertSame(AdmInvoice::STATUS_UNPAID, $invoice->fresh()->payment_status);
+        $this->assertSame(PaymentTransaction::STATUS_PENDING, $transaction->fresh()->payment_status);
+        $this->assertFalse(AdmEscrowLedger::where('cargo_booking_id', $invoice->cargo_booking_id)->exists());
+    }
+
+    public function test_repeat_merchant_notification_funds_one_escrow(): void
+    {
+        Http::fake(['*' => Http::response([], 503)]);
+        $invoice = $this->createUnpaidInvoice();
+        $checkout = app(PayGPaymentGatewayService::class)->generateCheckout($invoice, $this->customer);
+        AdmSystemSetting::set('payg_secret', 'pilot-test-secret');
+        $headers = ['X-PayG-Secret' => 'pilot-test-secret', 'X-Webhook-Nonce' => 'pilot-notification-1',
+            'X-Webhook-Timestamp' => (string) now()->timestamp];
+        $url = 'http://fastcargo.local/api/internal/payg/webhook';
+        $body = ['app_package' => 'com.gojek.gobiz', 'text' => 'Pembayaran QRIS diterima Rp'.(int) $checkout['payable_amount']];
+        $this->postJson($url, $body, $headers)->assertOk()->assertJsonPath('success', true);
+        $this->postJson($url, $body, $headers)->assertOk()->assertJsonPath('status', 'duplicate');
+        $this->assertSame(AdmInvoice::STATUS_PAID_SETTLED, $invoice->fresh()->payment_status);
+        $this->assertSame(1, AdmEscrowLedger::where('cargo_booking_id', $invoice->cargo_booking_id)->count());
     }
 
     public function test_payg_dynamic_payload_preserves_real_merchant_tags_over_synthetic_daemon_fallback(): void
@@ -289,6 +412,7 @@ class DirectQrisWebhookIntegrationTest extends TestCase
             'payment_channel' => 'QRIS',
             'amount' => 200111,
             'payment_status' => PaymentTransaction::STATUS_PENDING,
+            'raw_gateway_payload' => $this->merchantPayload(200111),
         ]);
 
         $payload = json_encode(['notification_text' => 'Transfer masuk Rp 200.111']);
@@ -347,6 +471,7 @@ class DirectQrisWebhookIntegrationTest extends TestCase
                 'payment_channel' => 'QRIS',
                 'amount' => $case['amount'],
                 'payment_status' => PaymentTransaction::STATUS_PENDING,
+                'raw_gateway_payload' => $this->merchantPayload($case['amount']),
             ]);
 
             $resp = $this->postJson(
@@ -482,6 +607,7 @@ class DirectQrisWebhookIntegrationTest extends TestCase
             'payment_channel' => 'QRIS',
             'amount' => 333444,
             'payment_status' => PaymentTransaction::STATUS_PENDING,
+            'raw_gateway_payload' => $this->merchantPayload(333444),
         ]);
 
         $this->postJson('http://fastcargo.local/api/internal/payg/webhook', [
@@ -640,6 +766,39 @@ class DirectQrisWebhookIntegrationTest extends TestCase
         $resp->assertDontSee('TOKO MAJU JAYA', false);
     }
 
+    public function test_qris_replacement_reserves_old_amount_and_rejects_late_confirmation(): void
+    {
+        Http::fake(['*' => Http::response([], 503)]);
+        $this->freezeSecond();
+        $invoice = $this->createUnpaidInvoice(400000);
+        $payg = app(PayGPaymentGatewayService::class);
+        $old = $payg->generateCheckout($invoice, $this->customer);
+        $this->assertSame(600, (int) now()->diffInSeconds($old['expires_at']));
+
+        $this->travel(10)->minutes();
+        $late = $payg->processSettlement($old['transaction_ref']);
+        $this->assertFalse($late['success']);
+        $this->assertSame(AdmInvoice::STATUS_UNPAID, $invoice->fresh()->payment_status);
+
+        $new = $payg->regenerateCheckout($invoice, $this->customer);
+        $this->assertNotSame($old['transaction_ref'], $new['transaction_ref']);
+        $this->assertNotSame($old['payable_amount'], $new['payable_amount']);
+        $this->assertSame(600, (int) now()->diffInSeconds($new['expires_at']));
+        $active = $invoice->paymentTransactions()->where('transaction_ref', $new['transaction_ref'])->sole();
+        $active->update(['payable_override_amount' => $old['payable_amount']]);
+
+        $notification = Request::create('/api/internal/payg/webhook', 'POST', [
+            'amount' => $old['payable_amount'],
+        ]);
+        $result = app(PaymentWebhookMatcher::class)
+            ->matchNotificationWebhook($notification, $payg);
+        $this->assertSame(409, $result->getStatusCode());
+        $this->assertSame(AdmInvoice::STATUS_UNPAID, $invoice->fresh()->payment_status);
+        $this->assertDatabaseHas('adm_immutable_audit_trails', ['action' => 'PAYG_WEBHOOK_RECONCILIATION_REQUIRED']);
+
+        $this->assertTrue($payg->processSettlement($new['transaction_ref'])['success']);
+    }
+
     public function test_standalone_fallback_avoids_colliding_pending_amount(): void
     {
         Http::fake(['*' => Http::response([], 503)]);
@@ -672,5 +831,14 @@ class DirectQrisWebhookIntegrationTest extends TestCase
 
         $this->assertSame(777, $checkout['unique_code']);
         $this->assertSame(150777.0, (float) $checkout['payable_amount']);
+
+        $this->expectExceptionMessage('No unique QRIS amount is available.');
+        try {
+            $payg->regenerateCheckout($newInvoice, $this->customer);
+        } finally {
+            $transaction = $newInvoice->paymentTransactions()->sole();
+            $this->assertSame($checkout['transaction_ref'], $transaction->transaction_ref);
+            $this->assertSame(PaymentTransaction::STATUS_PENDING, $transaction->payment_status);
+        }
     }
 }

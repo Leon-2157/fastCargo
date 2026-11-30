@@ -2,13 +2,25 @@ import maplibregl from 'maplibre-gl';
 import { ASEAN_CAMERA } from './globe-quaternion-orbit.js';
 import { toggleSatelliteBasemap } from './map-style-vector.js';
 import { MAX_OPERATIONAL_ZOOM, syncZoomButtons } from './map-viewport-bounds.js';
+import { t } from '../ui/i18n.js';
 
 export function addMapControls(map, container, state, position = 'top-right') {
     const navigation = new maplibregl.NavigationControl({ showCompass: false });
-    const isId = document.documentElement.lang.startsWith('id');
     const zoomControl = {
         onAdd() {
             const group = navigation.onAdd(map);
+            const zoomIn = group.querySelector('.maplibregl-ctrl-zoom-in');
+            const zoomOut = group.querySelector('.maplibregl-ctrl-zoom-out');
+            if (zoomIn) {
+                const label = t('maps.controls.zoom_in', 'Zoom in');
+                zoomIn.setAttribute('aria-label', label);
+                zoomIn.setAttribute('title', label);
+            }
+            if (zoomOut) {
+                const label = t('maps.controls.zoom_out', 'Zoom out');
+                zoomOut.setAttribute('aria-label', label);
+                zoomOut.setAttribute('title', label);
+            }
             queueMicrotask(() => syncZoomButtons(container, map.getZoom(), state.minZoom, MAX_OPERATIONAL_ZOOM));
             return group;
         },
@@ -26,7 +38,9 @@ export function addMapControls(map, container, state, position = 'top-right') {
             layerToggle.className = 'fc-map-action';
             let satelliteActive = true;
             const syncLayerLabel = () => {
-                layerToggle.textContent = satelliteActive ? (isId ? 'Peta' : 'Map') : (isId ? 'Satelit' : 'Satellite');
+                layerToggle.textContent = satelliteActive
+                    ? t('maps.controls.map', 'Map')
+                    : t('maps.controls.satellite', 'Satellite');
                 layerToggle.setAttribute('aria-pressed', String(!satelliteActive));
             };
             syncLayerLabel();
@@ -42,7 +56,9 @@ export function addMapControls(map, container, state, position = 'top-right') {
             reset.type = 'button';
             reset.className = 'fc-map-action';
             state.updateResetLabel = () => {
-                reset.textContent = state.onReset ? (isId ? 'Reset Rute' : 'Reset Route') : (isId ? 'Reset ASEAN' : 'Reset ASEAN');
+                reset.textContent = state.onReset
+                    ? t('maps.controls.reset_route', 'Reset Route')
+                    : t('maps.controls.reset_asean', 'Reset World');
             };
             state.updateResetLabel();
             reset.addEventListener('click', () => {

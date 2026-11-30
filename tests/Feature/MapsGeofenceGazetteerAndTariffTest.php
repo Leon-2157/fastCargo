@@ -80,7 +80,7 @@ class MapsGeofenceGazetteerAndTariffTest extends TestCase
             'password' => 'ExamplePass123!', 'password_confirmation' => 'ExamplePass123!',
             'nik' => 'JP-99887766', 'ktp_file' => UploadedFile::fake()->image('id.png'),
             'bank_name' => 'MUFG', 'bank_account_number' => '1122334455', 'bank_account_name' => 'Tokyo Operator',
-        ])->assertRedirect(route('operator.country.dashboard'));
+        ])->assertRedirect(route('operator.dashboard'));
 
         $this->assertSame('ACTIVE', $service->state('JP'));
         User::where('email', $email)->firstOrFail()->update(['status' => 'SUSPENDED']);
@@ -138,7 +138,7 @@ class MapsGeofenceGazetteerAndTariffTest extends TestCase
         $sg = Port::findOrFail('SGSIN');
         $local = $routing->planRoute($origin, $origin, 'REGULAR', 'GENERAL_CARGO', 10, 0, 10, 20);
         $this->assertSame(25000.0, $local['handling_fee_idr']);
-        $this->assertSame(45000.0, $local['legs'][0]['leg_fee_idr']);
+        $this->assertSame(26500.0, $local['legs'][0]['leg_fee_idr']);
         $this->assertSame(30.0, $local['total_distance_km']);
         $near = $routing->planRoute($origin, $sg, 'REGULAR', 'GENERAL_CARGO', 10, 0, 150);
         $far = $routing->planRoute($origin, $sg, 'REGULAR', 'GENERAL_CARGO', 10, 0, 400);
@@ -161,14 +161,12 @@ class MapsGeofenceGazetteerAndTariffTest extends TestCase
         $this->seed();
         config(['services.routing.osrm_url' => '']);
         $booking = OpsCargoBooking::where('tracking_number', 'RPN-20261106-001')->firstOrFail();
-        $operator = User::where('email', 'operator@fastcargo.com')->firstOrFail();
-        $countryOperator = OpsOperatorProfile::where('country_code', 'ID')->where('scope_level', 'COUNTRY_OPERATOR')->firstOrFail()->user;
+        $operator = User::where('email', 'operator.id@fastcargo.com')->firstOrFail();
         $cases = [
             [null, null, "http://fastcargo.local/track/{$booking->tracking_number}", 'shipmentMap'],
             [$booking->shipper, 'customer', "http://customer.fastcargo.local/tracking/{$booking->id}", 'shipmentMap'],
             [$operator, 'operator', "http://operator.fastcargo.local/bookings/{$booking->id}", 'operatorBookingMap'],
             [$operator, 'operator', 'http://operator.fastcargo.local/fleet', 'fleetMap'],
-            [$countryOperator, 'operator', "http://operator.fastcargo.local/country/bookings/{$booking->id}", 'countryBookingMap'],
         ];
         foreach ($cases as [$user, $guard, $url, $map]) {
             if ($user) {

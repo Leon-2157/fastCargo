@@ -16,6 +16,7 @@ use App\Modules\Shared\Models\OpsIncidentEscalation;
 use App\Modules\Shared\Models\OpsManifest;
 use App\Modules\Shared\Models\OpsOperatorProfile;
 use App\Modules\Shared\Models\OpsShipmentLeg;
+use App\Modules\Shared\Models\OpsTrackingEvent;
 use App\Modules\Shared\Models\PaymentTransaction;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\User;
@@ -23,11 +24,14 @@ use App\Modules\Shared\Services\EscrowSettlementService;
 use App\Modules\Shared\Services\PayGPaymentGatewayService;
 use App\Modules\Shared\Services\RoutingEngineService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class AuditRecommendationsAndFixesTest extends TestCase
@@ -205,7 +209,7 @@ class AuditRecommendationsAndFixesTest extends TestCase
 
         $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
         $customer = User::where('email', 'customer@example.com')->firstOrFail();
-        $jktOperator = User::where('email', 'operator@fastcargo.com')->firstOrFail();
+        $jktOperator = User::where('email', 'operator.id@fastcargo.com')->firstOrFail();
         $jktProfile = $jktOperator->operatorProfile;
 
         $customer->update(['phone' => '+6281234500099']);
@@ -254,6 +258,12 @@ class AuditRecommendationsAndFixesTest extends TestCase
             'admin_notes' => 'Official customs seizure exception.',
         ]);
 
+        $checkpoint = $booking->trackingEvents()->create([
+            'event_name' => 'Hub handover before refund review', 'event_type' => 'leg_handed_over',
+            'current_status' => OpsCargoBooking::STATUS_FAILED, 'source' => 'operator',
+            'event_timestamp' => now()->subHour(), ...OpsTrackingEvent::hubLocation($jkt),
+        ]);
+
         // Admin approves full refund
         $this->actingAs($admin, 'admin')
             ->withHeader('Sec-Fetch-Site', 'same-origin')
@@ -268,22 +278,20 @@ class AuditRecommendationsAndFixesTest extends TestCase
         $incident->refresh();
 
         $this->assertSame(AdmInvoice::STATUS_REFUNDED, $invoice->payment_status);
-        $this->assertNotNull($invoice->refunded_at);
+        $this->assertNull($invoice->refunded_at);
         $this->assertNotNull($invoice->refund_transaction_ref);
-        $this->assertSame(5000000.00, (float) $invoice->refunded_amount);
-
+        $this->assertNull($invoice->refunded_amount);
         $this->assertSame(AdmEscrowLedger::STATUS_REFUNDED, $escrow->escrow_status);
+        $this->assertSame('pending', $escrow->refundDisbursementState());
         $this->assertSame($invoice->refund_transaction_ref, $escrow->refund_transaction_ref);
-        $this->assertSame(5000000.00, (float) $escrow->refunded_amount);
+        $this->assertSame(5000000.00, (float) $escrow->approved_refund_amount);
+        $this->assertNull($escrow->refunded_amount);
+        $this->assertSame(0.0, $escrow->heldAmount());
         $this->assertSame(OpsIncidentEscalation::STATUS_APPROVED_REFUND, $incident->approval_status);
+        $this->assertDatabaseMissing('payment_transactions', ['transaction_ref' => $invoice->refund_transaction_ref]);
 
-        $this->assertDatabaseHas('payment_transactions', [
-            'invoice_id' => $invoice->id,
-            'transaction_ref' => $invoice->refund_transaction_ref,
-            'payment_status' => PaymentTransaction::STATUS_REFUNDED,
-        ]);
-
-        Queue::assertPushed(SendWhatsAppNotification::class, fn ($job): bool => $job->contextTag === 'customer_escrow_refund');
+        Queue::assertPushed(SendWhatsAppNotification::class, fn ($job): bool => $job->contextTag === 'customer_escrow_refund'
+            && str_contains($job->message, 'Awaiting Disbursement'));
 
         // Downstream guards: cannot double-refund, cannot markPaid, cannot generate QRIS, cannot log ePOD or tracking milestone
         $this->actingAs($admin, 'admin')
@@ -294,6 +302,8 @@ class AuditRecommendationsAndFixesTest extends TestCase
 
         $this->assertNull(app(PayGPaymentGatewayService::class)->resolveOrGenerateCheckout($invoice, $customer));
 
+        $sgOperator = User::where('email', 'operator.sg@fastcargo.com')->firstOrFail();
+
         $this->actingAs($jktOperator, 'operator')
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/epod/{$booking->id}", [
@@ -301,6 +311,16 @@ class AuditRecommendationsAndFixesTest extends TestCase
                 'recipient_phone' => '628111111111',
                 'latitude' => -6.1,
                 'longitude' => 106.8,
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($sgOperator, 'operator')
+            ->withHeader('Sec-Fetch-Site', 'same-origin')
+            ->post("http://operator.fastcargo.local/epod/{$booking->id}", [
+                'recipient_name' => 'Test',
+                'recipient_phone' => '65811111111',
+                'latitude' => 1.3092,
+                'longitude' => 103.8341,
             ])
             ->assertSessionHas('error');
         $this->assertSame(OpsCargoBooking::STATUS_FAILED, $booking->fresh()->cargo_status);
@@ -354,12 +374,12 @@ class AuditRecommendationsAndFixesTest extends TestCase
             ->withSession(['customer_context' => 'saved'])
             ->get("http://customer.fastcargo.local/invoices/{$invoice->id}")
             ->assertStatus(200)
-            ->assertSee('Full Escrow Refund Issued')
+            ->assertSee('Awaiting disbursement')
             ->assertSee($invoice->refund_transaction_ref)
             ->assertDontSee('Regenerate QR Code');
 
         $pdfHtml = view('customer.invoices.pdf', ['invoice' => $invoice->load(['user.addresses', 'booking'])])->render();
-        $this->assertStringContainsString('REFUNDED', $pdfHtml);
+        $this->assertStringContainsString('Awaiting disbursement', $pdfHtml);
         $this->assertStringNotContainsString('UNPAID / OUTSTANDING', $pdfHtml);
 
         $this->actingAs($admin, 'admin')
@@ -367,6 +387,52 @@ class AuditRecommendationsAndFixesTest extends TestCase
             ->assertStatus(200)
             ->assertSee($invoice->refund_transaction_ref)
             ->assertDontSee('Authorize Manual Settlement');
+        $finance = $this->financeUser();
+        $transferUrl = "http://admin.fastcargo.local/finance/refunds/{$escrow->id}/disburse";
+        $transfer = [
+            'refund_transfer_reference' => 'BANK-UAS-01',
+            'refund_transfer_amount' => '5000000.00',
+            'refund_transferred_at' => now()->toIso8601String(),
+        ];
+        $this->actingAs($admin, 'admin')->postJson($transferUrl, $transfer)->assertForbidden();
+        $this->actingAs($admin, 'admin')->get('http://admin.fastcargo.local/finance?tab=refunds')
+            ->assertOk()->assertSee('Awaiting disbursement')->assertDontSee('name="refund_transfer_reference"', false);
+        $this->flushSession()->actingAs($finance, 'admin')->get('http://admin.fastcargo.local/finance?tab=refunds')
+            ->assertOk()->assertSee($booking->tracking_number)->assertSee('name="refund_transfer_reference"', false);
+        $this->postJson($transferUrl, array_replace($transfer, ['refund_transfer_amount' => '4999999.99']))
+            ->assertUnprocessable()->assertJsonValidationErrors('refund_transfer_amount');
+        $this->postJson($transferUrl, array_replace($transfer, ['refund_transferred_at' => now()->addHour()->toIso8601String()]))
+            ->assertUnprocessable()->assertJsonValidationErrors('refund_transferred_at');
+        $this->postJson($transferUrl, array_replace($transfer, ['refund_transferred_at' => now()->subHour()->toIso8601String()]))
+            ->assertUnprocessable()->assertJsonValidationErrors('refund_transferred_at');
+
+        $this->post($transferUrl, $transfer)->assertRedirect()->assertSessionHasNoErrors();
+        $this->post($transferUrl, $transfer)->assertRedirect()->assertSessionHasNoErrors();
+        $this->postJson($transferUrl, array_replace($transfer, ['refund_transfer_reference' => 'BANK-DIFFERENT']))
+            ->assertUnprocessable()->assertJsonValidationErrors('refund_transfer_reference');
+        $escrow->refresh();
+        $invoice->refresh();
+        $this->assertSame('recorded', $escrow->refundDisbursementState());
+        $this->assertSame('BANK-UAS-01', $escrow->refund_transfer_reference);
+        $this->assertSame($finance->id, $escrow->refund_transfer_recorded_by);
+        $this->assertSame('5000000.00', $invoice->refunded_amount);
+        $this->assertSame($transfer['refund_transferred_at'], $invoice->refunded_at->toIso8601String());
+        $this->assertSame(1, PaymentTransaction::where('transaction_ref', $invoice->refund_transaction_ref)
+            ->where('payment_status', PaymentTransaction::STATUS_REFUNDED)->count());
+        $this->assertSame(1, DB::table('adm_immutable_audit_trails')->where('action', 'REFUND_TRANSFER_RECORDED')
+            ->where('target_id', $escrow->id)->count());
+        $this->assertSame($checkpoint->id, $booking->positionEvents()->sole()->id);
+        $this->assertSame(1, $booking->trackingEvents()->where('event_type', 'refund_transfer_recorded')->count());
+        Queue::assertPushed(SendWhatsAppNotification::class, fn ($job): bool => $job->contextTag === 'customer_escrow_refund'
+            && str_contains($job->message, 'Transfer Recorded by Finance'));
+
+        $this->actingAs($customer, 'customer')->get("http://customer.fastcargo.local/invoices/{$invoice->id}")
+            ->assertOk()->assertSee('Transfer recorded by Finance')->assertSee('BANK-UAS-01');
+        $token = $customer->createToken('refund-provenance')->plainTextToken;
+        Auth::forgetGuards();
+        $this->getJson("/api/shipments/{$booking->id}/tracking", ['Authorization' => 'Bearer '.$token])
+            ->assertOk()->assertJsonFragment(['event_type' => 'refund_transfer_recorded', 'source' => 'administrative'])
+            ->assertJsonMissing(['actor_user_id' => $finance->id]);
     }
 
     public function test_bus01_demurrage_and_partial_refund_allocates_payout_and_refunds_remainder(): void
@@ -375,7 +441,7 @@ class AuditRecommendationsAndFixesTest extends TestCase
 
         $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
         $customer = User::where('email', 'customer@example.com')->firstOrFail();
-        $jktOperator = User::where('email', 'operator@fastcargo.com')->firstOrFail();
+        $jktOperator = User::where('email', 'operator.id@fastcargo.com')->firstOrFail();
         $jktProfile = $jktOperator->operatorProfile;
 
         $customer->update(['phone' => '+6281234500088']);
@@ -448,10 +514,11 @@ class AuditRecommendationsAndFixesTest extends TestCase
         $incident->refresh();
 
         $this->assertSame(AdmInvoice::STATUS_PARTIALLY_REFUNDED, $invoice->payment_status);
-        $this->assertSame(3000000.00, (float) $invoice->refunded_amount);
+        $this->assertNull($invoice->refunded_amount);
         $this->assertSame(AdmEscrowLedger::STATUS_PARTIAL_REFUNDED, $escrow->escrow_status);
         $this->assertSame(1000000.00, (float) $escrow->demurrage_amount);
-        $this->assertSame(3000000.00, (float) $escrow->refunded_amount);
+        $this->assertSame(3000000.00, (float) $escrow->approved_refund_amount);
+        $this->assertSame('pending', $escrow->refundDisbursementState());
         $this->assertSame(OpsIncidentEscalation::STATUS_APPROVED_PARTIAL_DEMURRAGE, $incident->approval_status);
 
         $split = AdmRevenueSplit::where('cargo_booking_id', $booking->id)->firstOrFail();
@@ -466,29 +533,38 @@ class AuditRecommendationsAndFixesTest extends TestCase
             ->where('country_code', 'ID')
             ->firstOrFail();
 
-        // Country booking index, show, and live endpoint reflect PARTIALLY_REFUNDED consistently without 404s
+        // Unified Country Operator booking index, show, and live endpoint reflect PARTIALLY_REFUNDED consistently without 404s
         $this->flushSession()->actingAs($idOn->user, 'operator')
-            ->get('http://operator.fastcargo.local/country/bookings')
+            ->get('http://operator.fastcargo.local/bookings')
             ->assertStatus(200)
             ->assertSee($booking->tracking_number)
             ->assertSee('PARTIALLY_REFUNDED');
 
         $this->actingAs($idOn->user, 'operator')
-            ->get("http://operator.fastcargo.local/country/bookings/{$booking->id}")
+            ->get("http://operator.fastcargo.local/bookings/{$booking->id}")
             ->assertStatus(200)
-            ->assertSee('PARTIALLY_REFUNDED')
-            ->assertSee('Exception Halted');
+            ->assertSee('PARTIALLY_REFUNDED');
 
         $this->actingAs($idOn->user, 'operator')
-            ->get("http://operator.fastcargo.local/country/bookings/{$booking->id}/live")
+            ->get("http://operator.fastcargo.local/bookings/{$booking->id}/live")
             ->assertStatus(200)
             ->assertJsonPath('cargo_status', OpsCargoBooking::STATUS_FAILED);
 
         $pdfHtml = view('customer.invoices.pdf', [
             'invoice' => $invoice->fresh()->load(['user.addresses', 'booking.escrowLedger']),
         ])->render();
-        $this->assertStringContainsString('PARTIALLY REFUNDED', $pdfHtml);
+        $this->assertStringContainsString('Awaiting disbursement', $pdfHtml);
         $this->assertStringContainsString('Hub Demurrage Settlement', $pdfHtml);
+
+        $this->flushSession()->actingAs($this->financeUser(), 'admin')
+            ->post("http://admin.fastcargo.local/finance/refunds/{$escrow->id}/disburse", [
+                'refund_transfer_reference' => 'BANK-UAS-PARTIAL',
+                'refund_transfer_amount' => '3000000.00',
+                'refund_transferred_at' => now()->toIso8601String(),
+            ])->assertSessionHasNoErrors();
+        $this->assertSame('3000000.00', $invoice->fresh()->refunded_amount);
+        $this->assertSame('1000000.00', $escrow->fresh()->demurrage_amount);
+        $this->assertSame(1, AdmLegPayout::where('cargo_booking_id', $booking->id)->count());
 
         // Hub operator fleet renders the map and keeps live updates connected
         $this->flushSession()->actingAs($jktOperator, 'operator')
@@ -496,6 +572,62 @@ class AuditRecommendationsAndFixesTest extends TestCase
             ->assertStatus(200)
             ->assertDontSee('fleetStreamStatusBadge')->assertSee('id="fleetMap"', false)
             ->assertSee('connectFleetSocket');
+    }
+
+    public function test_wallet_refund_is_credited_once_and_legacy_refund_stays_out_of_transfer_queue(): void
+    {
+        Queue::fake();
+        $customer = User::whereEmail('customer@example.com')->sole();
+        $admin = User::whereEmail('admin@fastcargo.internal')->sole();
+        $balanceBefore = (float) $customer->credit_balance_idr;
+        $booking = OpsCargoBooking::create([
+            'tracking_number' => 'FC-WALLET-TEST', 'shipper_id' => $customer->id,
+            'origin_hub_id' => 'IDJKT', 'destination_hub_id' => 'SGSIN', 'cargo_status' => 'FAILED',
+            'cargo_type' => 'GENERAL_CARGO', 'total_weight_kg' => 10, 'total_volume_cbm' => 1, 'declared_goods_value' => 1000,
+        ]);
+        $invoice = $booking->invoice()->create([
+            'invoice_number' => 'FC-WALLET-INVOICE', 'user_id' => $customer->id, 'payment_status' => 'PAID_SETTLED',
+            'total_invoice_amount' => 125000, 'due_date' => now()->addDay(),
+        ]);
+        $ledger = app(EscrowSettlementService::class)->fundEscrowFromPaidInvoice($invoice);
+        $ticket = OpsIncidentEscalation::create([
+            'incident_ticket_no' => 'FC-WALLET-TEST', 'cargo_booking_id' => $booking->id,
+            'incident_type' => 'DAMAGE_CLAIM', 'approval_status' => 'PENDING_REVIEW',
+        ]);
+        $refundUrl = "http://admin.fastcargo.local/incidents/{$ticket->id}/refund";
+        $this->actingAs($admin, 'admin')->withHeader('Sec-Fetch-Site', 'same-origin')
+            ->post($refundUrl, ['refund_to_wallet' => 1])->assertSessionHasNoErrors();
+        $this->postJson($refundUrl, ['refund_to_wallet' => 1])->assertUnprocessable();
+        $ledger->refresh();
+        $this->assertSame('wallet', $ledger->refundDisbursementState());
+        $this->assertSame($balanceBefore + 125000, (float) $customer->fresh()->credit_balance_idr);
+        $this->assertSame(1, PaymentTransaction::where('transaction_ref', $ledger->refund_transaction_ref)
+            ->where('payment_channel', 'CREDIT_WALLET')->count());
+        $this->assertFalse(AdmEscrowLedger::awaitingRefundTransfer()->whereKey($ledger->id)->exists());
+
+        // Preserve a pre-T10 refund snapshot with no record of an external transfer.
+        $ledger->update(['refund_method' => null, 'approved_refund_amount' => null, 'refund_approved_at' => null]);
+        $this->assertSame('legacy', $ledger->fresh()->refundDisbursementState());
+        $this->assertFalse(AdmEscrowLedger::awaitingRefundTransfer()->whereKey($ledger->id)->exists());
+        $this->assertFalse(AdmEscrowLedger::verifiedRefunds()->whereKey($ledger->id)->exists());
+        $this->flushSession()->actingAs($this->financeUser(), 'admin')
+            ->postJson("http://admin.fastcargo.local/finance/refunds/{$ledger->id}/disburse", [
+                'refund_transfer_reference' => 'BANK-UAS-LEGACY', 'refund_transfer_amount' => '125000.00',
+                'refund_transferred_at' => now()->toIso8601String(),
+            ])->assertUnprocessable()->assertJsonValidationErrors('refund_transfer_reference');
+        $this->get('http://admin.fastcargo.local/finance?tab=escrow&refund_history=1')
+            ->assertOk()->assertSee('Historical refund, transfer evidence unavailable')->assertSee($ledger->refund_transaction_ref);
+    }
+
+    private function financeUser(): User
+    {
+        $user = User::create([
+            'name' => 'Finance UAS', 'email' => 'finance-'.Str::random(10).'@example.test',
+            'password' => Hash::make('password'), 'user_type' => 'ADMIN_USER', 'status' => 'ACTIVE',
+        ]);
+        $user->assignRole(Role::findByName('finance_admin', 'admin'));
+
+        return $user;
     }
 
     public function test_ux02_eng01_booking_wizard_dg_safety_notice_and_prev_step_locks_express(): void

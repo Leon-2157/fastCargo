@@ -2,7 +2,7 @@
   <p class="text-sm text-ink-primary">{{ __('booking.total_distance', ['km' => number_format((float) $booking->total_distance_km, 2)]) }}</p>
 @endif
 @if($booking->shipmentLegs->isNotEmpty())
-  <x-ui.card icon="route" :title="__('tracking.multi_leg_title')" :subtitle="__('tracking.multi_leg_subtitle')" telemetryCode="TRAJECTORY // LEGS">
+  <x-ui.card icon="route" :title="__('tracking.multi_leg_title')" :subtitle="__('tracking.multi_leg_subtitle')" :telemetryCode="__('TRAJECTORY // LEGS')">
     <div class="relative grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
       @foreach($booking->shipmentLegs as $leg)
         @php
@@ -39,10 +39,10 @@
                   <span class="h-2 w-2 rounded-full bg-ink-muted/45"></span>
                 @endif
               </span>
-              <span>#{{ $leg->sequence_order }} {{ $leg->leg_type }}</span>
+              <span>#{{ $leg->sequence_order }} {{ __(ucwords(strtolower(str_replace('_', ' ', (string) $leg->leg_type)))) }}</span>
             </span>
             <x-ui.badge :status="$leg->status" size="xs" data-leg-status-id="{{ $leg->id }}">
-              {{ $leg->status }}
+              {{ __(str_replace('_', ' ', (string) $leg->status)) }}
             </x-ui.badge>
           </div>
 
@@ -54,11 +54,11 @@
 
           <div class="flex items-center justify-between gap-2 border-t border-border-subtle pt-2">
             <span class="font-mono text-xs text-ink-secondary break-words min-w-0">
-              {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($leg->fromHub) ?: 'Pickup' }} &rarr; {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($leg->toHub) ?: 'Delivery' }}{{ $leg->distance_km === null ? '' : ' · '.number_format((float) $leg->distance_km, 2).' km' }}
+              {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($leg->fromHub) ?: __('Pickup') }} &rarr; {{ app(\App\Modules\Shared\Services\CountryDirectoryService::class)->formatHubLabel($leg->toHub) ?: __('Delivery') }}{{ $leg->distance_km === null ? '' : ' · '.number_format((float) $leg->distance_km, 2).' km' }}
             </span>
             <x-ui.badge :tone="$modeTone" size="xs">
               <x-icon :name="$modeIcon" :size="12" />
-              <span>{{ $mode }}</span>
+              <span>{{ __($mode) }}</span>
             </x-ui.badge>
           </div>
         </article>

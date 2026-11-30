@@ -53,7 +53,7 @@
             type="button"
             data-bs-dismiss="alert"
             data-fc-dismiss="alert"
-            aria-label="Dismiss alert"
+            aria-label="{{ __('Dismiss alert') }}"
             class="-my-1 -mr-1 inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-ink-secondary transition hover:bg-surface-2 hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
         >
             <x-icon name="close" :size="16" />

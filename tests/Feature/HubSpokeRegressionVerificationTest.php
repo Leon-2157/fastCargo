@@ -31,6 +31,12 @@ class HubSpokeRegressionVerificationTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->configureTestMerchant();
+    }
+
     public function test_same_hub_last_mile_handover_releases_final_escrow_and_78_percent_leg_payouts(): void
     {
         Queue::fake();
@@ -50,7 +56,7 @@ class HubSpokeRegressionVerificationTest extends TestCase
             'name' => 'Jakarta Operator',
             'email' => 'op-jkt-reg@example.test',
             'password' => bcrypt('SecretPass123!'),
-            'user_type' => 'OPERATOR_INTERNAL',
+            'user_type' => 'OPERATOR_USER',
             'status' => 'ACTIVE',
         ]);
 
@@ -123,11 +129,23 @@ class HubSpokeRegressionVerificationTest extends TestCase
         ]);
 
         $legService = app(LegExecutionService::class);
+        $this->confirmTestPickup($booking, $opUser);
         $legService->dispatchLeg($firstMile, $operator);
         $legService->confirmHandover($firstMile->fresh(), $operator);
 
         $legService->dispatchLeg($lastMile, $operator);
-        $legService->confirmHandover($lastMile->fresh(), $operator);
+
+        // LAST_MILE requires ePOD sign-off rather than direct hub handover
+        $this->actingAs($operator->user, 'operator')
+            ->withHeader('Sec-Fetch-Site', 'same-origin')
+            ->post("http://operator.fastcargo.local/epod/{$booking->id}", [
+                'recipient_name' => 'Jakarta Consignee',
+                'recipient_phone' => '+628123456789',
+                'latitude' => -6.2088,
+                'longitude' => 106.8456,
+                'signature_data' => $this->drawnSignatureDataUri(),
+            ])
+            ->assertRedirect()->assertSessionHasNoErrors();
 
         $booking->refresh();
         $ledger = AdmEscrowLedger::where('cargo_booking_id', $booking->id)->firstOrFail();
@@ -160,7 +178,7 @@ class HubSpokeRegressionVerificationTest extends TestCase
             'name' => 'Dup Dispatch Operator',
             'email' => 'dup-op@example.test',
             'password' => bcrypt('SecretPass123!'),
-            'user_type' => 'OPERATOR_INTERNAL',
+            'user_type' => 'OPERATOR_USER',
             'status' => 'ACTIVE',
         ]);
 
@@ -212,6 +230,7 @@ class HubSpokeRegressionVerificationTest extends TestCase
         ]);
 
         $legService = app(LegExecutionService::class);
+        $this->confirmTestPickup($booking, $opUser);
         $legService->dispatchLeg($leg, $operator);
 
         $this->expectException(ValidationException::class);
@@ -250,7 +269,8 @@ class HubSpokeRegressionVerificationTest extends TestCase
 
         $domestic = $engine->planRoute($apjog, $whsby, 'REGULAR', 'GENERAL_CARGO', 100, 1.0, 5.0, 5.0, 5000000);
         $legs = $domestic['legs'];
-        $this->assertGreaterThanOrEqual(4, count($legs));
+        $this->assertGreaterThanOrEqual(3, count($legs));
+        $this->assertSame('TRUCK', $domestic['linehaul_mode']);
         $this->assertSame('FIRST_MILE', $legs[0]['leg_type']);
         $this->assertSame('APJOG', $legs[0]['to_hub_id']);
         $this->assertSame('LAST_MILE', $legs[count($legs) - 1]['leg_type']);

@@ -9,7 +9,7 @@
     'centerZoom' => 6,
     'heightClass' => 'min-h-[320px]',
     'label' => null,
-    'hint' => 'Click or drag the pin on the map to set coordinates.',
+    'hint' => __('Click or drag the pin on the map to set coordinates.'),
 ])
 
 <div {{ $attributes->merge(['class' => 'space-y-2 min-w-0']) }}>
@@ -35,7 +35,7 @@
       data-center-lng="{{ $centerLng }}"
       data-center-zoom="{{ $centerZoom }}"
       tabindex="0"
-      aria-label="{{ $label ?? 'Interactive coordinate picker map' }}"
+      aria-label="{{ $label ?? __('Interactive coordinate picker map') }}"
     ></div>
   </div>
 

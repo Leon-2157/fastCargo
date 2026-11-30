@@ -13,9 +13,13 @@
       (float) ((! $publicMap ? $booking->destination_lng : null) ?? $to?->longitude ?? $origin[1]),
   ];
   $live = $liveSnapshot['live'] ?? [];
-  $lastEvent = $publicMap ? null : $booking->trackingEvents->first();
+  $activeLeg = $booking->shipmentLegs->firstWhere('status', 'IN_TRANSIT')
+      ?? $booking->shipmentLegs->firstWhere('status', 'ARRIVED_HUB');
+  $firstLeg = $booking->shipmentLegs->sortBy('sequence_order')->first();
+  $history = $publicMap ? collect() : $booking->trackingEvents
+      ->filter(fn ($event) => $event->hasPositionEvidence())->take(100)->values();
+  $lastEvent = $history->first();
   $corridorPosition = [(float) ($live['latitude'] ?? $lastEvent?->latitude ?? $origin[0]), (float) ($live['longitude'] ?? $lastEvent?->longitude ?? $origin[1])];
-  $activeLeg = $booking->shipmentLegs->firstWhere('status', 'IN_TRANSIT');
   $mapOptions = [
       'mapElementId' => $mapElementId,
       'bookingId' => $booking->id,
@@ -24,12 +28,22 @@
       'origin' => $origin,
       'destination' => $destination,
       'currentPos' => $corridorPosition,
+      'history' => $history->map(fn ($event) => [
+          'point' => [(float) $event->longitude, (float) $event->latitude],
+          'status' => __(str_replace('_', ' ', $event->current_status)),
+          'event' => $event->description(),
+          'source' => __('tracking.positions.'.$event->location_source),
+          'time' => $event->effectiveTimestamp()?->toIso8601String(),
+          'incident' => in_array($event->current_status, [...\App\Modules\Shared\Models\OpsCargoBooking::HOLDS, 'FAILED'], true),
+      ])->all(),
+      'lastEventLabel' => __('Latest recorded location'),
+
       'originLabel' => $directory->formatHubLabel($from),
       'destinationLabel' => $directory->formatHubLabel($to),
       'originAddress' => $publicMap ? null : $booking->origin_address,
       'destinationAddress' => $publicMap ? null : $booking->destination_address,
       'routeGeometry' => $routeGeometry,
-      'defaultMovingMode' => $activeLeg?->transport_mode ?? $booking->route?->transport_mode,
+      'defaultMovingMode' => $activeLeg?->transport_mode ?? $firstLeg?->transport_mode ?? $booking->route?->transport_mode ?? 'TRUCK',
       'initialSnapshot' => $liveSnapshot,
       'maskLocalCoords' => $publicMap,
       'pollUrl' => $pollUrl,

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Shared\Services\Maps;
 
+use App\Modules\Customer\Services\CustomerDashboardActivity;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsManifest;
 use App\Modules\Shared\Models\OpsOperatorProfile;
@@ -26,8 +27,8 @@ class BaseMapBuilder
         'SG' => ['lat' => 1.3521, 'lng' => 103.8198, 'zoom' => 11, 'name' => 'Singapore'],
         'MY' => ['lat' => 3.5500, 'lng' => 102.2000, 'zoom' => 7, 'name' => 'Malaysia'],
         'TH' => ['lat' => 13.7563, 'lng' => 100.5018, 'zoom' => 6, 'name' => 'Thailand'],
-        'VN' => ['lat' => 15.8700, 'lng' => 107.0000, 'zoom' => 6, 'name' => 'Vietnam'],
-        'PH' => ['lat' => 12.8797, 'lng' => 121.7740, 'zoom' => 6, 'name' => 'Philippines'],
+        'VN' => ['lat' => 16.0544, 'lng' => 108.2022, 'zoom' => 6, 'name' => 'Vietnam'],
+        'PH' => ['lat' => 14.5995, 'lng' => 120.9842, 'zoom' => 6, 'name' => 'Philippines'],
         'MM' => ['lat' => 18.5000, 'lng' => 96.2000, 'zoom' => 6, 'name' => 'Myanmar'],
         'KH' => ['lat' => 12.5657, 'lng' => 104.9910, 'zoom' => 7, 'name' => 'Cambodia'],
         'LA' => ['lat' => 18.5000, 'lng' => 103.8000, 'zoom' => 6, 'name' => 'Laos'],
@@ -69,18 +70,29 @@ class BaseMapBuilder
             $originPort = $booking->originHub ?? $booking->route?->originPort;
             $destPort = $booking->destinationHub ?? $booking->route?->destinationPort;
             $latestEvent = $booking->trackingEvents->first();
+            $positionEvent = $booking->positionEvents->first();
             $live = $liveByBooking[$booking->id] ?? null;
-
-            $lat = is_array($live) && isset($live['latitude'])
-                ? (float) $live['latitude']
-                : ($latestEvent && ! $maskCustomerCoords
-                    ? (float) $latestEvent->latitude
-                    : ($originPort ? (float) $originPort->latitude : null));
-            $lng = is_array($live) && isset($live['longitude'])
-                ? (float) $live['longitude']
-                : ($latestEvent && ! $maskCustomerCoords
-                    ? (float) $latestEvent->longitude
-                    : ($originPort ? (float) $originPort->longitude : null));
+            if (is_array($live) && isset($live['latitude'], $live['longitude'])) {
+                $lat = (float) $live['latitude'];
+                $lng = (float) $live['longitude'];
+                $source = $maskCustomerCoords ? __('Hub Masked Telemetry') : match ($live['position_source'] ?? null) {
+                    'device_gps' => __('tracking.positions.device_gps'),
+                    'simulation' => __('tracking.positions.simulation'),
+                    default => __('Live Telemetry'),
+                };
+            } elseif ($positionEvent && ! $maskCustomerCoords) {
+                $lat = (float) $positionEvent->latitude;
+                $lng = (float) $positionEvent->longitude;
+                $source = __('tracking.positions.'.$positionEvent->location_source);
+            } elseif (! $maskCustomerCoords && $booking->origin_lat !== null && $booking->origin_lng !== null) {
+                $lat = (float) $booking->origin_lat;
+                $lng = (float) $booking->origin_lng;
+                $source = __('tracking.planned_origin');
+            } else {
+                $lat = $originPort ? (float) $originPort->latitude : null;
+                $lng = $originPort ? (float) $originPort->longitude : null;
+                $source = __('tracking.planned_origin');
+            }
 
             if ($lat === null || $lng === null) {
                 $unmapped++;
@@ -104,8 +116,9 @@ class BaseMapBuilder
             ], true);
 
             $formatter = $this->formatter();
-            $corridor = ($originPort?->id ?? 'Origin').' -> '.($destPort?->id ?? 'Dest');
-            $shipperName = $booking->shipper?->name ?? 'Shipper';
+            $activity = app(CustomerDashboardActivity::class);
+            $corridor = ($originPort?->id ?? __('Origin')).' -> '.($destPort?->id ?? __('Dest'));
+            $shipperName = $booking->shipper?->name ?? __('Shipper');
 
             $rawItems[] = [
                 'id' => $booking->id,
@@ -116,18 +129,16 @@ class BaseMapBuilder
                 'heading' => $heading,
                 'is_moving' => $isMoving,
                 'title' => $booking->tracking_number,
-                'subtitle' => $shipperName.' · '.$booking->booking_type,
+                'subtitle' => $shipperName.' · '.__(str_replace('_', ' ', (string) $booking->booking_type)),
                 'status' => $booking->cargo_status,
-                'meta' => $corridor.' · '.($latestEvent?->event_name ?? 'Awaiting telemetry'),
-                'location_source' => $maskCustomerCoords
-                    ? 'Hub Masked Telemetry'
-                    : (is_array($live) ? 'Live GPS Telemetry' : ($latestEvent ? 'Latest Tracking Event' : 'Origin Port')),
+                'meta' => $corridor.' · '.($latestEvent ? $activity->localizeNotificationText($latestEvent->description()) : __('Awaiting telemetry')),
+                'location_source' => $source,
                 'lat' => $lat,
                 'lng' => $lng,
                 'origin' => $formatter->formatPortPoint($originPort),
                 'destination' => $formatter->formatPortPoint($destPort),
                 'detail_url' => $urlResolver($booking),
-                'detail_label' => $detailLabel,
+                'detail_label' => __($detailLabel),
             ];
         }
 
@@ -150,20 +161,20 @@ class BaseMapBuilder
 
             $lat = null;
             $lng = null;
-            $source = 'Origin Hub';
+            $source = __('Origin Hub');
 
             if ($telemetry) {
                 $lat = (float) $telemetry->latitude;
                 $lng = (float) $telemetry->longitude;
-                $source = 'Live Telemetry';
+                $source = __('Live Telemetry');
             } elseif ($manifest->status === OpsManifest::STATUS_SAILING && $originPort && $destPort) {
                 $lat = ((float) $originPort->latitude + (float) $destPort->latitude) / 2;
                 $lng = ((float) $originPort->longitude + (float) $destPort->longitude) / 2;
-                $source = 'Corridor Midpoint';
+                $source = __('Corridor Midpoint');
             } elseif ($manifest->status === OpsManifest::STATUS_ARRIVED && $destPort) {
                 $lat = (float) $destPort->latitude;
                 $lng = (float) $destPort->longitude;
-                $source = 'Destination Port';
+                $source = __('Destination Port');
             } elseif ($originPort) {
                 $lat = (float) $originPort->latitude;
                 $lng = (float) $originPort->longitude;
@@ -177,26 +188,34 @@ class BaseMapBuilder
 
             $formatter = $this->formatter();
             $corridor = ($originPort?->id ?? '-').' -> '.($destPort?->id ?? '-');
-            $etaLabel = $manifest->arrival_eta ? $manifest->arrival_eta->format('d M H:i') : 'TBD';
+            $etaLabel = $manifest->arrival_eta ? $manifest->arrival_eta->format('d M H:i') : __('TBD');
+            $manifestMode = strtoupper((string) ($manifest->transport_mode ?? ''));
+            if (! in_array($manifestMode, [OpsShipmentLeg::MODE_SEA, OpsShipmentLeg::MODE_AIR, OpsShipmentLeg::MODE_TRUCK], true)) {
+                $manifestMode = match ($originPort?->port_type) {
+                    'AIRPORT' => OpsShipmentLeg::MODE_AIR,
+                    'LAND_HUB' => OpsShipmentLeg::MODE_TRUCK,
+                    default => OpsShipmentLeg::MODE_SEA,
+                };
+            }
 
             $rawItems[] = [
                 'id' => $manifest->id,
                 'kind' => 'manifest',
                 'marker_type' => 'manifest',
-                'transport_mode' => OpsShipmentLeg::MODE_SEA,
+                'transport_mode' => $manifestMode,
                 'heading' => (float) ($telemetry?->heading_degrees ?? 0.0),
                 'is_moving' => $manifest->status === OpsManifest::STATUS_SAILING,
                 'title' => $manifest->manifest_number,
                 'subtitle' => $manifest->vessel_or_vehicle_name.' ('.$manifest->voyage_number.')',
                 'status' => $manifest->status,
-                'meta' => $corridor.' · ETA '.$etaLabel,
+                'meta' => $corridor.' · '.__('ETA :eta', ['eta' => $etaLabel]),
                 'location_source' => $source,
                 'lat' => $lat,
                 'lng' => $lng,
                 'origin' => $formatter->formatPortPoint($originPort),
                 'destination' => $formatter->formatPortPoint($destPort),
                 'detail_url' => route('operator.manifests.show', ['manifest' => $manifest->id], false),
-                'detail_label' => 'Manage Manifest',
+                'detail_label' => __('Manage Manifest'),
             ];
         }
 

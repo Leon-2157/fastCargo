@@ -22,6 +22,7 @@ backup="$backup_dir/${filename#.}.sql.gz"
 ' | gzip -c > "$temporary"
 
 gzip -t -- "$temporary"
+gzip -dc -- "$temporary" | awk '/^-- Dump completed on / { complete = 1 } END { exit !complete }'
 mv -- "$temporary" "$backup"
 find "$backup_dir" -maxdepth 1 -type f -name 'FastCargo-*.sql.gz' -mtime +13 -delete
 printf '%s\n' "$backup"

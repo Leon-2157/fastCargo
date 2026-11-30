@@ -1,13 +1,15 @@
 name: CI/CD FastCargo Deploy
 
 on:
-  push:
-    branches:
-      - main
-  pull_request:
-    branches:
-      - main
   workflow_dispatch:
+    inputs:
+      use_tunnel:
+        description: Start the Cloudflare Tunnel after the stack is healthy
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
 
 jobs:
   verify:
@@ -47,10 +49,25 @@ jobs:
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 
-      - name: Prepare CI .env for testing
+      - name: Prepare CI test environment
         run: |
-          cp .env.example .env
-          sed -i 's/^OPERATOR_IP_WHITELIST_ENABLED=true/OPERATOR_IP_WHITELIST_ENABLED=false/' .env
+          php -r 'echo "APP_KEY=base64:".base64_encode(random_bytes(32)).PHP_EOL;' >> "$GITHUB_ENV"
+          echo "OPERATOR_IP_WHITELIST_ENABLED=false" >> "$GITHUB_ENV"
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Build Vite assets & check JS syntax
+        run: |
+          npm ci
+          npm run build
+          node scripts/verify-vite-build.mjs
+          git ls-files -z -- resources/js public/assets/dashboard/js |
+            while IFS= read -r -d '' path; do
+              if [[ "$path" == *.js ]]; then node --check "$path"; fi
+            done
 
       - name: Run Laravel Pint check
         run: vendor/bin/pint app tests database routes config --test
@@ -58,11 +75,13 @@ jobs:
       - name: Run PHPUnit test suite
         run: php artisan test --compact
 
-      - name: Setup Go 1.24
+      - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.24"
-          cache-dependency-path: services/payG/go.sum
+          go-version-file: services/waG/go.mod
+          cache-dependency-path: |
+            services/payG/go.sum
+            services/waG/go.sum
 
       - name: Run Go PayG tests
         working-directory: services/payG
@@ -72,24 +91,10 @@ jobs:
         working-directory: services/waG
         run: go test ./...
 
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-
-      - name: Build Vite assets & check JS syntax
-        run: |
-          npm install --no-save
-          npm run build
-          node --check public/assets/dashboard/js/admin-settings.js
-          node --check public/assets/dashboard/js/jsQR.js
-          node --check public/assets/dashboard/js/qris-decoder.js
-          for f in public/assets/dashboard/js/maps/*.js; do node --check "$f"; done
 
   deploy:
     name: Deploy to Production VPS
     needs: verify
-    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     concurrency:
       group: production-deploy
@@ -98,14 +103,19 @@ jobs:
     steps:
       - name: Deploy via SSH
         uses: appleboy/ssh-action@v1.2.0
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+          FASTCARGO_TUNNEL: ${{ inputs.use_tunnel }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          script_stop: true
+          envs: RELEASE_SHA,FASTCARGO_TUNNEL
           script: |
+            set -eu
             cd /opt/fastcargo
-            git fetch origin main
-            git reset --hard origin/main
-            bash deploy.sh
-
+            git fetch origin "$RELEASE_SHA"
+            launcher=$(mktemp)
+            trap 'rm -f "$launcher"' EXIT
+            git show "$RELEASE_SHA:deploy.sh" > "$launcher"
+            bash "$launcher" "$RELEASE_SHA"

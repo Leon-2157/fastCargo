@@ -81,6 +81,9 @@ export class Modal {
         });
 
         this._isShown = true;
+        if (this._element.parentElement !== document.body) {
+            document.body.appendChild(this._element);
+        }
         if (this._config.backdrop !== false) {
             const bd = getOrCreateBackdrop();
             if (!bd.isConnected) {
@@ -153,15 +156,18 @@ export class Dropdown {
         if (!this._element) {
             return null;
         }
+        const next = this._element.nextElementSibling;
+        if (next && next.classList.contains('dropdown-menu')) {
+            return next;
+        }
         const parent = this._element.closest('.dropdown, .btn-group, .nav-item, [data-fc-dropdown]');
         if (parent) {
-            const menu = parent.querySelector('.dropdown-menu');
+            const menu = parent.querySelector(':scope > .dropdown-menu') || parent.querySelector('.dropdown-menu');
             if (menu) {
                 return menu;
             }
         }
-        const next = this._element.nextElementSibling;
-        return next && next.classList.contains('dropdown-menu') ? next : null;
+        return null;
     }
 
     static getInstance(element) {
@@ -210,8 +216,12 @@ export class Dropdown {
 
     static closeAll(exceptToggle = null) {
         document.querySelectorAll('.dropdown-menu.show').forEach((menu) => {
+            if (exceptToggle && menu.contains(exceptToggle)) {
+                return;
+            }
             const container = menu.closest('.dropdown, .btn-group, .nav-item, [data-fc-dropdown]') || menu.parentElement;
-            const toggle = container?.querySelector('[data-bs-toggle="dropdown"], [data-fc-toggle="dropdown"], .dropdown-toggle');
+            const toggle = container?.querySelector(':scope > [data-bs-toggle="dropdown"], :scope > [data-fc-toggle="dropdown"], :scope > .dropdown-toggle')
+                || container?.querySelector('[data-bs-toggle="dropdown"], [data-fc-toggle="dropdown"], .dropdown-toggle');
             if (toggle && toggle === exceptToggle) {
                 return;
             }
@@ -231,6 +241,12 @@ export function initModalController() {
         return;
     }
     initialized = true;
+
+    document.addEventListener('submit', (event) => {
+        if (event.target.matches('.modal form[action="#"]')) event.preventDefault();
+    });
+    const reopen = document.querySelector('.modal[data-fc-reopen="1"]');
+    if (reopen) Modal.getOrCreateInstance(reopen)?.show();
 
     document.addEventListener('click', (event) => {
         const dismissBtn = event.target.closest('[data-bs-dismiss="modal"], [data-fc-dismiss="modal"]');
@@ -255,7 +271,9 @@ export function initModalController() {
 
         const activeModal = event.target.classList?.contains('modal') && event.target.classList.contains('show')
             ? event.target
-            : null;
+            : (event.target.classList?.contains('modal-backdrop')
+                ? Array.from(document.querySelectorAll('.modal.show')).pop() || null
+                : null);
         if (activeModal) {
             const instance = Modal.getOrCreateInstance(activeModal);
             if (instance && instance._config.backdrop === true) {

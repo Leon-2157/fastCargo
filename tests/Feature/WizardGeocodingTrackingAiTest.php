@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Modules\Customer\Livewire\BookingWizard;
 use App\Modules\Shared\Livewire\AiChatWidget;
 use App\Modules\Shared\Models\AdmInvoice;
+use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\PaymentTransaction;
 use App\Modules\Shared\Models\Port;
@@ -12,6 +13,8 @@ use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Services\PayGPaymentGatewayService;
 use App\Modules\Shared\Services\RoutingEngineService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -22,6 +25,7 @@ class WizardGeocodingTrackingAiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->configureTestMerchant();
         $this->seed();
     }
 
@@ -38,7 +42,7 @@ class WizardGeocodingTrackingAiTest extends TestCase
             ->assertSet('plannedLegs', [])
             ->assertSee('Select Pickup &amp; Delivery', false)
             ->assertSee('Enter both addresses first')
-            ->assertSee('Est. -- Days')
+            ->assertDontSee('Est. -- Days')
             ->assertDontSee('originPinGeocodeBtn')
             ->assertDontSee('destPinGeocodeBtn')
             ->assertDontSee('originPinMapCanvas')
@@ -47,8 +51,8 @@ class WizardGeocodingTrackingAiTest extends TestCase
             ->assertDontSee('Live Cost Estimate')
             ->call('setOriginCoordinates', 4.6319, 96.8472, 'Takengon Highland Warehouse', 'ID')
             ->call('setDestinationCoordinates', 13.7563, 100.5018, 'Bangkok Trade Hub', 'TH')
-            ->assertSee('Est. ~5 Days')
-            ->assertSee('Est. ~2 Days');
+            ->assertDontSee('Est. ~5 Days')
+            ->assertDontSee('Est. ~2 Days');
 
         $component->assertSet('originPortId', 'IDBTJ')
             ->assertSet('originExceedsRadius', true);
@@ -111,22 +115,24 @@ class WizardGeocodingTrackingAiTest extends TestCase
             ->call('proceedToPayment')
             ->assertHasErrors(['totalWeightKg']);
 
-        $component->call('switchToRegularTier')
+        $component->set('pickupInstructions', 'Ask for dock three')->call('switchToRegularTier')
             ->call('openCustomsReview')
             ->assertSee('Step 3 of 4')
             ->call('openPaymentReview')
-            ->assertSee('Step 4 of 4')
+            ->assertSee('Step 3 of 4')
             ->assertSee('Apply Credit Wallet Balance')
             ->call('proceedToPayment')
             ->assertHasNoErrors()
             ->assertSet('currentStep', 3)
             ->assertSet('isPaid', false)
             ->assertSet('showSuccessModal', false)
+            ->assertSee('Step 4 of 4')
             ->assertSee('QRIS Payment')
             ->assertSee('Awaiting Payment');
 
         $booking = OpsCargoBooking::latest('created_at')->where('origin_hub_id', 'IDBTJ')->firstOrFail();
         $this->assertSame('REGULAR', $booking->service_tier);
+        $this->assertSame('Ask for dock three', $booking->pickup_instructions);
         $this->assertSame('Takengon Highland Warehouse', $booking->origin_address);
         $this->assertSame('Bangkok Trade Hub', $booking->destination_address);
         $this->assertGreaterThanOrEqual(4, $booking->shipmentLegs()->count());
@@ -150,8 +156,23 @@ class WizardGeocodingTrackingAiTest extends TestCase
             ->assertSet('createdTrackingNumber', $booking->tracking_number)
             ->assertSee('QRIS Payment');
 
+        $original = $invoice->paymentTransactions()->sole();
+        Http::fake(['*/api/checkout/create' => Http::response([], 503)]);
+        $this->travelTo(Carbon::parse($original->raw_gateway_payload['expires_at']));
+        $component->call('pollPaymentStatus')->assertSee('00:00')->assertSee('data-qris-active="0"', false);
+        $this->assertSame(1, $invoice->paymentTransactions()->count());
+
+        $component->call('regenerateQris')->assertHasNoErrors()->assertSee('10:00');
+        $this->assertSame(PaymentTransaction::STATUS_EXPIRED, $original->fresh()->payment_status);
+        $this->assertSame(2, $invoice->paymentTransactions()->count());
+        $replacement = $invoice->paymentTransactions()->where('payment_status', PaymentTransaction::STATUS_PENDING)->sole();
+        $component->call('regenerateQris')->assertHasNoErrors()->assertSee('10:00')->assertSee('data-qris-active="1"', false);
+        $this->assertSame(3, $invoice->paymentTransactions()->count());
+        $replacement->update(['payment_status' => PaymentTransaction::STATUS_FAILED]);
+        $this->assertFalse(app(PayGPaymentGatewayService::class)->processSettlement($replacement->transaction_ref)['success']);
+
         // Settlement via PayG gateway updates invoice to PAID_SETTLED and polling opens the confirmation pop-up
-        $pendingTx = PaymentTransaction::where('invoice_id', $invoice->id)->latest('created_at')->firstOrFail();
+        $pendingTx = PaymentTransaction::where('invoice_id', $invoice->id)->where('payment_status', PaymentTransaction::STATUS_PENDING)->sole();
         $result = app(PayGPaymentGatewayService::class)->processSettlement($pendingTx->transaction_ref);
         $this->assertTrue($result['success']);
 
@@ -162,6 +183,50 @@ class WizardGeocodingTrackingAiTest extends TestCase
             ->assertSee($booking->tracking_number);
 
         $this->assertSame('PAID_SETTLED', $invoice->fresh()->payment_status);
+    }
+
+    public function test_route_cards_expand_only_for_the_selected_tier_and_reset_when_the_address_changes(): void
+    {
+        $customer = User::where('email', 'customer@example.com')->firstOrFail();
+
+        $component = Livewire::actingAs($customer, 'customer')
+            ->withQueryParams(['origin' => 'IDBTJ', 'destination' => 'WHSHA', 'tier' => 'REGULAR'])
+            ->test(BookingWizard::class)
+            ->assertSet('serviceTier', 'REGULAR')
+            ->assertSee('Total distance')
+            ->assertSee('Base route estimate by distance');
+        $regularDays = $component->get('transitDays');
+        $regularEta = trans_choice('booking.tier_eta', $regularDays, ['days' => $regularDays]);
+        $component->assertSee($regularEta)->set('serviceTier', 'EXPRESS');
+        $expressDays = $component->get('transitDays');
+        $expressEta = trans_choice('booking.tier_eta', $expressDays, ['days' => $expressDays]);
+        $this->assertLessThanOrEqual($regularDays, $expressDays);
+        $component->assertSee($expressEta)
+            ->assertSee('AIR:')
+            ->call('clearRouteAddress', 'dest')
+            ->assertSet('serviceTier', '')
+            ->assertSet('destinationPortId', null)
+            ->assertSet('plannedLegs', [])
+            ->assertDontSee($expressEta)
+            ->call('setDestinationCoordinates', 3.139, 101.687, 'Kuala Lumpur', 'MY')
+            ->assertSet('serviceTier', '')
+            ->set('serviceTier', 'REGULAR')
+            ->assertSee('SEA:')
+            ->call('setDestinationCoordinates', 3.140, 101.687, 'New delivery pin', 'MY')
+            ->assertSet('serviceTier', '')
+            ->assertSet('plannedLegs', []);
+
+        $component->set('serviceTier', 'REGULAR')->assertSee('Base route estimate by distance');
+        $initialEstimate = $component->get('grandTotal');
+        $component->call('nextStep')
+            ->set('items.0.quantity', 1)
+            ->set('items.0.weight_kg', 2)
+            ->set('items.0.length_cm', 10)
+            ->set('items.0.width_cm', 10)
+            ->set('items.0.height_cm', 10)
+            ->call('prevStep')
+            ->assertDontSee('Base route estimate by distance');
+        $this->assertGreaterThan($initialEstimate, $component->get('grandTotal'));
     }
 
     public function test_booking_wizard_supports_same_hub_and_cleanly_discards_unpaid_draft_on_cancel_edit(): void
@@ -195,6 +260,7 @@ class WizardGeocodingTrackingAiTest extends TestCase
 
         $draftBookingId = $component->get('createdBookingId');
         $draftInvoiceId = $component->get('createdInvoiceId');
+        $discardedQr = PaymentTransaction::where('invoice_id', $draftInvoiceId)->sole();
 
         // Cancelling uncommitted unpaid Step 3 draft removes orphan booking & invoice cleanly and returns to Step 2
         $component->call('cancelAndEditConsignment')
@@ -204,13 +270,24 @@ class WizardGeocodingTrackingAiTest extends TestCase
 
         $this->assertDatabaseMissing('ops_cargo_bookings', ['id' => $draftBookingId]);
         $this->assertDatabaseMissing('adm_invoices', ['id' => $draftInvoiceId]);
+        $late = app(PayGPaymentGatewayService::class)->processSettlement($discardedQr->transaction_ref);
+        $this->assertFalse($late['success']);
+        $this->assertStringContainsString('Manual reconciliation', $late['message']);
 
-        // Re-submitting creates fresh clean booking + invoice and polls external PAID_SETTLED transition cleanly
+        AdmSystemSetting::set('payg_qris_static_payload', '');
         $component->call('proceedToPayment')
             ->assertSet('currentStep', 3)
-            ->assertHasNoErrors();
+            ->assertHasErrors('payment');
+        $this->assertFalse(PaymentTransaction::where('invoice_id', $component->get('createdInvoiceId'))->exists());
+
+        $this->configureTestMerchant();
+        $component->call('regenerateQris')->assertHasNoErrors();
+        $this->assertTrue(PaymentTransaction::where('invoice_id', $component->get('createdInvoiceId'))->exists());
 
         $booking = OpsCargoBooking::where('origin_address', 'North Jakarta Depot')->firstOrFail();
+        $this->assertTrue($booking->departureSummary()['local_only']);
+        $this->assertNull($booking->departureSummary()['expected_departure_at']);
+        $this->assertNull($booking->departureSummary()['actual_departure_at']);
         $this->assertNull($booking->route_id);
         $this->assertSame('IDJKT', $booking->origin_hub_id);
         $this->assertSame('IDJKT', $booking->destination_hub_id);
@@ -236,6 +313,7 @@ class WizardGeocodingTrackingAiTest extends TestCase
         $this->actingAs($customer, 'customer')
             ->get("http://customer.fastcargo.local/tracking/{$booking->id}")
             ->assertStatus(200)
+            ->assertSee('Local delivery within one hub')
             ->assertSee(config('app.portal_urls.landing').'/track/'.$booking->tracking_number, false)
             ->assertDontSee("customer.fastcargo.local/track/{$booking->tracking_number}", false);
 

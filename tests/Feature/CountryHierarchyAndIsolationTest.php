@@ -7,7 +7,6 @@ use App\Modules\Shared\Models\AdmOperatorInvitation;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsOperatorProfile;
 use App\Modules\Shared\Models\Port;
-use App\Modules\Shared\Models\Route;
 use App\Modules\Shared\Models\User;
 use Database\Seeders\AseanCountryOperatorSeeder;
 use Database\Seeders\PortSeeder;
@@ -15,7 +14,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -52,7 +50,7 @@ class CountryHierarchyAndIsolationTest extends TestCase
         foreach ($countryOps as $profile) {
             $cc = strtolower((string) $profile->country_code);
             $this->assertNull($profile->assigned_hub_id);
-            $this->assertStringContainsString("+{$cc}@", (string) $profile->user->email);
+            $this->assertSame("operator.{$cc}@fastcargo.com", (string) $profile->user->email);
             $this->assertMatchesRegularExpression('/^\+\d{9,15}$/', (string) $profile->user->phone);
         }
     }
@@ -72,21 +70,20 @@ class CountryHierarchyAndIsolationTest extends TestCase
         $this->assertGuest('customer');
     }
 
-    public function test_admin_can_invite_and_onboard_non_asean_country_operator_via_iso_alpha2(): void
+    public function test_landing_application_and_admin_approval_onboards_non_asean_country_operator_via_iso_alpha2(): void
     {
         Storage::fake('local');
 
         $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
 
-        $this->actingAs($admin, 'admin')
-            ->withHeader('Sec-Fetch-Site', 'same-origin')
-            ->post('http://admin.fastcargo.local/invitations', [
+        $this->withHeader('Sec-Fetch-Site', 'same-origin')
+            ->post('http://fastcargo.local/apply/operator', [
                 'name' => 'Kenji Takahashi',
                 'email' => 'on.jp@fastcargo.local',
                 'phone' => '+819012345678',
-                'assigned_scope_level' => OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR,
-                'assigned_country_code' => 'jp',
-                'assigned_role_tier' => 'OPERATOR_INTERNATIONAL',
+                'hub_name' => 'Tokyo Freight Gateway',
+                'city' => 'Tokyo, Japan',
+                'country_code' => 'JP',
             ])
             ->assertRedirect();
 
@@ -94,6 +91,16 @@ class CountryHierarchyAndIsolationTest extends TestCase
         $this->assertSame('JP', $invitation->assigned_country_code);
         $this->assertSame(OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR, $invitation->assigned_scope_level);
         $this->assertNull($invitation->assigned_hub_id);
+
+        $this->actingAs($admin, 'admin')
+            ->withHeader('Sec-Fetch-Site', 'same-origin')
+            ->post("http://admin.fastcargo.local/invitations/{$invitation->id}/approve", [
+                'assigned_country_code' => 'JP',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $invitation->refresh();
         $this->assertNotEmpty($invitation->invitation_token);
 
         $this->withHeader('Sec-Fetch-Site', 'same-origin')
@@ -106,7 +113,7 @@ class CountryHierarchyAndIsolationTest extends TestCase
                 'bank_account_number' => '1122334455',
                 'bank_account_name' => 'Kenji Takahashi',
             ])
-            ->assertRedirect(route('operator.country.dashboard'));
+            ->assertRedirect(route('operator.dashboard'));
 
         $jpUser = User::where('email', 'on.jp@fastcargo.local')->firstOrFail();
         $this->assertSame('JP', $jpUser->operatorProfile->country_code);
@@ -114,7 +121,7 @@ class CountryHierarchyAndIsolationTest extends TestCase
         $this->assertNull($jpUser->operatorProfile->assigned_hub_id);
     }
 
-    public function test_country_operator_and_hub_officer_enforce_strict_url_and_sidebar_isolation(): void
+    public function test_country_operator_unified_portal_and_admin_navigation(): void
     {
         $idOnProfile = OpsOperatorProfile::with('user')
             ->where('scope_level', OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR)
@@ -122,44 +129,31 @@ class CountryHierarchyAndIsolationTest extends TestCase
             ->firstOrFail();
         $idOnUser = $idOnProfile->user;
 
-        $pjhUser = User::where('email', 'operator@fastcargo.com')->firstOrFail();
-
-        // Entry `/` dispatches ON -> /country/dashboard (Opsi 1)
+        // Entry `/` renders unified Country Operations Command directly.
         $this->actingAs($idOnUser, 'operator')
             ->get('http://operator.fastcargo.local/')
-            ->assertRedirect('http://operator.fastcargo.local/country/dashboard');
+            ->assertStatus(200)
+            ->assertSee('National Operations Command')
+            ->assertSee('Hubs Network')
+            ->assertSee('Manifests');
 
-        // ON accesses Country portal routes cleanly & sees ON sidebar
+        // Legacy /country/dashboard redirects cleanly to unified dashboard; fallback desk is removed.
         $this->actingAs($idOnUser, 'operator')
             ->get('http://operator.fastcargo.local/country/dashboard')
-            ->assertStatus(200)
-            ->assertSee('Country Overview')
-            ->assertSee('Fallback Queue')
-            ->assertDontSee('Manifest Builder');
+            ->assertRedirect(route('operator.dashboard'));
 
-        // ON is blocked from PJH terminal endpoints (403)
-        foreach (['/dashboard', '/manifests', '/bookings', '/tracking', '/fleet', '/incidents', '/profile'] as $pjhPath) {
+        $this->actingAs($idOnUser, 'operator')
+            ->get('http://operator.fastcargo.local/country/fallback')
+            ->assertStatus(404);
+
+        // Unified Country Operator accesses all operational modules directly.
+        foreach (['/dashboard', '/manifests', '/bookings', '/maps/routes', '/maps/hubs', '/tracking', '/fleet', '/incidents', '/earnings', '/profile'] as $path) {
             $this->actingAs($idOnUser, 'operator')
-                ->get("http://operator.fastcargo.local{$pjhPath}")
-                ->assertStatus(403);
+                ->get("http://operator.fastcargo.local{$path}")
+                ->assertStatus(200);
         }
 
-        // PJH is blocked from ON country endpoints (403)
-        $this->flushSession();
-        foreach (['/country/dashboard', '/country/bookings', '/country/maps/routes', '/country/maps/hubs', '/country/fallback', '/country/profile'] as $onPath) {
-            $this->actingAs($pjhUser, 'operator')
-                ->get("http://operator.fastcargo.local{$onPath}")
-                ->assertStatus(403);
-        }
-
-        // PJH sidebar excludes ON country navigation
-        $this->actingAs($pjhUser, 'operator')
-            ->get('http://operator.fastcargo.local/')
-            ->assertStatus(200)
-            ->assertSee('Manifest Builder')
-            ->assertDontSee('/country/dashboard');
-
-        // Admin sidebar includes collapsible Maps sub-menu
+        // Admin sidebar includes collapsible Maps sub-menu.
         $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
         $this->actingAs($admin, 'admin')
             ->get('http://admin.fastcargo.local/dashboard')
@@ -181,7 +175,7 @@ class CountryHierarchyAndIsolationTest extends TestCase
         // Cross-country gateway reference is rejected
         $this->actingAs($idOn, 'operator')
             ->withHeader('Sec-Fetch-Site', 'same-origin')
-            ->post('http://operator.fastcargo.local/country/hubs/propose', [
+            ->post('http://operator.fastcargo.local/hubs/propose', [
                 'id' => 'IDMLG',
                 'name' => 'Malang Inland Hub',
                 'city' => 'Malang',
@@ -196,7 +190,7 @@ class CountryHierarchyAndIsolationTest extends TestCase
         // Valid proposal creates PENDING inactive hub
         $this->actingAs($idOn, 'operator')
             ->withHeader('Sec-Fetch-Site', 'same-origin')
-            ->post('http://operator.fastcargo.local/country/hubs/propose', [
+            ->post('http://operator.fastcargo.local/hubs/propose', [
                 'id' => 'IDMLG',
                 'name' => 'Malang Inland Hub',
                 'city' => 'Malang',
@@ -220,7 +214,7 @@ class CountryHierarchyAndIsolationTest extends TestCase
         // ON cannot activate an unapproved hub before Admin approval
         $this->actingAs($idOn, 'operator')
             ->withHeader('Sec-Fetch-Site', 'same-origin')
-            ->post('http://operator.fastcargo.local/country/hubs/IDMLG/toggle')
+            ->post('http://operator.fastcargo.local/hubs/IDMLG/toggle')
             ->assertSessionHas('error');
 
         $this->assertFalse((bool) Port::findOrFail('IDMLG')->is_active);
@@ -242,7 +236,7 @@ class CountryHierarchyAndIsolationTest extends TestCase
         // Non-destructive deactivation preserves row but removes hub from serviceable list
         $this->actingAs($idOn, 'operator')
             ->withHeader('Sec-Fetch-Site', 'same-origin')
-            ->post('http://operator.fastcargo.local/country/hubs/IDMLG/toggle')
+            ->post('http://operator.fastcargo.local/hubs/IDMLG/toggle')
             ->assertRedirect();
 
         $hub = Port::findOrFail('IDMLG');
@@ -251,17 +245,14 @@ class CountryHierarchyAndIsolationTest extends TestCase
         $this->assertNotContains('IDMLG', Port::serviceable()->pluck('id')->all());
     }
 
-    public function test_empty_hub_routes_to_on_fallback_and_transfers_only_draft_booked_on_pjh_duty(): void
+    public function test_any_active_hub_in_country_routes_directly_to_country_operator_and_pjh_propose_is_removed(): void
     {
+        $this->configureTestMerchant();
         $customer = User::where('email', 'customer@example.com')->firstOrFail();
         $idOnProfile = OpsOperatorProfile::with('user')
             ->where('scope_level', OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR)
             ->where('country_code', 'ID')
             ->firstOrFail();
-        $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
-
-        // Ensure IDBTJ (Banda Aceh) has NO PJH yet so it routes to ID Country Operator fallback
-        OpsOperatorProfile::where('assigned_hub_id', 'IDBTJ')->delete();
 
         Livewire::actingAs($customer, 'customer')
             ->test(BookingWizard::class)
@@ -290,38 +281,9 @@ class CountryHierarchyAndIsolationTest extends TestCase
         $draftBooking = OpsCargoBooking::where('assigned_operator_id', $idOnProfile->id)
             ->latest('created_at')
             ->firstOrFail();
+        $this->assertSame($idOnProfile->id, $draftBooking->assigned_operator_id);
 
-        // Create an IN_TRANSIT/SAILING fallback shipment that MUST remain with ON after PJH joins
-        $btjSinRoute = Route::firstOrCreate(
-            [
-                'origin_port_id' => 'IDBTJ',
-                'destination_port_id' => 'SGSIN',
-                'transport_mode' => 'SEA',
-            ],
-            [
-                'id' => Str::uuid()->toString(),
-                'transit_days' => 5,
-                'base_rate_idr' => 5200000,
-                'is_active' => true,
-            ]
-        );
-
-        $sailingBooking = OpsCargoBooking::create([
-            'tracking_number' => 'RPN-BTJ-SAIL-01',
-            'shipper_id' => $customer->id,
-            'route_id' => $btjSinRoute->id,
-            'assigned_operator_id' => $idOnProfile->id,
-            'hs_code' => '8471.30',
-            'booking_type' => 'RETAIL_LCL',
-            'cargo_type' => 'GENERAL_CARGO',
-            'total_weight_kg' => 300,
-            'total_volume_cbm' => 2.0,
-            'declared_goods_value' => 20000000,
-            'currency' => 'IDR',
-            'cargo_status' => OpsCargoBooking::STATUS_SAILING,
-        ]);
-
-        // ON proposes PJH candidate for IDBTJ -> queued as PENDING_REVIEW without token
+        // Legacy PJH nomination endpoint is removed.
         $this->actingAs($idOnProfile->user, 'operator')
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post('http://operator.fastcargo.local/country/pjh/propose', [
@@ -329,79 +291,28 @@ class CountryHierarchyAndIsolationTest extends TestCase
                 'email' => 'pjh.idbtj@fastcargo.local',
                 'phone' => '+6281122334455',
                 'assigned_hub_id' => 'IDBTJ',
-                'assigned_role_tier' => 'OPERATOR_DOMESTIC',
             ])
-            ->assertRedirect();
-
-        $pjhInvite = AdmOperatorInvitation::where('email', 'pjh.idbtj@fastcargo.local')->firstOrFail();
-        $this->assertSame(AdmOperatorInvitation::STATUS_PENDING_REVIEW, $pjhInvite->status);
-        $this->assertSame($idOnProfile->user_id, $pjhInvite->proposed_by_user_id);
-        $this->assertNull($pjhInvite->invitation_token);
-
-        // Admin approves proposed PJH
-        $this->actingAs($admin, 'admin')
-            ->withHeader('Sec-Fetch-Site', 'same-origin')
-            ->post("http://admin.fastcargo.local/invitations/{$pjhInvite->id}/approve", [
-                'assigned_scope_level' => OpsOperatorProfile::SCOPE_HUB_OPERATOR,
-                'assigned_country_code' => 'ID',
-                'assigned_hub_id' => 'IDBTJ',
-                'assigned_role_tier' => 'OPERATOR_DOMESTIC',
-            ])
-            ->assertRedirect();
-
-        // Create PJH profile OFF_DUTY first, then toggle ON_DUTY via ProfileController::toggleDuty -> triggers Opsi A transfer
-        $pjhUser = User::create([
-            'name' => 'Cut Nyak Aceh Officer',
-            'email' => 'pjh.idbtj@fastcargo.local',
-            'phone' => '+6281122334455',
-            'password' => Hash::make('SecretPass123!'),
-            'user_type' => 'OPERATOR_USER',
-            'status' => 'ACTIVE',
-        ]);
-        $pjhProfile = OpsOperatorProfile::create([
-            'user_id' => $pjhUser->id,
-            'employee_id' => 'OPS-BTJ-001',
-            'scope_level' => OpsOperatorProfile::SCOPE_HUB_OPERATOR,
-            'country_code' => 'ID',
-            'assigned_hub_id' => 'IDBTJ',
-            'role_tier' => 'OPERATOR_DOMESTIC',
-            'is_on_duty' => false,
-            'kpi_rating' => 5.00,
-        ]);
-
-        $this->flushSession()->actingAs($pjhUser, 'operator')
-            ->withHeader('Sec-Fetch-Site', 'same-origin')
-            ->post('http://operator.fastcargo.local/profile/duty')
-            ->assertRedirect();
-
-        $draftBooking->refresh();
-        $sailingBooking->refresh();
-
-        $this->assertSame($pjhProfile->id, $draftBooking->assigned_operator_id);
-        $this->assertSame($idOnProfile->id, $sailingBooking->assigned_operator_id);
+            ->assertStatus(404);
     }
 
     /**
-     * Test AseanCountryOperatorSeeder creates 10 ON and 10 primary gateway PJH accounts without overwriting credentials (D02-02).
+     * Test AseanCountryOperatorSeeder creates strictly 10 Country Operators (ON) without PJH duplicates or overwriting credentials.
      */
-    public function test_asean_country_and_hub_operator_seeder_is_create_only_and_seeds_primary_gateways(): void
+    public function test_asean_country_operator_seeder_is_create_only_and_seeds_ten_country_operators(): void
     {
         $this->seed(PortSeeder::class);
         $this->seed(AseanCountryOperatorSeeder::class);
 
-        // Verify all 10 countries have both ON and PJH
         foreach (AseanCountryOperatorSeeder::PRIMARY_GATEWAYS as $countryCode => $primaryGatewayId) {
             $ccLower = strtolower($countryCode);
 
             $onUser = User::where('username', 'on_'.$ccLower)->first();
             $this->assertNotNull($onUser, "ON user missing for {$countryCode}");
             $this->assertSame(OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR, $onUser->operatorProfile?->scope_level);
+            $this->assertNull($onUser->operatorProfile?->assigned_hub_id);
+            $this->assertSame('ON-'.$countryCode.'-001', $onUser->operatorProfile?->employee_id);
 
-            $pjhUser = User::where('username', 'pjh_'.$ccLower)->first();
-            $this->assertNotNull($pjhUser, "PJH user missing for {$countryCode}");
-            $this->assertSame(OpsOperatorProfile::SCOPE_HUB_OPERATOR, $pjhUser->operatorProfile?->scope_level);
-            $this->assertSame($primaryGatewayId, $pjhUser->operatorProfile?->assigned_hub_id);
-            $this->assertSame('PJH-'.$countryCode.'-001', $pjhUser->operatorProfile?->employee_id);
+            $this->assertNull(User::where('username', 'pjh_'.$ccLower)->first(), "Legacy PJH user must not exist for {$countryCode}");
         }
 
         // Alter an operator's credentials and state

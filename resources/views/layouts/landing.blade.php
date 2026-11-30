@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <title>@yield('title', __('landing.title'))</title>
-  <meta name="description" content="FastCargo is the modern freight & multi-modal logistics operating system across 10 ASEAN countries. Multi-currency, escrow settlement, and real-time fleet telemetry.">
+  <meta name="description" content="FastCargo is the modern freight & multi-modal logistics operating system across countries worldwide. Multi-currency, escrow settlement, and real-time fleet telemetry.">
   <meta name="theme-color" content="#050811">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="/assets/icons/fastcargo-icon.svg">
@@ -14,7 +14,11 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="FastCargo">
 
-  <script>window.__fcCountryStates = @js(app(\App\Modules\Shared\Services\ActiveServiceCountryService::class)->mapCountryStatesPayload());</script>
+  <script>
+    window.__fcLocale = @js(app()->getLocale());
+    window.__fcI18n = @js(trans('js'));
+    window.__fcCountryStates = @js(app(\App\Modules\Shared\Services\ActiveServiceCountryService::class)->mapCountryStatesPayload());
+  </script>
   @vite(['resources/css/app.css', 'resources/js/app.js'])
   <link rel="stylesheet" href="/assets/vendor/fontawesome/css/all.min.css">
   @stack('styles')
@@ -26,7 +30,7 @@
 
 <body id="top" @yield('body-attrs') class="bg-canvas text-ink-primary min-h-dvh flex flex-col antialiased selection:bg-cyan-glow/30 selection:text-ink-primary @yield('body-class')">
   <a class="skip-link sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-surface-0 focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-cyan-glow focus:ring-2 focus:ring-cyan-glow" href="#main">
-    Skip to content
+    {{ __('Skip to content') }}
   </a>
 
   <header id="siteHeader" data-header class="site-header fc-spacex-frame sticky top-0 z-40 border-b border-border-hairline before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:bg-surface-0/75 before:backdrop-blur-xl @yield('header-class')">
@@ -58,7 +62,7 @@
             </a>
           </li>
           <li>
-            <a href="{{ route('landing.help') }}" class="min-h-[44px] inline-flex w-full items-center rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary hover:bg-surface-2 hover:text-ink-primary transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow">Help Center</a>
+            <a href="{{ route('landing.help') }}" class="min-h-[44px] inline-flex w-full items-center rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary hover:bg-surface-2 hover:text-ink-primary transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow">{{ __('Help Center') }}</a>
           </li>
           <li>
             <a href="/#services" class="min-h-[44px] inline-flex w-full items-center rounded-lg px-3 py-2 text-sm font-medium text-ink-secondary hover:bg-surface-2 hover:text-ink-primary transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow">
@@ -111,15 +115,15 @@
   @unless(View::hasSection('hide-footer'))
   <footer class="site-footer border-t border-border-hairline bg-surface-0/90">
     <div class="mx-auto flex max-w-7xl flex-col items-start justify-between gap-3 px-4 py-6 text-xs text-ink-muted sm:flex-row sm:items-center sm:px-6 lg:px-8">
-      <span>© 2026 FastCargo Enterprise. ASEAN Freight &amp; Multi-Modal Logistics Operating System.</span>
+      <span>© 2026 FastCargo Enterprise. {{ __('World Freight & Multi-Modal Logistics Operating System.') }}</span>
       <div class="flex flex-wrap items-center gap-4">
         <a href="/#top" class="min-h-[44px] inline-flex items-center text-ink-secondary hover:text-cyan-glow transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow rounded-md px-1">
-          Back to Top
+          {{ __('nav.back_to_top') }}
         </a>
         <a href="/#operator-apply" class="min-h-[44px] inline-flex items-center text-ink-secondary hover:text-cyan-glow transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow rounded-md px-1">
-          Operator Program
+          {{ __('nav.operator_program') }}
         </a>
-        @foreach (['help' => 'Help Center', 'privacy' => 'Privacy', 'terms' => 'Terms'] as $page => $label)
+        @foreach (['help' => __('Help Center'), 'privacy' => __('Privacy'), 'terms' => __('Terms')] as $page => $label)
           <a href="{{ route('landing.'.$page) }}" class="min-h-[44px] inline-flex items-center text-ink-secondary hover:text-cyan-glow">{{ $label }}</a>
         @endforeach
       </div>

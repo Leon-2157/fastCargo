@@ -84,7 +84,7 @@ class Stage5CustomsWarehouseGovernanceTest extends TestCase
         } catch (ValidationException $error) {
             $this->assertStringContainsString('MSDS', $error->errors()['manifest'][0]);
         }
-        $reviewer = User::where('email', 'operator@fastcargo.com')->firstOrFail();
+        $reviewer = User::where('email', 'operator.id@fastcargo.com')->firstOrFail();
         $vault->review($booking, $document, $reviewer->id, ['verification_status' => 'VERIFIED']);
         $vault->assertManifestReady($manifest);
         $this->assertSame('VERIFIED', $document->fresh()->verification_status);
@@ -152,7 +152,7 @@ class Stage5CustomsWarehouseGovernanceTest extends TestCase
         $this->seed();
         Notification::fake();
         $customer = User::where('email', 'customer@example.com')->firstOrFail();
-        $operator = User::where('email', 'operator@fastcargo.com')->firstOrFail()->operatorProfile;
+        $operator = User::where('email', 'operator.id@fastcargo.com')->firstOrFail()->operatorProfile;
         $booking = $this->booking($customer);
         $manifest = $this->manifest([
             'status' => 'ARRIVED', 'seal_status' => 'SEALED_INTACT', 'origin_seal_number' => 'ORIGIN-A',
@@ -196,7 +196,7 @@ class Stage5CustomsWarehouseGovernanceTest extends TestCase
     public function test_off_duty_snapshot_and_delivered_rating_are_persisted(): void
     {
         $this->seed();
-        $operator = User::where('email', 'operator@fastcargo.com')->firstOrFail();
+        $operator = User::where('email', 'operator.id@fastcargo.com')->firstOrFail();
         app(HubShiftHandoverService::class)->record($operator->operatorProfile, 'Review remaining documents');
         $this->assertDatabaseHas('hub_shift_handovers', ['user_id' => $operator->id, 'handover_notes' => 'Review remaining documents']);
         $customer = User::where('email', 'customer@example.com')->firstOrFail();

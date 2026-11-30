@@ -2,10 +2,8 @@
 
 namespace App\Modules\Operator\Controllers\Auth;
 
-use App\Modules\Operator\Services\OperatorAssignmentService;
 use App\Modules\Shared\Models\AdmOperatorInvitation;
 use App\Modules\Shared\Models\OpsOperatorProfile;
-use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Services\AuthLoginGuardService;
 use Illuminate\Http\Request;
@@ -46,7 +44,7 @@ class LoginController extends Controller
         if (! $guard->attempt([$fieldType => $identifier, 'password' => $credentials['password']], $request->boolean('remember'))) {
             $loginGuard->recordFailedAttempt($key);
 
-            return back()->withErrors(['email' => 'Invalid operator credentials.'])->onlyInput('email');
+            return back()->withErrors(['email' => __('Invalid operator credentials.')])->onlyInput('email');
         }
 
         $user = $guard->user();
@@ -54,20 +52,19 @@ class LoginController extends Controller
         if (! $user->isOperator()) {
             $guard->logout();
 
-            return back()->withErrors(['email' => 'Access denied: not an authorized operator account.']);
+            return back()->withErrors(['email' => __('Access denied: not an authorized operator account.')]);
         }
 
         if (! $user->isActive()) {
             $guard->logout();
 
-            return back()->withErrors(['email' => 'Operator terminal suspended. Contact Central Dispatch.']);
+            return back()->withErrors(['email' => __('Operator terminal suspended. Contact Central Dispatch.')]);
         }
 
         $loginGuard->clearAttempts($key);
         $request->session()->regenerate();
-        $dashboard = $user->operatorProfile?->isCountryOperator() ? 'operator.country.dashboard' : 'operator.dashboard';
 
-        return $loginGuard->redirectIntendedForPortal($request, config('app.domains.operator', 'operator.fastcargo.local'), $dashboard);
+        return $loginGuard->redirectIntendedForPortal($request, config('app.domains.operator', 'operator.fastcargo.local'), 'operator.dashboard');
     }
 
     /**
@@ -80,7 +77,7 @@ class LoginController extends Controller
             ->first();
 
         if (! $invitation || $invitation->isExpired()) {
-            abort(403, 'Invalid or expired operator invitation token.');
+            abort(403, __('Invalid or expired operator invitation token.'));
         }
 
         return $invitation;
@@ -102,33 +99,46 @@ class LoginController extends Controller
             'nik' => 'required|string|max:30',
             'ktp_file' => 'required|file|mimes:jpeg,png,pdf|max:5120',
             'bank_name' => 'required|string|max:100',
-            'bank_account_number' => 'required|string|max:50',
+            'bank_account_number' => ['required', 'string', 'max:50', 'regex:/^\d(?:[ -]?\d){4,49}$/D'],
             'bank_account_name' => 'required|string|max:100',
         ]);
 
         if (User::where('email', $invitation->email)->exists()) {
             return back()->withErrors([
-                'password' => 'An account with this invited email already exists. Contact Central Dispatch.',
+                'password' => __('An account with this invited email already exists. Contact Central Dispatch.'),
+            ]);
+        }
+
+        $countryCode = strtoupper(trim((string) ($invitation->assigned_country_code ?: '')));
+        if ($countryCode === '' || strlen($countryCode) !== 2) {
+            return back()->withErrors([
+                'password' => __('Assigned country code is missing on this onboarding invitation. Contact Central Admin.'),
+            ]);
+        }
+
+        if (OpsOperatorProfile::where('country_code', $countryCode)->exists()) {
+            return back()->withErrors([
+                'password' => __('Country :country already has a registered National Operator. New onboarding is blocked unless Admin deletes the existing account.', [
+                    'country' => $countryCode,
+                ]),
             ]);
         }
 
         // Upload KTP file
         $ktpPath = $request->file('ktp_file')->store('ktp_documents', 'local');
 
-        $scopeLevel = $invitation->assigned_scope_level ?: OpsOperatorProfile::SCOPE_HUB_OPERATOR;
-        $isCountryOperator = $scopeLevel === OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR;
-        $countryHint = strtoupper((string) ($invitation->assigned_country_code ?: 'ID'));
-        $hubId = $isCountryOperator
-            ? null
-            : ($invitation->assigned_hub_id
-                ?: Port::activeApproved()->where('country_code', $countryHint)->value('id')
-                ?: 'IDJKT');
-        $countryCode = strtoupper((string) ($invitation->assigned_country_code ?: ($hubId ? Port::where('id', $hubId)->value('country_code') : 'ID') ?: 'ID'));
-        $roleTier = $invitation->assigned_role_tier ?: ($isCountryOperator ? 'OPERATOR_INTERNATIONAL' : 'OPERATOR_DOMESTIC');
-        $prefix = $isCountryOperator ? 'CTY-'.$countryCode : substr((string) $hubId, 0, 3);
-        $employeeId = 'OPS-'.$prefix.'-'.strtoupper(Str::random(4));
+        $scopeLevel = OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR;
+        $roleTier = 'OPERATOR_INTERNATIONAL';
+        $baseEmployeeId = 'ON-'.$countryCode.'-001';
+        $employeeId = OpsOperatorProfile::where('employee_id', $baseEmployeeId)->exists()
+            ? 'ON-'.$countryCode.'-'.strtoupper(Str::random(4))
+            : $baseEmployeeId;
 
-        $result = DB::transaction(function () use ($invitation, $validated, $ktpPath, $hubId, $scopeLevel, $countryCode, $roleTier, $employeeId): array {
+        $result = DB::transaction(function () use ($invitation, $validated, $ktpPath, $scopeLevel, $countryCode, $roleTier, $employeeId): array {
+            if (OpsOperatorProfile::where('country_code', $countryCode)->lockForUpdate()->exists()) {
+                abort(409, __('Country :country already has a registered National Operator.', ['country' => $countryCode]));
+            }
+
             $user = User::create([
                 'name' => $invitation->name,
                 'email' => $invitation->email,
@@ -142,7 +152,7 @@ class LoginController extends Controller
                 'timezone' => 'Asia/Jakarta',
             ]);
 
-            $role = Role::where('name', strtolower($roleTier))
+            $role = Role::where('name', 'operator_international')
                 ->where('guard_name', 'operator')
                 ->first();
 
@@ -155,8 +165,13 @@ class LoginController extends Controller
                 'employee_id' => $employeeId,
                 'scope_level' => $scopeLevel,
                 'country_code' => $countryCode,
-                'assigned_hub_id' => $hubId,
+                'assigned_hub_id' => null,
                 'role_tier' => $roleTier,
+                'payout_account' => OpsOperatorProfile::formatPayoutAccount(
+                    $validated['bank_name'],
+                    $validated['bank_account_number'],
+                    $validated['bank_account_name']
+                ),
                 'is_on_duty' => true,
                 'kpi_rating' => 5.00,
             ]);
@@ -169,17 +184,12 @@ class LoginController extends Controller
         });
 
         $user = $result['user'];
-        $profile = $result['profile'];
-
-        if ($profile->isHubOperator()) {
-            app(OperatorAssignmentService::class)->transferFallbackWorkToHubOperator($profile);
-        }
 
         Auth::guard('operator')->login($user);
         $request->session()->regenerate();
 
-        return redirect()->route($profile->isCountryOperator() ? 'operator.country.dashboard' : 'operator.dashboard')
-            ->with('status', 'Operator account registered and activated.');
+        return redirect()->route('operator.dashboard')
+            ->with('status', __('Country Operator account registered and activated.'));
     }
 
     public function logout(Request $request)

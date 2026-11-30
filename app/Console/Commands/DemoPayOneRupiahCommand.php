@@ -2,24 +2,23 @@
 
 namespace App\Console\Commands;
 
-use App\Modules\Shared\Models\AdmInvoice;
+use App\Modules\Shared\Models\PaymentTransaction;
 use App\Modules\Shared\Services\EmvcoQrisService;
 use App\Modules\Shared\Services\PayG\EmvcoTlvCodec;
-use App\Modules\Shared\Services\PayG\InvoiceCodeLookup;
 use App\Modules\Shared\Services\PayG\PayGDaemonClient;
 use App\Modules\Shared\Services\PayG\QrisCheckoutBuilder;
-use App\Modules\Shared\Services\PayGPaymentGatewayService;
+use App\Modules\Shared\Services\PayG\QrisPaymentReferenceLookup;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 class DemoPayOneRupiahCommand extends Command
 {
-    protected $signature = 'cli:pay1rp {code : Invoice number, tracking number, QRIS ref, or UUID}';
+    protected $signature = 'cli:pay1rp {ref : QRIS payment reference from Copy Payment Code}';
 
     protected $description = 'Update dynamic QRIS payload & webhook matcher for an active checkout to 1 IDR';
 
     public function handle(
-        InvoiceCodeLookup $lookup,
-        PayGPaymentGatewayService $payg,
+        QrisPaymentReferenceLookup $lookup,
         EmvcoQrisService $emvco,
         QrisCheckoutBuilder $builder,
         PayGDaemonClient $daemonClient
@@ -30,22 +29,26 @@ class DemoPayOneRupiahCommand extends Command
             return self::FAILURE;
         }
 
-        $code = (string) $this->argument('code');
-        $resolved = $lookup->resolveForCheckout($code, $payg);
-
-        if (! $resolved) {
-            $this->error("No invoice or transaction found matching [{$code}].");
+        $override = DB::transaction(fn () => $this->overrideCheckout($lookup, $emvco, $builder), 3);
+        if ($override === null) {
+            $this->error('Active QRIS payment reference not found. Refresh the invoice page and use Copy Payment Code.');
 
             return self::FAILURE;
         }
 
-        $invoice = $resolved['invoice'];
-        $tx = $resolved['transaction'];
+        [$tx, $newQr] = $override;
+        $daemonClient->syncCheckoutOverride($tx->transaction_ref, 1.00, $newQr);
+        $this->info("Updated {$tx->invoice->invoice_number} ({$tx->transaction_ref}) QRIS payable amount -> IDR 1 (CRC-16 valid).");
 
-        if ($invoice->payment_status === AdmInvoice::STATUS_PAID_SETTLED) {
-            $this->error("Invoice {$invoice->invoice_number} is already settled.");
+        return self::SUCCESS;
+    }
 
-            return self::FAILURE;
+    /** @return array{PaymentTransaction, string}|null */
+    private function overrideCheckout(QrisPaymentReferenceLookup $lookup, EmvcoQrisService $emvco, QrisCheckoutBuilder $builder): ?array
+    {
+        $tx = $lookup->findForUpdate((string) $this->argument('ref'));
+        if (! $tx || ! $lookup->isActive($tx)) {
+            return null;
         }
 
         $payload = (array) ($tx->raw_gateway_payload ?? []);
@@ -73,10 +76,6 @@ class DemoPayOneRupiahCommand extends Command
             ],
         ]);
 
-        $daemonClient->syncCheckoutOverride($tx->transaction_ref, 1.00, $newQr);
-
-        $this->info("Updated {$invoice->invoice_number} ({$tx->transaction_ref}) QRIS payable amount -> IDR 1 (CRC-16 valid).");
-
-        return self::SUCCESS;
+        return [$tx, $newQr];
     }
 }

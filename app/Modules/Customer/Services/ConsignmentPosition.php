@@ -25,7 +25,13 @@ class ConsignmentPosition
         $fraction = $moving && ($frame['leg_id'] ?? null) === $moving->id ? max(0, min(1, $frame['fraction'] ?? 0)) : 0;
         $count = $legs->count();
 
-        $mode = $moving?->transport_mode ?? $booking->route?->transport_mode ?? ($booking->service_tier === 'EXPRESS' ? 'AIR' : 'TRUCK');
+        $isSameHub = $booking->origin_hub_id !== null
+            && $booking->destination_hub_id !== null
+            && $booking->origin_hub_id === $booking->destination_hub_id;
+        $firstLegMode = $legs->sortBy('sequence_order')->first()?->transport_mode;
+        $mode = $moving?->transport_mode
+            ?? $booking->route?->transport_mode
+            ?? ($isSameHub ? 'TRUCK' : ($firstLegMode ?? ($booking->service_tier === 'EXPRESS' ? 'AIR' : 'TRUCK')));
 
         return [
             'realtime_location' => $label ? __('dashboard.'.$key, ['hub' => $label]) : __('dashboard.awaiting_location'),

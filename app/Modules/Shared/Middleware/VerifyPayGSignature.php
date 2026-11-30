@@ -2,7 +2,7 @@
 
 namespace App\Modules\Shared\Middleware;
 
-use App\Modules\Shared\Models\AdmSystemSetting;
+use App\Modules\Shared\Services\PayGPaymentGatewayService;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -16,6 +16,8 @@ class VerifyPayGSignature
 
     public function handle(Request $request, Closure $next): Response
     {
+        abort_unless(config('payg.enabled'), 403);
+
         $internalSecret = (string) config('app.internal_secret', '');
         $providedInternal = (string) $request->header('X-Internal-Secret', '');
 
@@ -24,12 +26,7 @@ class VerifyPayGSignature
             return $this->replay->handle($request, $next, 'payg');
         }
 
-        // 2. Load shared PayG secret (Admin DB setting takes precedence over env/config)
-        $configuredSecret = AdmSystemSetting::get('payg_secret');
-        $configSecret = trim((string) config('payg.secret', ''));
-        $sharedSecret = (is_string($configuredSecret) && trim($configuredSecret) !== '')
-            ? trim($configuredSecret)
-            : $configSecret;
+        $sharedSecret = PayGPaymentGatewayService::configuredSharedSecret();
 
         // 3. Check direct X-PayG-Secret header (zero-code MacroDroid Free integration)
         $providedPaygSecret = trim((string) $request->header('X-PayG-Secret', ''));
@@ -43,7 +40,7 @@ class VerifyPayGSignature
             $nonce = (string) $request->header('X-Webhook-Nonce', '');
             $expected = 'sha256='.hash_hmac('sha256', $timestamp.'.'.$nonce.'.'.$request->getContent(), $sharedSecret);
             if ($timestamp === '' || $nonce === '' || ! hash_equals($expected, $signatureV2)) {
-                return response()->json(['success' => false, 'message' => 'Unauthorized: Invalid PayG HMAC signature.'], 403);
+                return response()->json(['success' => false, 'message' => __('Unauthorized: Invalid PayG HMAC signature.')], 403);
             }
 
             return $this->replay->handle($request, $next, 'payg');
@@ -62,12 +59,12 @@ class VerifyPayGSignature
             if (! hash_equals(strtolower($expectedSignature), strtolower($rawSignature))) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Unauthorized: Invalid PayG HMAC signature.',
+                    'message' => __('Unauthorized: Invalid PayG HMAC signature.'),
                 ], 403);
             }
 
             if ($request->hasHeader('X-Webhook-Timestamp') || $request->hasHeader('X-Webhook-Nonce')) {
-                return response()->json(['success' => false, 'message' => 'Unauthorized: Signed webhook metadata is required.'], 403);
+                return response()->json(['success' => false, 'message' => __('Unauthorized: Signed webhook metadata is required.')], 403);
             }
 
             return $this->replay->handle($request, $next, 'payg');
@@ -76,13 +73,13 @@ class VerifyPayGSignature
         if ($providedPaygSecret !== '') {
             return response()->json([
                 'success' => false,
-                'message' => 'Unauthorized: Invalid PayG secret header.',
+                'message' => __('Unauthorized: Invalid PayG secret header.'),
             ], 401);
         }
 
         return response()->json([
             'success' => false,
-            'message' => 'Unauthorized: Missing PayG signature or secret header.',
+            'message' => __('Unauthorized: Missing PayG signature or secret header.'),
         ], 401);
     }
 }

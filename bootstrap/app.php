@@ -19,9 +19,9 @@ use Spatie\Permission\Middleware\RoleMiddleware;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
+        api: __DIR__.'/../routes/api.php',
         web: __DIR__.'/../routes/web.php',
         commands: __DIR__.'/../routes/console.php',
-        channels: __DIR__.'/../routes/channels.php',
         then: static function (): void {
             Route::get('/up', static fn () => response()->json(['status' => 'ok']))->name('health.public');
         },
@@ -88,6 +88,26 @@ return Application::configure(basePath: dirname(__DIR__))
         });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->render(function (Throwable $error, Request $request) {
+            if (! $request->is('api/*') || $request->is('api/internal/*')) {
+                return null;
+            }
+            if ($error instanceof Illuminate\Validation\ValidationException) {
+                return response()->json(['message' => $error->getMessage(), 'errors' => $error->errors()], 422);
+            }
+            if ($error instanceof Illuminate\Auth\AuthenticationException) {
+                return response()->json(['message' => 'Unauthenticated.'], 401);
+            }
+            $http = $error instanceof Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+            $status = $http ? $error->getStatusCode() : 500;
+            $message = match (true) {
+                $status >= 500 => 'Server error.',
+                $status === 404 => 'Resource not found.',
+                default => $error->getMessage() ?: 'Request rejected.',
+            };
+
+            return response()->json(['message' => $message], $status, $http ? $error->getHeaders() : []);
+        });
         $exceptions->dontFlash(['code', 'secret', 'payout_account']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),

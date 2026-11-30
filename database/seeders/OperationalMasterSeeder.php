@@ -13,25 +13,11 @@ class OperationalMasterSeeder extends Seeder
 {
     public function run(): void
     {
-        $adminUserId = '019445a1-0001-7000-8000-000000000001';
-        $operatorUserId = '019445a1-0002-7000-8000-000000000002';
         $customerUserId = '019445a1-0003-7000-8000-000000000003';
 
-        // 1. Seed Operator Profile for Head Operator
-        $operatorProfileId = '019445a1-0002-7000-9000-000000000001';
-        OpsOperatorProfile::updateOrCreate(
-            ['id' => $operatorProfileId],
-            [
-                'user_id' => $operatorUserId,
-                'employee_id' => 'OPS-JKT-001',
-                'scope_level' => OpsOperatorProfile::SCOPE_HUB_OPERATOR,
-                'country_code' => 'ID',
-                'assigned_hub_id' => 'IDJKT',
-                'role_tier' => 'OPERATOR_INTERNATIONAL',
-                'kpi_rating' => 4.95,
-                'is_on_duty' => true,
-            ]
-        );
+        $this->call(AseanCountryOperatorSeeder::class);
+        $operatorProfileId = OpsOperatorProfile::where('country_code', 'ID')->value('id')
+            ?? AseanCountryOperatorSeeder::INDONESIA_PROFILE_ID;
 
         // 2. Ensure Reference Data (HS codes, Exchange rates, Base routes)
         $this->call(ReferenceDataSeeder::class);

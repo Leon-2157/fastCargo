@@ -38,7 +38,7 @@ return [
     'on_time' => 'Ketepatan waktu SLA',
     'no_history' => 'Belum ada riwayat selesai',
     'actions' => 'Aksi prioritas',
-    'all_clear' => 'Semua beres — tidak ada tindakan tertunda',
+    'all_clear' => 'Semua beres, tidak ada tindakan tertunda',
     'activity' => 'Aktivitas terbaru',
     'mark_read' => 'Tandai semua dibaca',
     'read_error' => 'Gagal menandai notifikasi. Coba lagi.',

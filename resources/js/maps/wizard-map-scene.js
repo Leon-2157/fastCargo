@@ -1,5 +1,6 @@
 import maplibregl from 'maplibre-gl';
 import { escapeHtml } from './globe-core.js';
+import { t } from '../ui/i18n.js';
 
 const ROUTE_SRC = 'fc-wizard-route-src';
 const HUB_SRC = 'fc-wizard-hub-src';
@@ -30,7 +31,7 @@ export function drawWizardPreview(map, payload, bounds, pointCount, layersReady)
         const lngLat = [Number(pt.lng), Number(pt.lat)];
         bounds.extend(lngLat);
         pointCount += 1;
-        return { type: 'Feature', properties: { color: pt.color || '#38BDF8', label: pt.label || 'Transit Hub' }, geometry: { type: 'Point', coordinates: lngLat } };
+        return { type: 'Feature', properties: { color: pt.color || '#38BDF8', label: pt.label || t('maps.wizard.transit_hub', 'Transit Hub') }, geometry: { type: 'Point', coordinates: lngLat } };
     });
 
     if (layersReady) {
@@ -55,6 +56,6 @@ export function mountWizardLayers(map) {
     map.addLayer({ id: 'fc-wizard-hubs', type: 'circle', source: HUB_SRC, paint: { 'circle-radius': 6, 'circle-color': ['get', 'color'], 'circle-stroke-width': 2, 'circle-stroke-color': '#F8FAFC' } });
     map.on('click', 'fc-wizard-hubs', (ev) => {
         const feat = ev.features?.[0];
-        if (feat) new maplibregl.Popup({ offset: 10 }).setLngLat(feat.geometry.coordinates).setHTML(`<strong>${escapeHtml(feat.properties?.label || 'Transit Hub')}</strong>`).addTo(map);
+        if (feat) new maplibregl.Popup({ offset: 10 }).setLngLat(feat.geometry.coordinates).setHTML(`<strong>${escapeHtml(feat.properties?.label || t('maps.wizard.transit_hub', 'Transit Hub'))}</strong>`).addTo(map);
     });
 }

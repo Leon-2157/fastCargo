@@ -13,7 +13,6 @@ jobs:
     env:
       APP_NAME: FastCargo
       APP_ENV: testing
-      APP_TIMEZONE: Asia/Jakarta
       OPERATOR_IP_WHITELIST_ENABLED: "false"
     services:
       mysql:
@@ -75,6 +74,7 @@ jobs:
         run: |
           npm ci
           npm run build
+          node scripts/verify-vite-build.mjs
           git ls-files -z -- resources/js public/assets/dashboard/js |
             while IFS= read -r -d '' path; do
               if [[ "$path" == *.js ]]; then node --check "$path"; fi

@@ -1,0 +1,232 @@
+/* Obsidian Matte + Electric Blue theme tokens & surface resets (Operator Portal only). */
+
+html:has(> body[data-portal-role="operator"]) {
+    color-scheme: dark;
+    background-color: #06070A;
+}
+
+[data-portal-role="operator"] {
+    color-scheme: dark;
+
+    /* 4-Layer Matte Obsidian Surface System */
+    --op-shell: #06070A;
+    --op-canvas: #14161A;
+    --op-card: #0B0D10;
+    --op-card-elevated: #13161B;
+    --op-card-hover: #1A1E26;
+
+    /* Electric Blue Primary & Semantic Status Accents */
+    --op-accent: #1A73FF;
+    --op-accent-hover: #1461DB;
+    --op-accent-soft: rgba(26, 115, 255, 0.14);
+    --op-accent-border: rgba(26, 115, 255, 0.42);
+
+    --op-emerald: #22C55E;
+    --op-emerald-soft: rgba(34, 197, 94, 0.14);
+    --op-emerald-border: rgba(34, 197, 94, 0.36);
+
+    --op-amber: #F59E0B;
+    --op-amber-soft: rgba(245, 158, 11, 0.14);
+    --op-amber-border: rgba(245, 158, 11, 0.38);
+
+    --op-red: #EF4444;
+    --op-red-soft: rgba(239, 68, 68, 0.14);
+    --op-red-border: rgba(239, 68, 68, 0.40);
+
+    --op-indigo: #6366F1;
+    --op-indigo-soft: rgba(99, 102, 241, 0.14);
+    --op-indigo-border: rgba(99, 102, 241, 0.38);
+
+    /* Typography Ink Hierarchy (WCAG AA >= 4.5:1 on #0B0D10 and #13161B) */
+    --op-ink-primary: #F3F4F6;
+    --op-ink-secondary: #A1A7B3;
+    --op-ink-muted: #7C8494;
+
+    /* Borders & Restraint Shadows */
+    --op-border-hairline: rgba(255, 255, 255, 0.07);
+    --op-border-subtle: rgba(255, 255, 255, 0.10);
+    --op-border-strong: rgba(255, 255, 255, 0.18);
+    --op-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.45);
+    --op-shadow-floating: 0 16px 40px -12px rgba(0, 0, 0, 0.72);
+
+    /* Remap existing mission-control CSS variables for automatic x-ui.* compatibility */
+    --color-canvas: #06070A;
+    --color-surface-0: #0B0D10;
+    --color-surface-1: #0B0D10;
+    --color-surface-2: #13161B;
+    --color-surface-3: #1A1E26;
+    --color-plasma-cyan: #1A73FF;
+    --color-cyan-glow: #3B82F6;
+    --color-cyan-deep: #1461DB;
+    --color-emerald-glow: #22C55E;
+    --color-emerald-deep: #16A34A;
+    --color-indigo-glow: #818CF8;
+    --color-indigo-deep: #4F46E5;
+    --color-amber-glow: #F59E0B;
+    --color-amber-deep: #D97706;
+    --color-crimson-glow: #EF4444;
+    --color-crimson-deep: #DC2626;
+    --color-ink-primary: #F3F4F6;
+    --color-ink-secondary: #A1A7B3;
+    --color-ink-muted: #7C8494;
+    --color-border-hairline: rgba(255, 255, 255, 0.07);
+    --color-border-subtle: rgba(255, 255, 255, 0.10);
+    --color-border-strong: rgba(26, 115, 255, 0.45);
+
+    --fc-canvas: #06070A;
+    --fc-surface-0: #0B0D10;
+    --fc-surface-1: #0B0D10;
+    --fc-surface-2: #13161B;
+    --fc-plasma-cyan: #1A73FF;
+    --fc-accent: #1A73FF;
+    --fc-accent-strong: #1461DB;
+    --fc-emerald: #22C55E;
+    --fc-indigo: #6366F1;
+    --fc-amber: #F59E0B;
+    --fc-crimson: #EF4444;
+    --fc-border: rgba(255, 255, 255, 0.07);
+    --fc-border-strong: rgba(26, 115, 255, 0.45);
+    --fc-text: #F3F4F6;
+    --fc-text-secondary: #A1A7B3;
+    --fc-text-muted: #7C8494;
+
+    --font-display: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --shadow-hud: var(--op-shadow-card);
+    --shadow-glow-cyan: 0 4px 16px -4px rgba(26, 115, 255, 0.42);
+    --shadow-glass-rim: none;
+
+    background-color: #06070A;
+    color: #F3F4F6;
+    font-family: var(--font-sans);
+}
+
+/* Typography & tabular data rules */
+[data-portal-role="operator"] h1,
+[data-portal-role="operator"] h2,
+[data-portal-role="operator"] h3,
+[data-portal-role="operator"] h4,
+[data-portal-role="operator"] h5,
+[data-portal-role="operator"] h6,
+[data-portal-role="operator"] .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+}
+
+[data-portal-role="operator"] code,
+[data-portal-role="operator"] kbd,
+[data-portal-role="operator"] pre,
+[data-portal-role="operator"] samp,
+[data-portal-role="operator"] .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+[data-portal-role="operator"] .tabular-nums,
+[data-portal-role="operator"] .fc-tabular,
+[data-portal-role="operator"] .cockpit-tabular,
+[data-portal-role="operator"] .op-tabular {
+    font-variant-numeric: tabular-nums;
+}
+
+[data-portal-role="operator"] .fc-micro-label {
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--op-ink-muted);
+}
+
+/* Browser surfaces: custom dark scrollbar, selection, caret & focus ring */
+[data-portal-role="operator"],
+[data-portal-role="operator"] * {
+    scrollbar-width: thin;
+    scrollbar-color: #2A303C #0B0D10;
+}
+
+[data-portal-role="operator"]::-webkit-scrollbar,
+[data-portal-role="operator"] *::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+
+[data-portal-role="operator"]::-webkit-scrollbar-track,
+[data-portal-role="operator"] *::-webkit-scrollbar-track {
+    background: #0B0D10;
+}
+
+[data-portal-role="operator"]::-webkit-scrollbar-thumb,
+[data-portal-role="operator"] *::-webkit-scrollbar-thumb {
+    background: #2A303C;
+    border-radius: 9999px;
+    border: 1px solid #0B0D10;
+}
+
+[data-portal-role="operator"]::-webkit-scrollbar-thumb:hover,
+[data-portal-role="operator"] *::-webkit-scrollbar-thumb:hover {
+    background: #3E4758;
+}
+
+[data-portal-role="operator"] ::selection {
+    background-color: rgba(26, 115, 255, 0.28);
+    color: #F3F4F6;
+}
+
+[data-portal-role="operator"] input,
+[data-portal-role="operator"] textarea {
+    caret-color: #1A73FF;
+}
+
+[data-portal-role="operator"] :focus-visible {
+    outline: 2px solid #1A73FF;
+    outline-offset: 2px;
+}
+
+@layer components {
+    /* Strip all sci-fi corner brackets, starfield, scanlines, and grid ornaments */
+    [data-portal-role="operator"] .fc-corner-tl,
+    [data-portal-role="operator"] .fc-corner-tr,
+    [data-portal-role="operator"] .fc-corner-bl,
+    [data-portal-role="operator"] .fc-corner-br,
+    [data-portal-role="operator"] .fc-spacex-frame::before,
+    [data-portal-role="operator"] .fc-scanline-hud::after,
+    [data-portal-role="operator"] .fc-space-starfield {
+        display: none !important;
+    }
+
+    [data-portal-role="operator"] .fc-orbital-grid,
+    [data-portal-role="operator"] .fc-radar-mesh {
+        background-image: none !important;
+        background-color: transparent !important;
+    }
+
+    [data-portal-role="operator"] .fc-beacon {
+        animation: none;
+    }
+
+    /* Subtle obsidian hero mesh texture (ONLY on Hero Pending Actions & Auth cards) */
+    [data-portal-role="operator"] .op-hero-mesh {
+        background-color: #0B0D10;
+        background-image:
+            radial-gradient(ellipse 80% 70% at 75% 20%, rgba(26, 115, 255, 0.10), transparent 65%),
+            radial-gradient(circle at 20% 85%, rgba(255, 255, 255, 0.03), transparent 55%);
+    }
+
+    [data-portal-role="operator"] .op-auth-mesh {
+        background-color: #07080B;
+        background-image:
+            radial-gradient(ellipse 60% 45% at 50% 42%, rgba(26, 115, 255, 0.11), transparent 70%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-portal-role="operator"],
+    [data-portal-role="operator"] * {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

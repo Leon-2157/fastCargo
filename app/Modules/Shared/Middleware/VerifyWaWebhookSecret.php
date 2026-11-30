@@ -13,6 +13,8 @@ class VerifyWaWebhookSecret
 
     public function handle(Request $request, Closure $next): Response
     {
+        abort_unless(config('wagateway.enabled'), 403);
+
         $internalSecret = (string) config('app.internal_secret', '');
         $gatewaySecret = (string) config('wagateway.secret', '');
 
@@ -23,7 +25,7 @@ class VerifyWaWebhookSecret
         $validGateway = $gatewaySecret !== '' && hash_equals($gatewaySecret, $providedGateway);
 
         if (! $validInternal && ! $validGateway) {
-            abort(403, 'Forbidden: Invalid webhook secret.');
+            abort(403, __('Forbidden: Invalid webhook secret.'));
         }
 
         return $this->replay->handle($request, $next, 'wag');

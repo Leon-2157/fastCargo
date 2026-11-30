@@ -13,19 +13,26 @@ class EnsureOperatorIpWhitelist
 {
     public function handle(Request $request, Closure $next): Response
     {
+        $this->assertAllowed($request);
+
+        return $next($request);
+    }
+
+    public function assertAllowed(Request $request): void
+    {
         // Skip IP filtering in local development or when delegated to Cloudflare Zero Trust.
         if ($this->appShouldBypassWhitelist()) {
-            return $next($request);
+            return;
         }
 
         $clientIp = $request->ip();
         $allowedRanges = $this->loadAllowedRanges();
 
         if (! empty($clientIp) && ! empty($allowedRanges) && IpUtils::checkIp($clientIp, $allowedRanges)) {
-            return $next($request);
+            return;
         }
 
-        abort(403, 'Access denied: IP not in operator VPN whitelist.');
+        abort(403, __('Access denied: IP not in operator VPN whitelist.'));
     }
 
     private function appShouldBypassWhitelist(): bool

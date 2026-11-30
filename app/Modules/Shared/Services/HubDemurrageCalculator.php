@@ -11,6 +11,10 @@ class HubDemurrageCalculator
 {
     public function forBooking(OpsCargoBooking $booking): ?array
     {
+        if (in_array($booking->cargo_status, [OpsCargoBooking::STATUS_DELIVERED, OpsCargoBooking::STATUS_CANCELLED], true)) {
+            return null;
+        }
+
         $booking->loadMissing('shipmentLegs');
         $legs = $booking->shipmentLegs->sortBy('sequence_order');
         $arrival = $legs->filter(fn (OpsShipmentLeg $leg) => $leg->leg_type !== OpsShipmentLeg::TYPE_LAST_MILE
@@ -20,8 +24,8 @@ class HubDemurrageCalculator
         }
 
         $next = $legs->first(fn (OpsShipmentLeg $leg) => $leg->sequence_order > $arrival->sequence_order);
-        $end = $next?->departed_at;
-        if (! $end && in_array($booking->cargo_status, ['DELIVERED', 'FAILED', 'CANCELLED'], true)) {
+        $end = $next?->departed_at ?? $next?->completed_at;
+        if (! $end && $booking->cargo_status === OpsCargoBooking::STATUS_FAILED) {
             $end = $booking->updated_at;
         }
 

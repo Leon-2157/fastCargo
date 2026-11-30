@@ -1,10 +1,11 @@
+import { currentLocale } from '../ui/i18n.js';
+
 const GOOGLE_SHARDS = ['mt0', 'mt1', 'mt2', 'mt3'];
 const ESRI_SAT = 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const OSM_ROAD = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
 function currentMapLang() {
-    if (typeof document !== 'undefined' && document.documentElement?.lang?.startsWith('id')) return 'id';
-    return 'en';
+    return currentLocale() === 'id' ? 'id' : 'en';
 }
 
 function googleTileUrls(layer, lang = currentMapLang()) {

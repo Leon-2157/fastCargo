@@ -4,8 +4,11 @@ namespace App\Modules\Shared\Services\Maps;
 
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsShipmentLeg;
+use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\RouteGeometryCache;
 use App\Modules\Shared\Services\CountryDirectoryService;
+use App\Modules\Shared\Services\Geo\IslandReachabilityService;
+use App\Modules\Shared\Services\Routing\CorridorGraphResolver;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -16,6 +19,8 @@ use Throwable;
 class RouteGeometryService
 {
     private array $segments = [];
+
+    private ?IslandReachabilityService $islandsService = null;
 
     public function __construct(
         private ?RouteGeometryMath $math = null,
@@ -45,26 +50,51 @@ class RouteGeometryService
             return $this->segments[$cacheKey];
         }
 
-        $resolve = function () use ($cacheKey, $normalizedMode, $fLat, $fLng, $tLat, $tLng) {
-            return $this->segments[$cacheKey] = $this->loadSegment($cacheKey, $normalizedMode, $fLat, $fLng, $tLat, $tLng);
-        };
+        $resolve = fn (): array => $this->loadSegment($cacheKey, $normalizedMode, $fLat, $fLng, $tLat, $tLng);
 
         try {
-            return $this->segments[$cacheKey] = Cache::remember('route_geom:'.$cacheKey, now()->addMinutes(15), $resolve);
+            $cached = Cache::get('route_geom:'.$cacheKey);
+            if (is_array($cached) && isset($cached['coordinates'], $cached['provider']) && ! $this->isUncacheableFallback($cached)) {
+                return $this->segments[$cacheKey] = $cached;
+            }
+
+            $resolved = $resolve();
+            if (! $this->isUncacheableFallback($resolved)) {
+                $this->segments[$cacheKey] = $resolved;
+                Cache::put('route_geom:'.$cacheKey, $resolved, now()->addMinutes(15));
+            }
+
+            return $resolved;
         } catch (\RedisException|ConnectionException) {
-            return $this->segments[$cacheKey] ?? $resolve();
+            if (isset($this->segments[$cacheKey])) {
+                return $this->segments[$cacheKey];
+            }
+
+            $resolved = $resolve();
+            if (! $this->isUncacheableFallback($resolved)) {
+                $this->segments[$cacheKey] = $resolved;
+            }
+
+            return $resolved;
         }
     }
 
     private function loadSegment(string $cacheKey, string $normalizedMode, float $fLat, float $fLng, float $tLat, float $tLng): array
     {
+        if ($normalizedMode === OpsShipmentLeg::MODE_TRUCK && ! $this->isPointsLandConnected($fLat, $fLng, $tLat, $tLng)) {
+            return $this->math()->buildMaritimeSeaLane($fLat, $fLng, $tLat, $tLng);
+        }
+
         $dbRow = RouteGeometryCache::where('cache_key', $cacheKey)->first();
         if ($dbRow && is_array($dbRow->coordinates_json) && count($dbRow->coordinates_json) >= 2) {
-            return [
-                'coordinates' => $dbRow->coordinates_json,
-                'distance_km' => (float) ($dbRow->distance_km ?? $this->math()->polylineDistanceKm($dbRow->coordinates_json)),
-                'provider' => (string) $dbRow->provider,
-            ];
+            $rowDist = (float) ($dbRow->distance_km ?? $this->math()->polylineDistanceKm($dbRow->coordinates_json));
+            if (! ($dbRow->provider === 'FALLBACK' && $rowDist > 50.0)) {
+                return [
+                    'coordinates' => $dbRow->coordinates_json,
+                    'distance_km' => $rowDist,
+                    'provider' => (string) $dbRow->provider,
+                ];
+            }
         }
 
         $resolved = match ($normalizedMode) {
@@ -73,15 +103,17 @@ class RouteGeometryService
             default => $this->resolveTruckRoad($fLat, $fLng, $tLat, $tLng),
         };
 
-        RouteGeometryCache::updateOrCreate(
-            ['cache_key' => $cacheKey],
-            [
-                'transport_mode' => $normalizedMode,
-                'provider' => $resolved['provider'],
-                'coordinates_json' => $resolved['coordinates'],
-                'distance_km' => $resolved['distance_km'],
-            ]
-        );
+        if (! $this->isUncacheableFallback($resolved)) {
+            RouteGeometryCache::updateOrCreate(
+                ['cache_key' => $cacheKey],
+                [
+                    'transport_mode' => $normalizedMode,
+                    'provider' => $resolved['provider'],
+                    'coordinates_json' => $resolved['coordinates'],
+                    'distance_km' => $resolved['distance_km'],
+                ]
+            );
+        }
 
         return $resolved;
     }
@@ -146,7 +178,7 @@ class RouteGeometryService
         if ($baseUrl !== '') {
             try {
                 $url = "{$baseUrl}/route/v1/driving/{$fromLng},{$fromLat};{$toLng},{$toLat}";
-                $res = Http::timeout(3)->get($url, ['overview' => 'simplified', 'geometries' => 'geojson']);
+                $res = Http::timeout(5)->get($url, ['overview' => 'simplified', 'geometries' => 'geojson']);
                 if ($res->successful()) {
                     $route = $res->json('routes.0');
                     $coords = $route['geometry']['coordinates'] ?? null;
@@ -239,6 +271,70 @@ class RouteGeometryService
             'SEA' => OpsShipmentLeg::MODE_SEA,
             default => OpsShipmentLeg::MODE_TRUCK,
         };
+    }
+
+    public function isPointsLandConnected(float $fromLat, float $fromLng, float $toLat, float $toLng): bool
+    {
+        $islands = $this->islands();
+        $cA = $this->resolvePointCountry($islands, $fromLat, $fromLng);
+        $cB = $this->resolvePointCountry($islands, $toLat, $toLng);
+
+        if ($cA === null || $cB === null) {
+            return true;
+        }
+
+        $gA = $islands->resolveLandmassGroup($cA, $fromLat, $fromLng);
+        $gB = $islands->resolveLandmassGroup($cB, $toLat, $toLng);
+
+        if ($cA === $cB) {
+            return $gA === $gB;
+        }
+
+        if (! CorridorGraphResolver::countriesLandConnected($cA, $cB)) {
+            return false;
+        }
+
+        return $gA !== 'MY_BORNEO' && $gB !== 'MY_BORNEO';
+    }
+
+    private function resolvePointCountry(IslandReachabilityService $islands, float $lat, float $lng): ?string
+    {
+        $country = $islands->locateCountry($lat, $lng);
+        if ($country !== null) {
+            return $country;
+        }
+
+        try {
+            $nearest = Port::query()
+                ->get(['country_code', 'latitude', 'longitude'])
+                ->map(fn (Port $port): array => [
+                    'country_code' => strtoupper((string) $port->country_code),
+                    'km' => BaseMapBuilder::haversineKm($lat, $lng, (float) $port->latitude, (float) $port->longitude),
+                ])
+                ->sortBy('km')
+                ->first();
+
+            if ($nearest !== null && $nearest['km'] <= 50.0 && $nearest['country_code'] !== '') {
+                return $nearest['country_code'];
+            }
+        } catch (Throwable) {
+            // Skip DB fallback when ports table is unavailable.
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $resolved
+     */
+    private function isUncacheableFallback(array $resolved): bool
+    {
+        return ($resolved['provider'] ?? '') === 'FALLBACK' && (float) ($resolved['distance_km'] ?? 0.0) > 50.0;
+    }
+
+    private function islands(): IslandReachabilityService
+    {
+        return $this->islandsService ??= app(IslandReachabilityService::class);
     }
 
     private function math(): RouteGeometryMath

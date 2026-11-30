@@ -7,9 +7,9 @@ use App\Modules\Admin\Services\AdminMapService;
 use App\Modules\Customer\Services\CustomerMapService;
 use App\Modules\Operator\Services\LegExecutionService;
 use App\Modules\Operator\Services\OperatorMapService;
+use App\Modules\Shared\Models\AdmEscrowLedger;
 use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\OpsCargoBooking;
-use App\Modules\Shared\Models\OpsOperatorProfile;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\PaymentTransaction;
 use App\Modules\Shared\Models\Port;
@@ -31,6 +31,7 @@ class Stage2RouteGeometryAndCliPaymentTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->configureTestMerchant();
         $this->seed();
     }
 
@@ -63,18 +64,22 @@ class Stage2RouteGeometryAndCliPaymentTest extends TestCase
 
     public function test_telemetry_durations_strict_manual_handover_and_3_role_detail_levels(): void
     {
+        config(['telemetry.uas_arrivals' => true]);
         Queue::fake();
-        $this->assertSame(['AIR' => 5000, 'TRUCK' => 7500, 'SEA' => 10000], config('telemetry.mode_duration_ms'));
+        $this->assertSame(['AIR' => 800.0, 'TRUCK' => 60.0, 'SEA' => 32.0], config('telemetry.mode_speeds_kmh'));
+        $this->assertSame(['TRUCK' => 350.0, 'SEA' => 300.0, 'AIR' => 150.0], config('telemetry.mode_acceleration'));
 
         $customer = User::where('email', 'customer@example.com')->firstOrFail();
-        $jktOp = User::where('email', 'operator@fastcargo.com')->firstOrFail();
-        $idOn = OpsOperatorProfile::where('scope_level', OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR)->where('country_code', 'ID')->firstOrFail();
+        $jktOp = User::where('email', 'operator.id@fastcargo.com')->firstOrFail();
+        $idOn = $jktOp->operatorProfile;
 
         $plan = app(RoutingEngineService::class)->planRoute(Port::findOrFail('IDJKT'), Port::findOrFail('THBKK'), 'REGULAR', 'GENERAL_CARGO', 80, 0.6);
         $booking = OpsCargoBooking::create([
             'tracking_number' => 'RPN-STG2-MATRIX',
             'shipper_id' => $customer->id,
             'service_tier' => 'REGULAR',
+            'origin_lat' => -6.2088,
+            'origin_lng' => 106.8456,
             'origin_hub_id' => 'IDJKT',
             'destination_hub_id' => 'THBKK',
             'cargo_type' => 'GENERAL_CARGO',
@@ -96,14 +101,18 @@ class Stage2RouteGeometryAndCliPaymentTest extends TestCase
         ]);
 
         $leg1 = $legs->first();
+        $leg1->update(['distance_km' => 250]);
+        $this->confirmTestPickup($booking, $jktOp);
         app(LegExecutionService::class)->dispatchLeg($leg1, $idOn);
-        $this->assertSame(7500, $leg1->fresh()->telemetry_duration_ms);
-        (new DispatchLegTelemetryJob($leg1->id, 6, 6))->handle();
+        $durationMs = (int) $leg1->fresh()->telemetry_duration_ms;
+        $this->assertSame(42857, $durationMs);
+        $leg1->fresh()->update(['telemetry_started_at' => now()->subMinute()]);
+        (new DispatchLegTelemetryJob($leg1->id, 3, 3))->handle();
         $this->assertSame(OpsShipmentLeg::STATUS_ARRIVED_HUB, $leg1->fresh()->status);
         $this->assertSame(OpsShipmentLeg::STATUS_ASSIGNED, $legs->get(1)->fresh()->status);
 
         $custPayload = app(CustomerMapService::class)->buildCustomerPayload($customer, $booking->id);
-        $opPayload = app(OperatorMapService::class)->buildHubOperatorPayload($jktOp, $booking->id);
+        $opPayload = app(OperatorMapService::class)->buildCountryRoutesPayload($jktOp, $booking->id);
         $admPayload = app(AdminMapService::class)->buildRoutesCargoPayload($booking->id);
 
         $this->assertSame('detailed', $custPayload['detail_level']);
@@ -116,8 +125,101 @@ class Stage2RouteGeometryAndCliPaymentTest extends TestCase
     public function test_cli_pay1rp_and_pay_success_preserve_invoice_and_validate_crc16(): void
     {
         Queue::fake();
-        $customer = User::where('email', 'customer@example.com')->firstOrFail();
+        $tx = $this->createQrisCheckout();
+        $invoice = $tx->invoice;
 
+        $this->assertSame(0, Artisan::call('cli:pay1rp '.$tx->transaction_ref));
+        $tx->refresh();
+        $this->assertSame('1.00', (string) $tx->payable_override_amount);
+        $this->assertSame('4500000.00', (string) $invoice->fresh()->total_invoice_amount);
+
+        $qrString = (string) ($tx->raw_gateway_payload['qr_string'] ?? '');
+        $meta = app(EmvcoQrisService::class)->parseEmvcoMetadata($qrString);
+        $this->assertTrue($meta['valid']);
+        $this->assertTrue($meta['crc_valid']);
+        $this->assertSame('1', $meta['amount']);
+
+        $this->actingAs($invoice->user, 'customer')
+            ->getJson("http://customer.fastcargo.local/invoices/{$invoice->id}/status")
+            ->assertStatus(200)
+            ->assertJsonPath('payable_amount', 1)
+            ->assertJsonPath('is_paid', false);
+
+        $newer = $tx->replicate()->forceFill([
+            'transaction_ref' => 'QRIS-CLI-NEWER',
+            'created_at' => $tx->created_at->copy()->addSecond(),
+            'payable_override_amount' => null,
+        ]);
+        $newer->save();
+
+        $this->assertSame(0, Artisan::call('cli:pay-success '.$tx->transaction_ref));
+        $this->assertSame(AdmInvoice::STATUS_PAID_SETTLED, $invoice->fresh()->payment_status);
+        $this->assertSame(PaymentTransaction::STATUS_SETTLEMENT, $tx->fresh()->payment_status);
+        $this->assertSame(PaymentTransaction::STATUS_PENDING, $newer->fresh()->payment_status);
+        $this->assertSame(0, Artisan::call('cli:pay-success '.$tx->transaction_ref));
+        $this->assertDatabaseHas('adm_escrow_ledgers', [
+            'cargo_booking_id' => $invoice->cargo_booking_id,
+            'escrow_status' => AdmEscrowLedger::STATUS_HELD_IN_ESCROW,
+        ]);
+    }
+
+    public function test_cli_payment_helpers_reject_unusable_references_without_changing_another_checkout(): void
+    {
+        Queue::fake();
+        $active = $this->createQrisCheckout();
+        $invoice = $active->invoice;
+        $legacy = $active->replicate()->forceFill([
+            'transaction_ref' => 'SGPAY-CLI-LEGACY',
+            'payment_channel' => 'QRIS_DYNAMIC',
+            'payment_status' => PaymentTransaction::STATUS_EXPIRED,
+            'created_at' => $active->created_at->copy()->subSecond(),
+        ]);
+        $legacy->save();
+        $stale = $active->replicate()->fill([
+            'transaction_ref' => 'QRIS-CLI-STALE',
+            'raw_gateway_payload' => array_replace($active->raw_gateway_payload, ['expires_at' => now()->subMinute()->toIso8601String()]),
+        ]);
+        $stale->save();
+        $bankTransfer = $active->replicate()->fill([
+            'transaction_ref' => 'BANK-CLI-TEST',
+            'payment_channel' => 'BANK_WIRE_SETTLEMENT',
+        ]);
+        $bankTransfer->save();
+
+        foreach ([$legacy->transaction_ref, $stale->transaction_ref, $bankTransfer->transaction_ref, 'QRIS-CLI-UNKNOWN', 'INV-CLI-1RP', 'RPN-CLI-1RP', $invoice->id] as $ref) {
+            $this->assertSame(1, Artisan::call('cli:pay1rp '.$ref), $ref);
+            $this->assertSame(1, Artisan::call('cli:pay-success '.$ref), $ref);
+        }
+
+        $this->assertSame(AdmInvoice::STATUS_UNPAID, $invoice->fresh()->payment_status);
+        $this->assertSame(PaymentTransaction::STATUS_PENDING, $active->fresh()->payment_status);
+        $this->assertNull($active->fresh()->payable_override_amount);
+        $this->assertSame(4, $invoice->paymentTransactions()->count());
+
+        $legacy->update(['payment_status' => PaymentTransaction::STATUS_PENDING]);
+        $this->assertSame(0, Artisan::call('cli:pay1rp '.$legacy->transaction_ref));
+        $this->assertSame('1.00', (string) $legacy->fresh()->payable_override_amount);
+        $this->assertNull($active->fresh()->payable_override_amount);
+    }
+
+    public function test_cli_payment_helpers_reject_pending_qr_after_the_invoice_deadline(): void
+    {
+        Queue::fake();
+        $transaction = $this->createQrisCheckout();
+        $invoice = $transaction->invoice;
+        $invoice->forceFill(['created_at' => now()->subHours(24)])->save();
+
+        $this->assertSame(1, Artisan::call('cli:pay1rp '.$transaction->transaction_ref));
+        $this->assertSame(1, Artisan::call('cli:pay-success '.$transaction->transaction_ref));
+        $this->assertSame(AdmInvoice::STATUS_UNPAID, $invoice->fresh()->payment_status);
+        $this->assertSame(PaymentTransaction::STATUS_PENDING, $transaction->fresh()->payment_status);
+        $this->assertNull($transaction->fresh()->payable_override_amount);
+    }
+
+    private function createQrisCheckout(): PaymentTransaction
+    {
+        Http::fake(['*' => Http::response([], 503)]);
+        $customer = User::where('email', 'customer@example.com')->firstOrFail();
         $booking = OpsCargoBooking::create([
             'tracking_number' => 'RPN-CLI-1RP',
             'shipper_id' => $customer->id,
@@ -142,25 +244,6 @@ class Stage2RouteGeometryAndCliPaymentTest extends TestCase
 
         app(PayGPaymentGatewayService::class)->resolveOrGenerateCheckout($invoice, $customer);
 
-        Artisan::call('cli:pay1rp', ['code' => 'RPN-CLI-1RP']);
-        $tx = PaymentTransaction::where('invoice_id', $invoice->id)->firstOrFail();
-        $this->assertSame('1.00', (string) $tx->payable_override_amount);
-        $this->assertSame('4500000.00', (string) $invoice->fresh()->total_invoice_amount);
-
-        $qrString = (string) ($tx->raw_gateway_payload['qr_string'] ?? '');
-        $meta = app(EmvcoQrisService::class)->parseEmvcoMetadata($qrString);
-        $this->assertTrue($meta['valid']);
-        $this->assertTrue($meta['crc_valid']);
-        $this->assertSame('1', $meta['amount']);
-
-        $this->actingAs($customer, 'customer')
-            ->getJson("http://customer.fastcargo.local/invoices/{$invoice->id}/status")
-            ->assertStatus(200)
-            ->assertJsonPath('payable_amount', 1)
-            ->assertJsonPath('is_paid', false);
-
-        Artisan::call('cli:pay-success', ['code' => 'INV-CLI-1RP']);
-        $this->assertSame(AdmInvoice::STATUS_PAID_SETTLED, $invoice->fresh()->payment_status);
-        $this->assertSame(PaymentTransaction::STATUS_SETTLEMENT, $tx->fresh()->payment_status);
+        return $invoice->paymentTransactions()->sole();
     }
 }

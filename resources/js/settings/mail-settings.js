@@ -1,3 +1,6 @@
+import { escapeHtml } from './settings-helpers.js';
+import { t } from '../ui/i18n.js';
+
 export function initMailSettings(ctx = {}) {
     const mailMailerSelect = document.getElementById('mail_mailer');
     const smtpServerGroup = document.getElementById('smtpServerGroup');
@@ -5,6 +8,7 @@ export function initMailSettings(ctx = {}) {
     const badgeMailDriver = document.getElementById('badge-mail-driver');
     const badgeMailStatus = document.getElementById('badge-mail-status');
     const presetBtn = document.getElementById('btn-apply-mail-defaults');
+    const resendFields = document.getElementById('mail-resend-fields');
 
     const initialSmtpClass = badgeMailStatus?.dataset.smtpClass || badgeMailStatus?.className || 'fc-badge fc-badge-crimson';
     const initialSmtpHtml = badgeMailStatus?.dataset.smtpHtml || badgeMailStatus?.innerHTML || '';
@@ -12,17 +16,24 @@ export function initMailSettings(ctx = {}) {
     function toggleMailDriverFields() {
         if (!mailMailerSelect) return;
         const isLog = mailMailerSelect.value === 'log';
-        smtpServerGroup?.classList.toggle('d-none', isLog);
-        smtpCredentialsRow?.classList.toggle('d-none', isLog);
-        presetBtn?.classList.toggle('d-none', isLog);
+        const isSmtp = mailMailerSelect.value === 'smtp';
+        smtpServerGroup?.classList.toggle('d-none', !isSmtp);
+        smtpCredentialsRow?.classList.toggle('d-none', !isSmtp);
+        presetBtn?.classList.toggle('d-none', !isSmtp);
+        const isResend = mailMailerSelect.value === 'resend';
+        resendFields?.classList.toggle('d-none', !isResend);
+        if (resendFields) resendFields.disabled = !isResend;
 
         if (badgeMailDriver) {
-            badgeMailDriver.textContent = `Driver: ${isLog ? 'LOG' : 'SMTP'}`;
+            badgeMailDriver.textContent = t('settings.mail.driver', 'Driver: :driver', { driver: mailMailerSelect.value.toUpperCase() });
         }
         if (badgeMailStatus) {
             if (isLog) {
                 badgeMailStatus.className = 'fc-badge fc-badge-cyan';
-                badgeMailStatus.innerHTML = '<i class="fas fa-file-alt" aria-hidden="true"></i> System Log Active';
+                badgeMailStatus.innerHTML = `<i class="fas fa-file-alt" aria-hidden="true"></i> ${escapeHtml(t('settings.mail.log_active', 'System Log Active'))}`;
+            } else if (isResend) {
+                badgeMailStatus.className = 'fc-badge fc-badge-slate';
+                badgeMailStatus.textContent = mailMailerSelect.dataset.resendStatus;
             } else {
                 badgeMailStatus.className = initialSmtpClass;
                 badgeMailStatus.innerHTML = initialSmtpHtml;

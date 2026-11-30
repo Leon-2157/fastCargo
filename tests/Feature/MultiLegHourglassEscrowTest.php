@@ -23,7 +23,7 @@ use App\Modules\Shared\Services\PayGPaymentGatewayService;
 use App\Modules\Shared\Services\RoutingEngineService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -101,25 +101,11 @@ class MultiLegHourglassEscrowTest extends TestCase
 
     public function test_hourglass_consolidation_merges_distinct_bookings_onto_shared_segment_manifest(): void
     {
+        Queue::fake();
         $engine = app(RoutingEngineService::class);
         $customer = User::where('email', 'customer@example.com')->firstOrFail();
 
-        $medUser = User::create([
-            'name' => 'Medan Hub Officer',
-            'email' => 'pjh.idmed@fastcargo.local',
-            'password' => Hash::make('password'),
-            'user_type' => 'OPERATOR_USER',
-            'status' => 'ACTIVE',
-        ]);
-        OpsOperatorProfile::create([
-            'user_id' => $medUser->id,
-            'employee_id' => 'OPS-MED-001',
-            'scope_level' => OpsOperatorProfile::SCOPE_HUB_OPERATOR,
-            'country_code' => 'ID',
-            'assigned_hub_id' => 'IDMED',
-            'role_tier' => 'OPERATOR_INTERNATIONAL',
-            'is_on_duty' => true,
-        ]);
+        $medUser = User::where('email', 'operator.id@fastcargo.com')->firstOrFail();
 
         $idbtj = Port::findOrFail('IDBTJ');
         $idmed = Port::findOrFail('IDMED');
@@ -141,6 +127,16 @@ class MultiLegHourglassEscrowTest extends TestCase
             'cargo_status' => 'BOOKED',
         ]);
         $legsA = $engine->persistLegsForBooking($bookingA, $planA['legs']);
+        AdmInvoice::create([
+            'invoice_number' => 'INV-HG-A01',
+            'user_id' => $customer->id,
+            'cargo_booking_id' => $bookingA->id,
+            'total_invoice_amount' => $planA['total_fee_idr'],
+            'currency' => 'IDR',
+            'due_date' => now()->addDays(3)->toDateString(),
+            'payment_status' => AdmInvoice::STATUS_PAID_SETTLED,
+            'paid_at' => now(),
+        ]);
         $feederA = $legsA->firstWhere('leg_type', OpsShipmentLeg::TYPE_FEEDER);
         $linehaulA = $legsA->firstWhere('leg_type', OpsShipmentLeg::TYPE_INTERNATIONAL_LINEHAUL);
         $this->assertNotNull($feederA);
@@ -161,9 +157,26 @@ class MultiLegHourglassEscrowTest extends TestCase
             'cargo_status' => 'BOOKED',
         ]);
         $legsB = $engine->persistLegsForBooking($bookingB, $planB['legs']);
+        AdmInvoice::create([
+            'invoice_number' => 'INV-HG-B02',
+            'user_id' => $customer->id,
+            'cargo_booking_id' => $bookingB->id,
+            'total_invoice_amount' => $planB['total_fee_idr'],
+            'currency' => 'IDR',
+            'due_date' => now()->addDays(3)->toDateString(),
+            'payment_status' => AdmInvoice::STATUS_PAID_SETTLED,
+            'paid_at' => now(),
+        ]);
         $feederB = $legsB->firstWhere('leg_type', OpsShipmentLeg::TYPE_FEEDER);
         $this->assertSame('IDBTJ', $feederB->from_hub_id);
         $this->assertSame('IDMED', $feederB->to_hub_id);
+
+        foreach ([$legsA->first(), $legsB->first()] as $firstMile) {
+            $this->assertSame(OpsShipmentLeg::TYPE_FIRST_MILE, $firstMile->leg_type);
+            $firstMile->update(['status' => OpsShipmentLeg::STATUS_ARRIVED_HUB, 'arrived_at' => now()]);
+            app(LegExecutionService::class)->confirmHandover($firstMile, $medUser->operatorProfile);
+            $this->assertSame(OpsShipmentLeg::STATUS_COMPLETED, $firstMile->fresh()->status);
+        }
 
         // Single shared feeder manifest IDBTJ -> IDMED consolidates BOTH distinct bookings
         $feederManifest = OpsManifest::create([
@@ -186,14 +199,15 @@ class MultiLegHourglassEscrowTest extends TestCase
                     'container_serial_number' => 'FCGU-10000'.$idx.'-1',
                     'container_type' => 'DRY_20FT',
                 ])
-                ->assertRedirect();
+                ->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('success');
         }
 
         $this->actingAs($medUser, 'operator')
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/manifests/{$feederManifest->id}/seal", ['origin_seal_number' => 'SEAL-FC-9371'])
-            ->assertRedirect();
+            ->assertRedirect()->assertSessionHasNoErrors()->assertSessionHas('success');
 
+        $this->assertSame(OpsManifest::STATUS_LOCKED_SEALED, $feederManifest->fresh()->status);
         $this->assertSame(2, $feederManifest->manifestItems()->count());
         $this->assertSame($feederManifest->id, $feederA->fresh()->manifest_id);
         $this->assertSame($feederManifest->id, $feederB->fresh()->manifest_id);
@@ -201,8 +215,9 @@ class MultiLegHourglassEscrowTest extends TestCase
         $this->assertSame('GATE_IN', $bookingB->fresh()->cargo_status);
     }
 
-    public function test_paid_settled_gate_pre_alert_excludes_transit_and_mode_a_telemetry_5s_10s(): void
+    public function test_paid_settled_gate_pre_alert_excludes_transit_and_telemetry_schedules_one_completion_per_leg(): void
     {
+        config(['telemetry.uas_arrivals' => true]);
         Queue::fake();
 
         $engine = app(RoutingEngineService::class);
@@ -226,6 +241,10 @@ class MultiLegHourglassEscrowTest extends TestCase
             'service_tier' => 'REGULAR',
             'origin_hub_id' => 'IDMED',
             'destination_hub_id' => 'THBKK',
+            'origin_lat' => 3.5897,
+            'origin_lng' => 98.6739,
+            'destination_lat' => 13.7111,
+            'destination_lng' => 100.5888,
             'cargo_type' => 'GENERAL_CARGO',
             'total_weight_kg' => 150,
             'total_volume_cbm' => 1.2,
@@ -249,7 +268,7 @@ class MultiLegHourglassEscrowTest extends TestCase
         // Unpaid booking dispatch MUST be rejected (PAID_SETTLED gate)
         $this->actingAs($idOn->user, 'operator')
             ->withHeader('Sec-Fetch-Site', 'same-origin')
-            ->post("http://operator.fastcargo.local/country/fallback/legs/{$leg1->id}/dispatch")
+            ->post("http://operator.fastcargo.local/legs/{$leg1->id}/dispatch")
             ->assertSessionHasErrors('payment_status');
 
         // Settle invoice via PayG -> fires pre-alert to ID & TH ONs ONLY (NOT MY!)
@@ -271,17 +290,27 @@ class MultiLegHourglassEscrowTest extends TestCase
         Queue::assertPushed(SendWhatsAppNotification::class, fn ($job): bool => $job->contextTag === 'country_pre_alert' && $job->phone === '668111000002');
         Queue::assertNotPushed(SendWhatsAppNotification::class, fn ($job): bool => $job->contextTag === 'country_pre_alert' && $job->phone === '608111000003');
 
-        // Payment settlement automatically starts Leg 1 (FIRST_MILE, TRUCK = 6 steps / 7.5s)
-        $this->assertSame(OpsShipmentLeg::STATUS_IN_TRANSIT, $leg1->fresh()->status);
-        Queue::assertPushed(DispatchLegTelemetryJob::class, fn (DispatchLegTelemetryJob $j): bool => $j->legId === $leg1->id && $j->totalSteps === 6);
+        // Payment settlement leaves Leg 1 in ASSIGNED status awaiting manual Operator Dispatch (no auto-dispatch)
+        $this->assertSame(OpsShipmentLeg::STATUS_ASSIGNED, $leg1->fresh()->status);
+        Queue::assertNotPushed(DispatchLegTelemetryJob::class);
 
-        // Final step of Leg 1 stops at ARRIVED_HUB (Strict Manual Handover) without auto-starting Leg 2
-        (new DispatchLegTelemetryJob($leg1->id, 6, 6))->handle();
+        $legService = app(LegExecutionService::class);
+        $this->actingAs($idOn->user, 'operator')
+            ->post("http://operator.fastcargo.local/bookings/{$booking->id}/approve", ['customs_channel' => 'GREEN_CHANNEL'])
+            ->assertSessionHasNoErrors();
+        $this->confirmTestPickup($booking, $idOn->user);
+        $legService->dispatchLeg($leg1->fresh(), $idOn);
+        $this->assertSame(OpsShipmentLeg::STATUS_IN_TRANSIT, $leg1->fresh()->status);
+        $this->assertGreaterThan(0, (int) $leg1->fresh()->telemetry_duration_ms);
+        Queue::assertPushed(DispatchLegTelemetryJob::class, 1);
+        Queue::assertPushed(DispatchLegTelemetryJob::class, fn (DispatchLegTelemetryJob $job): bool => $job->legId === $leg1->id && $job->totalSteps === 1);
+
+        $leg1->fresh()->update(['telemetry_started_at' => now()->subDay()]);
+        (new DispatchLegTelemetryJob($leg1->id, 1, 1))->handle();
         $this->assertSame(OpsShipmentLeg::STATUS_ARRIVED_HUB, $leg1->fresh()->status);
         $this->assertSame(OpsShipmentLeg::STATUS_ASSIGNED, $leg2->fresh()->status);
 
-        // Destination operator confirms handover -> completes Leg 1 & releases Milestone 1, then dispatches Leg 2 (SEA = 10 steps)
-        $legService = app(LegExecutionService::class);
+        // Destination operator confirms handover -> completes Leg 1 & releases Milestone 1, then dispatches Leg 2 (SEA)
         $legService->confirmHandover($leg1->fresh(), $idOn);
         $this->assertSame(OpsShipmentLeg::STATUS_COMPLETED, $leg1->fresh()->status);
 
@@ -293,20 +322,36 @@ class MultiLegHourglassEscrowTest extends TestCase
         $this->assertNotNull($escrow->fresh()->milestone_2_released_at);
 
         Queue::assertPushed(SendWhatsAppNotification::class, fn ($job): bool => $job->contextTag === 'leg_completion_report');
-        Queue::assertPushed(DispatchLegTelemetryJob::class, fn (DispatchLegTelemetryJob $j): bool => $j->legId === $leg2->id && $j->totalSteps === 10);
+        $this->assertGreaterThan(60000, (int) $leg2->fresh()->telemetry_duration_ms);
+        Queue::assertPushed(DispatchLegTelemetryJob::class, 2);
+        Queue::assertPushed(DispatchLegTelemetryJob::class, fn (DispatchLegTelemetryJob $job): bool => $job->legId === $leg2->id && $job->totalSteps === 1);
 
-        // Complete all remaining legs through Strict Manual Handover until final delivery
+        // Complete all remaining legs through Strict Manual Handover (and mandatory ePOD on LAST_MILE)
         foreach ($legs->skip(1) as $idx => $remainingLeg) {
             $freshLeg = $remainingLeg->fresh();
             if ($freshLeg->status === OpsShipmentLeg::STATUS_ASSIGNED) {
                 $actor = $freshLeg->fromHub?->country_code === 'TH' ? $thOn : $idOn;
                 $legService->dispatchLeg($freshLeg, $actor);
+                $freshLeg = $freshLeg->fresh();
             }
-            $mode = strtoupper((string) $freshLeg->transport_mode);
-            $steps = (int) config("telemetry.mode_steps.{$mode}", 10);
-            (new DispatchLegTelemetryJob($freshLeg->id, $steps, $steps))->handle();
+            $freshLeg->update(['telemetry_started_at' => now()->subDay()]);
+            (new DispatchLegTelemetryJob($freshLeg->id, 1, 1))->handle();
             $handoverActor = $freshLeg->toHub?->country_code === 'TH' ? $thOn : $idOn;
-            $legService->confirmHandover($freshLeg->fresh(), $handoverActor);
+
+            if ($freshLeg->leg_type === OpsShipmentLeg::TYPE_LAST_MILE) {
+                $this->actingAs($handoverActor->user, 'operator')
+                    ->withHeader('Sec-Fetch-Site', 'same-origin')
+                    ->post("http://operator.fastcargo.local/epod/{$booking->id}", [
+                        'recipient_name' => 'Bangkok Receiver',
+                        'recipient_phone' => '+66812345678',
+                        'latitude' => 13.7367,
+                        'longitude' => 100.5600,
+                        'signature_data' => $this->drawnSignatureDataUri(),
+                    ])
+                    ->assertRedirect();
+            } else {
+                $legService->confirmHandover($freshLeg->fresh(), $handoverActor);
+            }
         }
 
         $this->assertSame(OpsCargoBooking::STATUS_DELIVERED, $booking->fresh()->cargo_status);
@@ -314,7 +359,7 @@ class MultiLegHourglassEscrowTest extends TestCase
 
         // Country Operator Dashboard shows Automated Leg Completion Reports for completed segments
         $this->actingAs($idOn->user, 'operator')
-            ->get('http://operator.fastcargo.local/country/dashboard')
+            ->get('http://operator.fastcargo.local/dashboard')
             ->assertStatus(200)
             ->assertSee('Automated Leg Completion Reports')
             ->assertSee($booking->tracking_number);
@@ -325,7 +370,7 @@ class MultiLegHourglassEscrowTest extends TestCase
         $engine = app(RoutingEngineService::class);
         $escrowService = app(EscrowSettlementService::class);
         $customer = User::where('email', 'customer@example.com')->firstOrFail();
-        $jktOperator = User::where('email', 'operator@fastcargo.com')->firstOrFail();
+        $jktOperator = User::where('email', 'operator.id@fastcargo.com')->firstOrFail();
         $jktProfile = $jktOperator->operatorProfile;
 
         $jkt = Port::findOrFail('IDJKT');
@@ -406,6 +451,7 @@ class MultiLegHourglassEscrowTest extends TestCase
                 'recipient_phone' => '+6281299988877',
                 'latitude' => -6.1200,
                 'longitude' => 106.9000,
+                'signature_data' => $this->drawnSignatureDataUri(),
             ])
             ->assertRedirect();
 
@@ -420,6 +466,14 @@ class MultiLegHourglassEscrowTest extends TestCase
             round((float) $split->operator_share_amount, 2),
             round((float) $payouts->sum('payout_amount_idr'), 2)
         );
+
+        $token = $customer->createToken('same-hub-delivery-test')->plainTextToken;
+        Auth::forgetGuards();
+        $this->getJson("/api/shipments/{$booking->id}/tracking", ['Authorization' => 'Bearer '.$token])->assertOk()
+            ->assertJsonPath('departure.local_only', true)
+            ->assertJsonPath('departure.expected_departure_at', null)
+            ->assertJsonPath('departure.actual_departure_at', null)
+            ->assertJsonPath('arrival.actual_arrival_at', $booking->epod()->sole()->confirmed_at->toJSON());
     }
 
     public function test_country_operator_sees_only_paid_cross_border_bookings_and_streams_live_telemetry(): void
@@ -493,7 +547,7 @@ class MultiLegHourglassEscrowTest extends TestCase
             'paid_at' => now(),
         ]);
 
-        foreach (['/country/dashboard', '/country/bookings', '/country/fallback'] as $path) {
+        foreach (['/dashboard', '/bookings'] as $path) {
             $this->actingAs($idOn->user, 'operator')
                 ->get("http://operator.fastcargo.local{$path}")
                 ->assertStatus(200)
@@ -503,49 +557,49 @@ class MultiLegHourglassEscrowTest extends TestCase
 
         // Destination Country Operator (TH) also sees the paid cross-border booking cleanly.
         $this->flushSession()->actingAs($thOn->user, 'operator')
-            ->get('http://operator.fastcargo.local/country/bookings')
+            ->get('http://operator.fastcargo.local/bookings')
             ->assertStatus(200)
             ->assertSee('RPN-PAID-VIS02')
             ->assertDontSee('RPN-UNPAID-VIS01');
 
         $this->actingAs($idOn->user, 'operator')
-            ->get("http://operator.fastcargo.local/country/bookings/{$unpaidBooking->id}")
+            ->get("http://operator.fastcargo.local/bookings/{$unpaidBooking->id}")
             ->assertStatus(404);
 
-        // Dispatch Leg #1 via Country Bookings route -> queues 6-step TRUCK job (7.5s) & streams cached live coordinates.
+        $this->confirmTestPickup($paidBooking, $idOn->user);
+
+        // Dispatch Leg #1 via unified leg dispatch route -> queues dynamic Model A TRUCK job & streams cached live coordinates.
         $this->actingAs($idOn->user, 'operator')
             ->withHeader('Sec-Fetch-Site', 'same-origin')
-            ->post("http://operator.fastcargo.local/country/bookings/legs/{$firstLeg->id}/dispatch")
+            ->post("http://operator.fastcargo.local/legs/{$firstLeg->id}/dispatch")
             ->assertRedirect();
 
-        Queue::assertPushed(DispatchLegTelemetryJob::class, fn (DispatchLegTelemetryJob $j): bool => $j->legId === $firstLeg->id && $j->totalSteps === 6);
+        Queue::assertPushed(DispatchLegTelemetryJob::class, fn (DispatchLegTelemetryJob $job): bool => $job->legId === $firstLeg->id && $job->totalSteps === 1);
 
-        (new DispatchLegTelemetryJob($firstLeg->id, 2, 6))->handle();
-
-        // Operator & authenticated customer endpoints see exact mid-route step + TRUCK mode.
+        // Both private portals and public tracking receive the same starting clock.
         $this->actingAs($idOn->user, 'operator')
-            ->getJson("http://operator.fastcargo.local/country/bookings/{$paidBooking->id}/live")
+            ->getJson("http://operator.fastcargo.local/bookings/{$paidBooking->id}/live")
             ->assertStatus(200)
-            ->assertJsonPath('live.step', 2)
-            ->assertJsonPath('live.total_steps', 6)
+            ->assertJsonPath('live.step', 0)
+            ->assertJsonPath('live.duration_ms', (int) $firstLeg->fresh()->telemetry_duration_ms)
             ->assertJsonPath('live.transport_mode', OpsShipmentLeg::MODE_TRUCK);
 
         $this->actingAs($customer, 'customer')
             ->getJson("http://customer.fastcargo.local/tracking/{$paidBooking->id}/live")
             ->assertStatus(200)
-            ->assertJsonPath('live.step', 2)
+            ->assertJsonPath('live.step', 0)
             ->assertJsonPath('live.transport_mode', OpsShipmentLeg::MODE_TRUCK);
 
         // Public tracking live endpoint masks FIRST_MILE residential coords strictly to hub coords.
         $publicLive = $this->getJson("http://fastcargo.local/track/{$paidBooking->tracking_number}/live");
         $publicLive->assertStatus(200)
-            ->assertJsonPath('live.step', 2)
+            ->assertJsonPath('live.step', 0)
             ->assertJsonPath('live.transport_mode', OpsShipmentLeg::MODE_TRUCK);
         $this->assertEqualsWithDelta((float) $idmed->latitude, (float) $publicLive->json('live.latitude'), 0.001);
 
         // CockpitMap payload marks active cargo moving with TRUCK transport mode.
         $mapPayload = $this->actingAs($idOn->user, 'operator')
-            ->getJson('http://operator.fastcargo.local/country/maps/routes/data')
+            ->getJson('http://operator.fastcargo.local/maps/routes/data')
             ->assertStatus(200)
             ->json('layers.cargo.items');
 
@@ -650,7 +704,7 @@ class MultiLegHourglassEscrowTest extends TestCase
 
         $customer = User::where('email', 'customer@example.com')->firstOrFail();
         $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
-        $operatorUser = User::where('username', 'pjh_id')->firstOrFail();
+        $operatorUser = User::where('username', 'on_id')->firstOrFail();
         $operatorProfile = $operatorUser->operatorProfile;
 
         $jkt = Port::findOrFail('IDJKT');
@@ -670,6 +724,16 @@ class MultiLegHourglassEscrowTest extends TestCase
             'total_volume_cbm' => 0.5,
             'declared_goods_value' => 5000000,
             'cargo_status' => OpsCargoBooking::STATUS_DELIVERED,
+        ]);
+        AdmInvoice::create([
+            'invoice_number' => 'INV-DELIV-TEST-01',
+            'user_id' => $customer->id,
+            'cargo_booking_id' => $deliveredBooking->id,
+            'total_invoice_amount' => 500000,
+            'currency' => 'IDR',
+            'due_date' => now()->addDays(3)->toDateString(),
+            'payment_status' => AdmInvoice::STATUS_PAID_SETTLED,
+            'paid_at' => now(),
         ]);
 
         // Filing incident on DELIVERED booking must be rejected
@@ -758,6 +822,8 @@ class MultiLegHourglassEscrowTest extends TestCase
 
         $incident = OpsIncidentEscalation::where('cargo_booking_id', $activeBooking->id)->firstOrFail();
         $this->assertSame('PENDING_REVIEW', $incident->approval_status);
+
+        $leg2->update(['telemetry_started_at' => now()->subSeconds(10), 'telemetry_duration_ms' => 45000]);
 
         // 4. Admin approves incident -> triggers resumeHaltedBooking()
         $this->actingAs($admin, 'admin')

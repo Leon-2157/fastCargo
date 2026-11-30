@@ -94,9 +94,44 @@
     color: #e2e8f0;
 }
 
+.cockpit-map-canvas .fc-vehicle-map-popup {
+    z-index: 1;
+    max-block-size: calc(50% - 18px);
+}
+
+.cockpit-map-canvas .fc-vehicle-map-popup .maplibregl-popup-tip { flex-shrink: 0; }
+
+.cockpit-map-canvas .fc-vehicle-map-popup .maplibregl-popup-content {
+    display: flex;
+    flex-direction: column;
+    min-block-size: 0;
+}
+
+.cockpit-map-canvas .fc-vehicle-map-popup .fc-vehicle-popup {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
 .fc-vehicle-popup strong { color: #f8fafc; }
 .fc-vehicle-popup p { margin-block: 0.35rem; }
 .fc-vehicle-popup dl { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 1rem; margin-block: 0.6rem; }
 .fc-vehicle-popup dd { font-variant-numeric: tabular-nums; }
 .fc-vehicle-popup progress { width: 65%; accent-color: #38bdf8; }
 .fc-vehicle-popup a { display: flex; min-height: 44px; margin-top: 0.45rem; }
+
+
+.fc-departure-weather-marker {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 2px solid #f8fafc;
+    border-radius: 50%;
+    background-color: var(--forecast-color, #cbd5e1);
+    box-shadow: 0 2px 7px #020617a6;
+    cursor: pointer;
+}
+
+.fc-departure-weather-marker:focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 3px;
+}

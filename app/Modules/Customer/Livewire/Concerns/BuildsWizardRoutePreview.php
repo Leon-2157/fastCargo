@@ -24,10 +24,10 @@ trait BuildsWizardRoutePreview
 
         $points = [];
         if ($this->originLat !== null && $this->originLng !== null) {
-            $points[] = ['lat' => $this->originLat, 'lng' => $this->originLng, 'label' => 'Pickup Pin', 'color' => '#15803d', 'kind' => 'origin'];
+            $points[] = ['lat' => $this->originLat, 'lng' => $this->originLng, 'label' => __('Pickup Pin'), 'color' => '#15803d', 'kind' => 'origin'];
         }
         if ($this->destinationLat !== null && $this->destinationLng !== null) {
-            $points[] = ['lat' => $this->destinationLat, 'lng' => $this->destinationLng, 'label' => 'Delivery Pin', 'color' => '#b91c1c', 'kind' => 'dest'];
+            $points[] = ['lat' => $this->destinationLat, 'lng' => $this->destinationLng, 'label' => __('Delivery Pin'), 'color' => '#b91c1c', 'kind' => 'dest'];
         }
 
         $segments = [];

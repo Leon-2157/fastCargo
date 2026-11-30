@@ -37,18 +37,28 @@ class ReportExportController extends Controller
             'audit' => DB::table('adm_immutable_audit_trails')->count(),
         ];
 
+        $availableAuditActions = DB::table('adm_immutable_audit_trails')
+            ->select('action')
+            ->distinct()
+            ->orderBy('action')
+            ->pluck('action');
+
         return view('admin.reports.index', [
             'role' => 'admin',
             'counts' => $counts,
+            'availableAuditActions' => $availableAuditActions,
         ]);
     }
 
     public function exportPdf(Request $request, ReportPdfExporter $exporter): Response
     {
-        $request->validate([
-            'start_date' => ['nullable', 'date_format:Y-m-d'],
-            'end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:start_date'],
-        ]);
+        if ($request->query('preset') !== 'all') {
+            $request->validate([
+                'preset' => ['nullable', 'in:today,last_7_days,this_month,all'],
+                'start_date' => ['nullable', 'date_format:Y-m-d'],
+                'end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:start_date'],
+            ]);
+        }
         $range = $this->dateRangeResolver->resolve($request);
         $report = $exporter->download($range);
         $report->headers->set('Cache-Control', 'no-store');
@@ -66,6 +76,14 @@ class ReportExportController extends Controller
     public function export(Request $request, string $category): StreamedResponse
     {
         abort_unless(in_array($category, ['invoices', 'manifests', 'escrow', 'bookings', 'audit'], true), 404);
+
+        if ($request->query('preset') !== 'all') {
+            $request->validate([
+                'preset' => ['nullable', 'in:today,last_7_days,this_month,all'],
+                'start_date' => ['nullable', 'date_format:Y-m-d'],
+                'end_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:start_date'],
+            ]);
+        }
 
         $dateRange = $this->dateRangeResolver->resolve($request);
         $status = $request->query('status');

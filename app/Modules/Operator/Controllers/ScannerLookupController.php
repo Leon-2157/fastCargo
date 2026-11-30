@@ -7,25 +7,31 @@ use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsManifest;
 use App\Modules\Shared\Models\OpsShipmentLeg;
+use App\Modules\Shared\Services\ManifestCapacityService;
+use App\Modules\Shared\Services\ShipmentPickup;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 class ScannerLookupController extends Controller
 {
-    public function __construct(private readonly LegExecutionService $legExecution) {}
+    public function __construct(
+        private readonly LegExecutionService $legExecution,
+        private readonly ManifestCapacityService $capacity,
+    ) {}
 
-    public function lookup(Request $request): JsonResponse
+    public function lookup(Request $request, ShipmentPickup $pickup): JsonResponse
     {
         $profile = Auth::guard('operator')->user()?->operatorProfile;
-        if (! $profile || ! $profile->assigned_hub_id) {
-            return response()->json(['success' => false, 'message' => 'Operator hub profile missing.'], 403);
+        if (! $profile || ! filled($profile->country_code)) {
+            return response()->json(['success' => false, 'message' => __('Operator country profile missing.')], 403);
         }
 
         $rawCode = trim((string) $request->query('code', ''));
         if ($rawCode === '') {
-            return response()->json(['success' => false, 'message' => 'Waybill code is required.'], 422);
+            return response()->json(['success' => false, 'message' => __('Waybill code is required.')], 422);
         }
 
         // Extract tracking number when scanning a full /track/{tracking_number} QR URL.
@@ -37,73 +43,160 @@ class ScannerLookupController extends Controller
         }
         $code = strtoupper(trim($code));
 
-        $hubId = $profile->assigned_hub_id;
         $booking = OpsCargoBooking::with([
             'originHub',
             'destinationHub',
             'invoices',
+            'escrowLedger',
             'shipmentLegs.fromHub',
             'shipmentLegs.toHub',
         ])->where('tracking_number', $code)->first();
 
         if (! $booking) {
-            return response()->json(['success' => false, 'message' => "Waybill {$code} not found."], 404);
+            return response()->json(['success' => false, 'message' => __('Waybill :code not found.', ['code' => $code])], 404);
         }
 
-        $hubLegs = $booking->shipmentLegs->filter(
-            fn (OpsShipmentLeg $leg): bool => $leg->from_hub_id === $hubId || $leg->to_hub_id === $hubId || $leg->assigned_operator_id === $profile->id
-        )->values();
+        $countryCode = strtoupper((string) $profile->country_code);
+        $inCountryScope = OpsCargoBooking::query()
+            ->forOperatorCountry($profile)
+            ->whereKey($booking->id)
+            ->exists();
 
-        if ($hubLegs->isEmpty()) {
+        if (! $inCountryScope) {
             return response()->json([
                 'success' => false,
-                'message' => "Waybill {$code} has no active leg scoped to hub {$hubId}.",
+                'message' => __('Waybill :code is outside country scope :country.', ['code' => $code, 'country' => $countryCode]),
             ], 403);
         }
 
-        $activeLeg = $hubLegs->first(fn (OpsShipmentLeg $l): bool => $l->status !== OpsShipmentLeg::STATUS_COMPLETED) ?? $hubLegs->first();
+        $scopedLegs = $booking->shipmentLegs->filter(
+            fn (OpsShipmentLeg $leg): bool => strtoupper((string) ($leg->fromHub?->country_code ?? '')) === $countryCode
+                || strtoupper((string) ($leg->toHub?->country_code ?? '')) === $countryCode
+                || $leg->assigned_operator_id === $profile->id
+        )->values();
+
+        if ($scopedLegs->isEmpty()) {
+            $scopedLegs = $booking->shipmentLegs->values();
+        }
+
+        $activeLeg = $scopedLegs->first(fn (OpsShipmentLeg $l): bool => $l->status !== OpsShipmentLeg::STATUS_COMPLETED) ?? $scopedLegs->first();
         $isPaid = $booking->invoices->contains('payment_status', AdmInvoice::STATUS_PAID_SETTLED);
+        $isHalted = $booking->isExecutionHalted()
+            || (bool) $booking->escrowLedger?->isFrozenOrRefunded()
+            || $booking->shipmentLegs->contains('status', OpsShipmentLeg::STATUS_FAILED);
+        $blockedReason = null;
+        if ($isHalted) {
+            $blockedReason = __('Actions are locked because this consignment is completed, halted, or frozen (:status).', ['status' => $booking->cargo_status]);
+        } elseif (! $isPaid) {
+            $blockedReason = __('Actions are locked until customer payment reaches PAID SETTLED.');
+        }
+
         $actions = [];
 
-        if ($activeLeg) {
+        if ($isPaid && ! $isHalted && $booking->pickupState() === 'READY_FOR_PICKUP'
+            && $pickup->canInspect($booking, Auth::guard('operator')->user())) {
+            $actions[] = [
+                'key' => 'pickup',
+                'label' => __('pickup.title'),
+                'method' => 'GET',
+                'url' => route('operator.bookings.show', $booking->id, false),
+            ];
+        }
+
+        if ($activeLeg && $isPaid && ! $isHalted) {
             if (in_array($activeLeg->status, [OpsShipmentLeg::STATUS_IN_TRANSIT, OpsShipmentLeg::STATUS_ARRIVED_HUB], true) && $this->legExecution->canHandoverLeg($activeLeg, $profile)) {
                 if ($activeLeg->leg_type === OpsShipmentLeg::TYPE_LAST_MILE) {
                     $actions[] = [
                         'key' => 'epod',
-                        'label' => 'Sign e-POD',
+                        'label' => __('Sign e-POD'),
                         'method' => 'GET',
                         'url' => route('operator.epod.form', $booking->id, false),
                     ];
                 } else {
                     $actions[] = [
                         'key' => 'receive',
-                        'label' => 'Confirm Receive & Handover',
+                        'label' => __('Confirm Receive & Handover'),
                         'method' => 'POST',
                         'url' => route('operator.legs.handover', $activeLeg->id, false),
                     ];
+
+                    $nextLeg = $booking->shipmentLegs->first(
+                        fn (OpsShipmentLeg $item): bool => $item->sequence_order === ($activeLeg->sequence_order + 1)
+                    );
+                    if ($nextLeg && $this->legExecution->canDispatchLeg($nextLeg, $profile)) {
+                        $actions[] = [
+                            'key' => 'handover_dispatch',
+                            'label' => __('Confirm & Dispatch Leg #:seq', ['seq' => $nextLeg->sequence_order]),
+                            'method' => 'POST',
+                            'url' => route('operator.legs.handover-dispatch', $activeLeg->id, false),
+                        ];
+                    }
                 }
+            } elseif (
+                $activeLeg->leg_type === OpsShipmentLeg::TYPE_LAST_MILE
+                && in_array($activeLeg->status, [OpsShipmentLeg::STATUS_IN_TRANSIT, OpsShipmentLeg::STATUS_ARRIVED_HUB], true)
+                && $this->legExecution->canSignEpodForLeg($activeLeg, $profile)
+            ) {
+                $actions[] = [
+                    'key' => 'epod',
+                    'label' => __('Sign e-POD'),
+                    'method' => 'GET',
+                    'url' => route('operator.epod.form', $booking->id, false),
+                ];
             }
 
-            if ($isPaid && in_array($activeLeg->status, [OpsShipmentLeg::STATUS_PENDING, OpsShipmentLeg::STATUS_ASSIGNED], true) && $this->legExecution->canDispatchLeg($activeLeg, $profile)) {
+            $priorUnfinished = $booking->shipmentLegs
+                ->where('sequence_order', '<', $activeLeg->sequence_order)
+                ->contains(fn (OpsShipmentLeg $prev): bool => ! in_array($prev->status, [
+                    OpsShipmentLeg::STATUS_HANDED_OVER,
+                    OpsShipmentLeg::STATUS_COMPLETED,
+                ], true));
+
+            $canDispatchActive = in_array($activeLeg->status, [OpsShipmentLeg::STATUS_PENDING, OpsShipmentLeg::STATUS_ASSIGNED], true)
+                && ! $priorUnfinished
+                && $this->legExecution->canDispatchLeg($activeLeg, $profile);
+
+            if ($canDispatchActive && $booking->hasPickupOrLegacyProgress()) {
                 $actions[] = [
                     'key' => 'dispatch',
-                    'label' => 'Dispatch Leg #'.$activeLeg->sequence_order,
+                    'label' => __('Dispatch Leg #:seq', ['seq' => $activeLeg->sequence_order]),
                     'method' => 'POST',
                     'url' => route('operator.legs.dispatch', $activeLeg->id, false),
                 ];
             }
 
-            if ($activeLeg->manifest_id === null && in_array($activeLeg->status, [OpsShipmentLeg::STATUS_PENDING, OpsShipmentLeg::STATUS_ASSIGNED], true)) {
-                $matchingManifest = OpsManifest::forOperatorHub($profile)
+            if (
+                $activeLeg->manifest_id === null
+                && ! $activeLeg->isLocalDeliveryStep()
+                && $canDispatchActive
+                && $activeLeg->from_hub_id
+                && $activeLeg->to_hub_id
+            ) {
+                $isHazmat = in_array(strtoupper((string) $booking->cargo_type), ['HAZMAT', 'DANGEROUS_GOODS'], true);
+                $candidates = OpsManifest::forOperatorCountry($profile)
                     ->where('origin_port_id', $activeLeg->from_hub_id)
                     ->where('destination_port_id', $activeLeg->to_hub_id)
-                    ->where('status', OpsManifest::STATUS_PREPARING)
-                    ->first();
+                    ->whereIn('status', OpsManifest::LOADING_STATUSES)
+                    ->where(fn ($q) => $q->whereNull('cut_off_at')->orWhere('cut_off_at', '>', now()))
+                    ->when($activeLeg->transport_mode, fn ($q, $mode) => $q->where(fn ($mq) => $mq->whereNull('transport_mode')->orWhere('transport_mode', $mode)))
+                    ->when($isHazmat, fn ($q) => $q->where('segregation_type', 'HAZMAT_CERTIFIED'))
+                    ->orderBy('departure_eta')
+                    ->get();
+
+                $matchingManifest = $candidates->first(function (OpsManifest $candidate) use ($booking, $activeLeg): bool {
+                    try {
+                        $this->capacity->assertLoadable($candidate, $booking, $activeLeg);
+
+                        return true;
+                    } catch (ValidationException) {
+                        return false;
+                    }
+                });
 
                 if ($matchingManifest) {
                     $actions[] = [
                         'key' => 'assign_manifest',
-                        'label' => "Assign to {$matchingManifest->manifest_number}",
+                        'label' => __('Assign to :manifest', ['manifest' => $matchingManifest->manifest_number]),
                         'method' => 'POST',
                         'url' => route('operator.legs.bulk-action', [], false),
                         'payload' => [
@@ -127,6 +220,7 @@ class ScannerLookupController extends Controller
                 'corridor' => ($booking->origin_hub_id ?? '-').' -> '.($booking->destination_hub_id ?? '-'),
                 'detail_url' => route('operator.bookings.show', $booking->id, false),
                 'is_paid' => $isPaid,
+                'is_halted' => $isHalted,
             ],
             'active_leg' => $activeLeg ? [
                 'id' => $activeLeg->id,
@@ -136,6 +230,7 @@ class ScannerLookupController extends Controller
                 'status' => $activeLeg->status,
                 'segment' => ($activeLeg->from_hub_id ?? 'PIN').' -> '.($activeLeg->to_hub_id ?? 'PIN'),
             ] : null,
+            'blocked_reason' => $blockedReason,
             'actions' => $actions,
         ]);
     }

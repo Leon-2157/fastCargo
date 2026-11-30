@@ -24,7 +24,7 @@ type Manager struct {
 
 func NewManager(cfg *config.Config, s *store.Store) *Manager {
 	staticQR := s.GetQRISStaticPayload()
-	if staticQR == "" {
+	if staticQR == "" || cfg.EnvironmentManaged() {
 		staticQR = cfg.QRISStaticPayload
 	}
 	dq := directqris.NewEngine(staticQR)
@@ -35,7 +35,7 @@ func NewManager(cfg *config.Config, s *store.Store) *Manager {
 	}
 
 	sharedSecret := s.GetSharedSecret()
-	if sharedSecret == "" {
+	if sharedSecret == "" || cfg.EnvironmentManaged() {
 		sharedSecret = cfg.SharedSecret
 	}
 	disp := NewWebhookDispatcher(cfg.WebhookURL, sharedSecret)
@@ -47,6 +47,10 @@ func NewManager(cfg *config.Config, s *store.Store) *Manager {
 		dispatcher: disp,
 		stopChan:   make(chan struct{}),
 	}
+}
+
+func (m *Manager) EnvironmentManaged() bool {
+	return m.cfg.EnvironmentManaged()
 }
 
 func (m *Manager) Store() *store.Store {
@@ -143,6 +147,18 @@ func (m *Manager) SettleTransaction(ctx context.Context, ref string, rawDetails 
 	}
 
 	now := time.Now()
+	if tx.Status == core.StatusExpired || (!tx.ExpiresAt.IsZero() && !now.Before(tx.ExpiresAt)) {
+		if tx.RawDetails == nil {
+			tx.RawDetails = make(map[string]any)
+		}
+		tx.RawDetails["reconciliation_required_at"] = now.UTC().Format(time.RFC3339)
+		tx.Status = core.StatusExpired
+		if err := m.store.RecordTransaction(tx); err != nil {
+			return err
+		}
+		return core.NewAppErrorf(core.CodeInvalidRequest, "QRIS %s has expired. Manual reconciliation is required.", ref)
+	}
+
 	tx.Status = core.StatusSettlement
 	tx.SettledAt = &now
 	if rawDetails != nil {

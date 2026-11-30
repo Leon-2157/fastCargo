@@ -1,0 +1,222 @@
+/* Executive Maritime Hybrid theme tokens & surface resets (Customer Portal only). */
+
+html:has(> body[data-portal-role="customer"]) {
+    color-scheme: light;
+    background-color: #F4F7FB;
+}
+
+[data-portal-role="customer"] {
+    color-scheme: light;
+    --color-canvas: #F4F7FB;
+    --color-surface-0: #FFFFFF;
+    --color-surface-1: #FFFFFF;
+    --color-surface-2: #F8FAFC;
+    --color-surface-3: #EDF2F8;
+    --color-plasma-cyan: #1D4ED8;
+    --color-cyan-glow: #1D4ED8;
+    --color-cyan-deep: #1E40AF;
+    --color-emerald-glow: #047857;
+    --color-emerald-deep: #065F46;
+    --color-indigo-glow: #4338CA;
+    --color-indigo-deep: #3730A3;
+    --color-amber-glow: #B45309;
+    --color-amber-deep: #92400E;
+    --color-crimson-glow: #BE123C;
+    --color-crimson-deep: #9F1239;
+    --color-ink-primary: #0F172A;
+    --color-ink-secondary: #334155;
+    --color-ink-muted: #475569;
+    --color-border-hairline: #DCE5F0;
+    --color-border-strong: #93B4DC;
+    --color-border-subtle: #E2E8F0;
+    --shadow-hud: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --shadow-glow-cyan: 0 4px 12px -2px rgba(29, 78, 216, 0.14);
+    --shadow-glass-rim: none;
+
+    --fc-canvas: #F4F7FB;
+    --fc-surface-0: #FFFFFF;
+    --fc-surface-1: #FFFFFF;
+    --fc-surface-2: #F8FAFC;
+    --fc-plasma-cyan: #1D4ED8;
+    --fc-accent: #1D4ED8;
+    --fc-accent-strong: #1E40AF;
+    --fc-emerald: #047857;
+    --fc-indigo: #4338CA;
+    --fc-amber: #B45309;
+    --fc-crimson: #BE123C;
+    --fc-border: #DCE5F0;
+    --fc-border-strong: #93B4DC;
+    --fc-text: #0F172A;
+    --fc-text-secondary: #334155;
+    --fc-text-muted: #475569;
+
+    --fc-customer-topbar: #0F294A;
+    --fc-customer-topbar-deep: #0B203B;
+    --fc-customer-shadow-lifted: 0 12px 28px -8px rgba(15, 41, 74, 0.16), 0 4px 10px -4px rgba(15, 41, 74, 0.08);
+    --fc-customer-shadow-cta: 0 2px 6px rgba(15, 41, 74, 0.16);
+    background-color: #F4F7FB;
+    color: #0F172A;
+}
+
+[data-portal-role="customer"],
+[data-portal-role="customer"] * {
+    scrollbar-width: thin;
+    scrollbar-color: #CBD5E1 #F4F7FB;
+}
+
+[data-portal-role="customer"]::-webkit-scrollbar,
+[data-portal-role="customer"] *::-webkit-scrollbar { width: 7px; height: 7px; }
+[data-portal-role="customer"]::-webkit-scrollbar-track,
+[data-portal-role="customer"] *::-webkit-scrollbar-track { background: #F4F7FB; }
+[data-portal-role="customer"]::-webkit-scrollbar-thumb,
+[data-portal-role="customer"] *::-webkit-scrollbar-thumb {
+    background: #CBD5E1;
+    border-radius: 9999px;
+    border: 1px solid #F4F7FB;
+}
+[data-portal-role="customer"]::-webkit-scrollbar-thumb:hover,
+[data-portal-role="customer"] *::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+[data-portal-role="customer"] ::selection { background-color: rgba(29, 78, 216, 0.16); color: #0F172A; }
+[data-portal-role="customer"] :focus-visible { outline: 2px solid #1D4ED8; outline-offset: 2px; }
+[data-portal-role="customer"] [data-customer-topnav] :focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
+[data-portal-role="customer"] [data-customer-topnav] .outline-cyan-glow { outline-color: #FFFFFF; }
+
+@layer components {
+    /* Strip sci-fi ornaments, corner brackets, scanlines, and decorative pulses. */
+    [data-portal-role="customer"] .fc-corner-tl,
+    [data-portal-role="customer"] .fc-corner-tr,
+    [data-portal-role="customer"] .fc-corner-bl,
+    [data-portal-role="customer"] .fc-corner-br,
+    [data-portal-role="customer"] .fc-spacex-frame::before,
+    [data-portal-role="customer"] .fc-scanline-hud::after { display: none; }
+
+    [data-portal-role="customer"] .fc-orbital-grid,
+    [data-portal-role="customer"] .fc-radar-mesh { background-image: none; background-color: transparent; }
+
+    [data-portal-role="customer"] .ais-live-dot,
+    [data-portal-role="customer"] .fc-beacon { animation: none; }
+
+    /* Crisp white card surfaces with a single #DCE5F0 elevation border. */
+    [data-portal-role="customer"] .fc-glass-panel,
+    [data-portal-role="customer"] .fc-floating-hud {
+        background: #FFFFFF;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        border: 1px solid #DCE5F0;
+        border-radius: 0.75rem;
+        box-shadow: none;
+        color: #0F172A;
+    }
+
+    [data-portal-role="customer"] .fc-surface-elevated {
+        background: #F8FAFC;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        border: 1px solid #E2E8F0;
+        border-radius: 0.75rem;
+        box-shadow: none;
+        color: #0F172A;
+    }
+
+    [data-portal-role="customer"] .fc-micro-label {
+        color: #475569;
+        font-size: 0.6875rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+    }
+
+    [data-portal-role="customer"] .merchant-meta-item {
+        background: #F8FAFC;
+        border: 1px solid #E2E8F0;
+        color: #0F172A;
+    }
+
+    [data-portal-role="customer"] .fc-qris-frame,
+    [data-portal-role="customer"] #qris-preview-frame {
+        background: #FFFFFF;
+        border: 1px solid #DCE5F0;
+        box-shadow: none;
+    }
+
+    [data-portal-role="customer"] .fc-qris-dropzone,
+    [data-portal-role="customer"] #qris-dropzone {
+        background: #F8FAFC;
+        border: 1.5px dashed #7E90A6;
+        backdrop-filter: none;
+        color: #334155;
+    }
+
+    [data-portal-role="customer"] .fc-qris-dropzone:hover,
+    [data-portal-role="customer"] #qris-dropzone:hover,
+    [data-portal-role="customer"] .fc-qris-dropzone.is-dragover,
+    [data-portal-role="customer"] #qris-dropzone.is-dragover {
+        border-color: #1D4ED8;
+        background: #EFF6FF;
+        box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.14);
+    }
+
+    [data-portal-role="customer"] .cockpit-legend-item { color: #334155; }
+
+    /* Map controls & popups inside @layer components so !important beats globe-hud.css (CSS Cascade L5). */
+    [data-portal-role="customer"] .fc-globe-canvas,
+    [data-portal-role="customer"] .cockpit-map-canvas { background-color: #E2E8F0; }
+
+    [data-portal-role="customer"] .maplibregl-ctrl-group {
+        background: #FFFFFF !important;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        border: 1px solid #CBD5E1 !important;
+        border-radius: 0.5rem !important;
+        box-shadow: var(--fc-customer-shadow-lifted) !important;
+    }
+
+    [data-portal-role="customer"] .maplibregl-ctrl-group button {
+        color: #0F172A !important;
+        border-bottom-color: #E2E8F0 !important;
+    }
+
+    [data-portal-role="customer"] .maplibregl-ctrl-group button:hover { background-color: #EFF6FF !important; }
+    [data-portal-role="customer"] .maplibregl-ctrl-icon { filter: none !important; }
+    [data-portal-role="customer"] .maplibregl-ctrl-group .fc-map-reset,
+    [data-portal-role="customer"] .fc-map-toolbar .fc-map-action { color: #0F172A !important; }
+    [data-portal-role="customer"] .fc-globe-canvas .maplibregl-ctrl button:focus-visible,
+    [data-portal-role="customer"] .cockpit-map-canvas .maplibregl-ctrl button:focus-visible { outline: 2px solid #1D4ED8; outline-offset: 2px; }
+    [data-portal-role="customer"] .maplibregl-ctrl-attrib { background: rgba(255, 255, 255, 0.92) !important; color: #475569 !important; }
+    [data-portal-role="customer"] .maplibregl-ctrl-attrib a { color: #1D4ED8 !important; }
+
+    [data-portal-role="customer"] .maplibregl-popup-content {
+        background: #0F294A !important;
+        backdrop-filter: none;
+        border: 1px solid rgba(255, 255, 255, 0.16) !important;
+        border-radius: 0.75rem !important;
+        color: #FFFFFF !important;
+        box-shadow: var(--fc-customer-shadow-lifted) !important;
+    }
+
+    [data-portal-role="customer"] .maplibregl-popup-anchor-bottom .maplibregl-popup-tip { border-top-color: #0F294A !important; }
+    [data-portal-role="customer"] .maplibregl-popup-anchor-top .maplibregl-popup-tip { border-bottom-color: #0F294A !important; }
+    [data-portal-role="customer"] .maplibregl-popup-close-button { color: #CBD5E1 !important; }
+}
+
+[data-portal-role="customer"] .fc-geocoder-option { background: #FFFFFF; color: #0F172A; }
+[data-portal-role="customer"] .fc-geocoder-option + .fc-geocoder-option { border-top: 1px solid #E2E8F0; }
+[data-portal-role="customer"] .fc-geocoder-option:hover,
+[data-portal-role="customer"] .fc-geocoder-option[aria-selected="true"] { background: #EFF6FF; color: #1E40AF; }
+
+/* Onboarding tour, card/modal footers & dark-hex utility guardrails. */
+[data-portal-role="customer"] #onboardingTour {
+    background: #FFFFFF;
+    border: 1px solid #DCE5F0;
+    color: #0F172A;
+    box-shadow: var(--fc-customer-shadow-lifted);
+}
+
+[data-portal-role="customer"] .fc-glass-panel > footer,
+[data-portal-role="customer"] .fc-modal-panel > footer {
+    background-color: #F8FAFC;
+    border-top-color: #E2E8F0;
+}
+
+[data-portal-role="customer"] .text-\[\#FDA4AF\] { color: #BE123C; }
+[data-portal-role="customer"] .text-\[\#7DD3FC\] { color: #1D4ED8; }

@@ -7,11 +7,11 @@
 <div id="aiSectionPrimaryLlm" class="space-y-4 min-w-0 {{ $isPrimaryRest ? '' : 'd-none' }}">
     <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-cyan-glow">
         <i class="fas fa-microchip" aria-hidden="true"></i>
-        <span>Primary REST LLM</span>
+        <span>{{ __('Primary REST LLM') }}</span>
     </div>
 
     <div class="min-w-0">
-        <label class="fc-label" for="rest_llm_api_key">Primary REST LLM API Key</label>
+        <label class="fc-label" for="rest_llm_api_key">{{ __('Primary REST LLM API Key') }}</label>
         <input
             id="rest_llm_api_key"
             type="password"
@@ -19,12 +19,12 @@
             value="{{ old('rest_llm_api_key', $aiConfig['rest_llm_api_key'] ?? $aiConfig['gemini_api_key']) }}"
             class="fc-input min-h-[44px] font-mono ai-dirty-tracker"
             autocomplete="new-password"
-            placeholder="Enter Primary REST LLM API key"
+            placeholder="{{ __('Enter Primary REST LLM API key') }}"
         >
     </div>
 
     <div class="min-w-0">
-        <label class="fc-label" for="dropdownPrimaryModelBtn">Model Identifier</label>
+        <label class="fc-label" for="dropdownPrimaryModelBtn">{{ __('Model Identifier') }}</label>
         <input type="hidden" id="rest_llm_model" name="rest_llm_model" value="{{ $selectedPrimaryModel }}" class="ai-dirty-tracker">
 
         <div class="flex flex-col sm:flex-row gap-2 min-w-0">
@@ -39,13 +39,13 @@
                     aria-haspopup="listbox"
                 >
                     <span id="rest_llm_model_label" class="truncate font-mono text-xs text-ink-primary">
-                        {{ $selectedPrimaryModel ?: 'Select Primary Model' }}
+                        {{ $selectedPrimaryModel ?: __('Select Primary Model') }}
                     </span>
                     <x-icon name="chevron-down" :size="15" class="text-ink-muted shrink-0" />
                 </button>
 
                 <ul
-                    class="dropdown-menu absolute left-0 top-full mt-1.5 z-40 w-full max-h-[260px] overflow-y-auto rounded-xl border border-border-strong bg-surface-0/95 backdrop-blur-xl p-1.5 shadow-hud space-y-1"
+                    class="dropdown-menu absolute left-0 top-full mt-1.5 z-40 w-full max-h-[260px] overflow-y-auto rounded-xl border border-sky-400/25 bg-[#0B1222] p-1.5 shadow-2xl space-y-1 adm-thin-scroll"
                     id="dropdownPrimaryModelList"
                     aria-labelledby="dropdownPrimaryModelBtn"
                 >
@@ -61,19 +61,8 @@
                                 data-output="2048"
                                 data-max="8192"
                             >
-                                <span class="truncate">{{ $selectedPrimaryModel }} (Active)</span>
+                                <span class="truncate">{{ __(':model (Active)', ['model' => $selectedPrimaryModel]) }}</span>
                             </a>
-                            <button
-                                type="button"
-                                class="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-[#FDA4AF] hover:bg-crimson-glow/15 hover:text-white transition btn-delete-ai-model"
-                                data-action="delete-model"
-                                data-engine="native_rest_llm"
-                                data-model="{{ $selectedPrimaryModel }}"
-                                title="Remove model {{ $selectedPrimaryModel }}"
-                                aria-label="Remove model {{ $selectedPrimaryModel }}"
-                            >
-                                <i class="fas fa-trash-alt" aria-hidden="true"></i>
-                            </button>
                         </li>
                     @endif
                     @foreach ($primaryModels as $m)
@@ -97,8 +86,8 @@
                                 data-action="delete-model"
                                 data-engine="native_rest_llm"
                                 data-model="{{ $m['model'] }}"
-                                title="Remove model {{ $m['model'] }}"
-                                aria-label="Remove model {{ $m['model'] }}"
+                                title="{{ __('Remove model :model', ['model' => $m['model']]) }}"
+                                aria-label="{{ __('Remove model :model', ['model' => $m['model']]) }}"
                             >
                                 <i class="fas fa-trash-alt" aria-hidden="true"></i>
                             </button>
@@ -109,7 +98,7 @@
 
             <button type="button" class="fc-btn fc-btn-ghost min-h-[44px] shrink-0 text-cyan-glow border-cyan-glow/35 hover:border-cyan-glow" id="btnAddPrimaryModel">
                 <i class="fas fa-plus" aria-hidden="true"></i>
-                <span>Add Model</span>
+                <span>{{ __('Add Model') }}</span>
             </button>
         </div>
 

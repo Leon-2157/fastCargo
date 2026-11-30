@@ -26,6 +26,6 @@ class CustomerPrivacyController
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('customer.login')->with('status', 'Your account has been closed.');
+        return redirect()->route('customer.login')->with('status', __('Your account has been closed.'));
     }
 }

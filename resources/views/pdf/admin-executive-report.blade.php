@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
   <meta charset="utf-8">
-  <title>FastCargo Executive Summary</title>
+  <title>{{ __('FastCargo Executive Summary') }}</title>
   <style>
     body { color: #12243c; font: 11px DejaVu Sans, sans-serif; }
     h1 { border-bottom: 2px solid #137082; padding-bottom: 10px; }
@@ -14,47 +14,47 @@
   </style>
 </head>
 <body>
-  <h1>FastCargo Executive Summary</h1>
-  <p>{{ $range['start']?->format('d M Y') ?? 'Earliest record' }} to {{ $range['end']?->format('d M Y') ?? 'Latest record' }}</p>
+  <h1>{{ __('FastCargo Executive Summary') }}</h1>
+  <p>{{ $range['start']?->format('d M Y') ?? __('Earliest record') }} {{ __('to') }} {{ $range['end']?->format('d M Y') ?? __('Latest record') }}</p>
 
-  <h2>Escrow</h2>
+  <h2>{{ __('Escrow') }}</h2>
   <table>
-    <thead><tr><th>Status</th><th>Ledgers</th><th>Paid (IDR)</th></tr></thead>
+    <thead><tr><th>{{ __('Status') }}</th><th>{{ __('Ledgers') }}</th><th>{{ __('Paid (IDR)') }}</th></tr></thead>
     @forelse ($escrow as $row)
-      <tr><td>{{ str_replace('_', ' ', $row->escrow_status) }}</td><td>{{ $row->total }}</td><td>{{ number_format((float) $row->paid, 2) }}</td></tr>
+      <tr><td>{{ __(str_replace('_', ' ', $row->escrow_status)) }}</td><td>{{ $row->total }}</td><td>{{ number_format((float) $row->paid, 2) }}</td></tr>
     @empty
-      <tr><td colspan="3">No escrow records in this period.</td></tr>
+      <tr><td colspan="3">{{ __('No escrow records in this period.') }}</td></tr>
     @endforelse
   </table>
 
-  <h2>ASEAN Corridor Volume</h2>
+  <h2>{{ __('World Corridor Volume') }}</h2>
   <table>
-    <thead><tr><th>Origin</th><th>Destination</th><th>Bookings</th></tr></thead>
+    <thead><tr><th>{{ __('Origin') }}</th><th>{{ __('Destination') }}</th><th>{{ __('Bookings') }}</th></tr></thead>
     @forelse ($corridors as $row)
       <tr><td>{{ $row->origin_country }}</td><td>{{ $row->destination_country }}</td><td>{{ $row->bookings }}</td></tr>
     @empty
-      <tr><td colspan="3">No corridor bookings in this period.</td></tr>
+      <tr><td colspan="3">{{ __('No corridor bookings in this period.') }}</td></tr>
     @endforelse
   </table>
 
-  <h2>Hub SLA Performance</h2>
+  <h2>{{ __('Hub SLA Performance') }}</h2>
   <table>
-    <thead><tr><th>Hub</th><th>Monitored Legs</th><th>Breaches</th></tr></thead>
+    <thead><tr><th>{{ __('Hub') }}</th><th>{{ __('Monitored Legs') }}</th><th>{{ __('Breaches') }}</th></tr></thead>
     @forelse ($sla as $row)
       <tr><td>{{ $row->hub }}</td><td>{{ $row->tracked }}</td><td>{{ $row->breached }}</td></tr>
     @empty
-      <tr><td colspan="3">No monitored legs in this period.</td></tr>
+      <tr><td colspan="3">{{ __('No monitored legs in this period.') }}</td></tr>
     @endforelse
   </table>
 
-  <h2>Incidents &amp; Refunds</h2>
-  <p>Total refunded in this period: IDR {{ number_format((float) $refunds, 2) }}</p>
+  <h2>{{ __('Incidents & Refunds') }}</h2>
+  <p>{{ __('Total refunded in this period:') }} IDR {{ number_format((float) $refunds, 2) }}</p>
   <table>
-    <thead><tr><th>Status</th><th>Incidents</th></tr></thead>
+    <thead><tr><th>{{ __('Status') }}</th><th>{{ __('Incidents') }}</th></tr></thead>
     @forelse ($incidents as $row)
-      <tr><td>{{ str_replace('_', ' ', $row->approval_status) }}</td><td>{{ $row->total }}</td></tr>
+      <tr><td>{{ __(str_replace('_', ' ', $row->approval_status)) }}</td><td>{{ $row->total }}</td></tr>
     @empty
-      <tr><td colspan="2">No incidents in this period.</td></tr>
+      <tr><td colspan="2">{{ __('No incidents in this period.') }}</td></tr>
     @endforelse
   </table>
 </body>

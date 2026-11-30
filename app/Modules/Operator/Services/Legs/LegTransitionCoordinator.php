@@ -11,11 +11,12 @@ use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\OpsTrackingEvent;
 use App\Modules\Shared\Services\EscrowSettlementService;
 use App\Modules\Shared\Services\LiveTelemetryCacheService;
+use App\Modules\Shared\Services\Maps\BaseMapBuilder;
 use App\Modules\Shared\Services\Maps\RouteGeometryService;
+use App\Modules\Shared\Services\TelemetryDurationCalculator;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Testing\Fakes\QueueFake;
+use Illuminate\Validation\ValidationException;
 
 class LegTransitionCoordinator
 {
@@ -27,9 +28,16 @@ class LegTransitionCoordinator
         ?OpsOperatorProfile $actor,
         string $verb
     ): OpsShipmentLeg {
+        if (! $booking->hasPickupOrLegacyProgress()) {
+            throw ValidationException::withMessages(['pickup' => __('pickup.handover_required')]);
+        }
+
         $now = now();
         $mode = strtoupper((string) ($leg->transport_mode ?: OpsShipmentLeg::MODE_SEA));
-        $durationMs = (int) config("telemetry.mode_duration_ms.{$mode}", 10000);
+        if (! $leg->relationLoaded('cargoBooking') && $leg->cargo_booking_id === $booking->id) {
+            $leg->setRelation('cargoBooking', $booking);
+        }
+        $durationMs = $this->resolveDuration($leg, (string) $leg->transport_mode);
         $slaHours = match ($mode) {
             OpsShipmentLeg::MODE_AIR => 24,
             OpsShipmentLeg::MODE_TRUCK => 48,
@@ -39,25 +47,41 @@ class LegTransitionCoordinator
         $leg->update([
             'status' => OpsShipmentLeg::STATUS_IN_TRANSIT,
             'departed_at' => $leg->departed_at ?? $now,
-            'telemetry_started_at' => $now,
+            'telemetry_started_at' => $durationMs !== null ? $now : null,
             'telemetry_duration_ms' => $durationMs,
             'sla_due_at' => $leg->sla_due_at ?? $now->copy()->addHours($slaHours),
             'assigned_operator_id' => $leg->assigned_operator_id ?: $actor?->id,
             'customs_cleared_at' => $leg->customs_type === 'EXPORT' ? ($leg->customs_cleared_at ?? $now) : $leg->customs_cleared_at,
         ]);
 
-        $nextBookingStatus = $this->resolveBookingStatusForLeg($leg);
+        $nextBookingStatus = $this->resolveBookingStatusForLeg($leg, $booking);
         $booking->update(['cargo_status' => $nextBookingStatus]);
 
-        $this->recordTrackingEvent(
-            $booking,
-            "Leg #{$leg->sequence_order} ({$leg->leg_type} / {$leg->transport_mode}) {$verb} from ".($leg->fromHub?->name ?? $leg->from_hub_id),
-            $nextBookingStatus,
-            (float) ($leg->fromHub?->latitude ?? $booking->origin_lat ?? -6.1050),
-            (float) ($leg->fromHub?->longitude ?? $booking->origin_lng ?? 106.8847),
-            $actor?->id,
-            $now
-        );
+        $isFirstMile = $leg->leg_type === OpsShipmentLeg::TYPE_FIRST_MILE;
+        $hub = $isFirstMile ? null : $leg->fromHub;
+        $departLabel = $isFirstMile ? 'Origin Pickup' : ($hub?->name ?? $leg->from_hub_id);
+        $system = $verb === 'auto-dispatched' || $actor === null;
+        $location = $system ? [] : OpsTrackingEvent::hubLocation($hub);
+        if ($isFirstMile && $booking->origin_lat !== null && $booking->origin_lng !== null) {
+            $location = [
+                'location_source' => 'declared_origin',
+                'location_name' => __('tracking.planned_origin'),
+                'latitude' => $booking->origin_lat,
+                'longitude' => $booking->origin_lng,
+            ];
+        }
+
+        $booking->trackingEvents()->create([
+            'event_type' => 'leg_dispatched',
+            'event_name' => "Leg #{$leg->sequence_order} ({$leg->leg_type} / {$leg->transport_mode}) {$verb} from {$departLabel}",
+            'current_status' => $nextBookingStatus,
+            'source' => $system ? 'system' : 'operator',
+            'actor_role' => $system ? 'system' : 'operator',
+            'actor_user_id' => $system ? null : $actor->user_id,
+            'operator_id' => $system ? null : $actor->id,
+            'event_timestamp' => $now,
+            ...$location,
+        ]);
 
         $this->escrowService->syncFromLegProgress($booking, $leg->fresh());
 
@@ -80,35 +104,27 @@ class LegTransitionCoordinator
         ]);
     }
 
-    public function resolveBookingStatusForLeg(OpsShipmentLeg $leg): string
+    public function resolveBookingStatusForLeg(OpsShipmentLeg $leg, ?OpsCargoBooking $booking = null): string
     {
         return match ($leg->leg_type) {
-            OpsShipmentLeg::TYPE_FIRST_MILE => OpsCargoBooking::STATUS_BOOKED,
+            OpsShipmentLeg::TYPE_FIRST_MILE => ($booking ?? $leg->cargoBooking)?->actual_pickup_at
+                ? OpsCargoBooking::STATUS_PICKED_UP : OpsCargoBooking::STATUS_BOOKED,
             OpsShipmentLeg::TYPE_INTERNATIONAL_LINEHAUL => OpsCargoBooking::STATUS_SAILING,
             OpsShipmentLeg::TYPE_LAST_MILE => 'OUT_FOR_DELIVERY',
             default => OpsCargoBooking::STATUS_IN_TRANSIT,
         };
     }
 
-    public function queueStep(string $legId, int $step, int $totalSteps, bool $delayed, int $delayMs = 1000): void
+    public function broadcastInitialTelemetry(OpsShipmentLeg $leg, OpsCargoBooking $booking): void
     {
-        // Avoid synchronous 30+ step cascades in non-faked unit/feature tests while preserving QueueFake & Redis behavior.
-        $isFakeQueue = Queue::getFacadeRoot() instanceof QueueFake;
-        if (config('queue.default') === 'sync' && ! $isFakeQueue) {
+        $endpoints = DispatchLegTelemetryJob::resolveLegEndpoints($leg);
+        $durationMs = (int) $leg->telemetry_duration_ms;
+        if (! $leg->telemetry_started_at || $durationMs <= 0 || $endpoints === null) {
             return;
         }
 
-        $pending = DispatchLegTelemetryJob::dispatch($legId, $step, $totalSteps);
-        if ($delayed) {
-            $pending->delay(now()->addMilliseconds(max(250, $delayMs)));
-        }
-    }
-
-    public function broadcastInitialTelemetry(OpsShipmentLeg $leg, OpsCargoBooking $booking, int $totalSteps): void
-    {
-        $mode = strtoupper((string) ($leg->transport_mode ?: OpsShipmentLeg::MODE_SEA));
-        $durationMs = (int) ($leg->telemetry_duration_ms ?: config("telemetry.mode_duration_ms.{$mode}", 10000));
-        [$sLat, $sLng, $eLat, $eLng] = DispatchLegTelemetryJob::resolveLegEndpoints($leg);
+        $mode = (string) $leg->transport_mode;
+        [$sLat, $sLng, $eLat, $eLng] = $endpoints;
         $segment = app(RouteGeometryService::class)->resolveSegment($mode, $sLat, $sLng, $eLat, $eLng);
         $geometry = $segment['coordinates'] ?? [[$sLng, $sLat], [$eLng, $eLat]];
         $speed = match ($mode) {
@@ -116,16 +132,17 @@ class LegTransitionCoordinator
             OpsShipmentLeg::MODE_SEA => 18.5,
             default => 42.0,
         };
-        $startedAtIso = ($leg->telemetry_started_at ?? now())->toIso8601String();
+        $startedAtIso = $leg->telemetry_started_at->toIso8601String();
         $carrierName = $leg->manifest?->vessel_or_vehicle_name ?? "FastCargo {$mode}";
         $corridor = ($leg->from_hub_id ?? 'PIN').' -> '.($leg->to_hub_id ?? 'PIN');
         $isLocal = $leg->isLocalDeliveryStep();
-        $maskedLat = (float) ($leg->fromHub?->latitude ?? $leg->toHub?->latitude ?? $sLat);
-        $maskedLng = (float) ($leg->fromHub?->longitude ?? $leg->toHub?->longitude ?? $sLng);
+        $maskedLat = $leg->fromHub?->latitude ?? $leg->toHub?->latitude;
+        $maskedLng = $leg->fromHub?->longitude ?? $leg->toHub?->longitude;
 
         app(LiveTelemetryCacheService::class)->recordLegStep($leg, [
             'cargo_booking_id' => $leg->cargo_booking_id,
             'tracking_number' => $booking->tracking_number,
+            'position_source' => 'simulation',
             'leg_id' => $leg->id,
             'sequence_order' => $leg->sequence_order,
             'leg_type' => $leg->leg_type,
@@ -144,7 +161,7 @@ class LegTransitionCoordinator
             'duration_ms' => $durationMs,
             'fraction' => 0.0,
             'step' => 0,
-            'total_steps' => $totalSteps,
+            'total_steps' => 1,
             'status' => OpsShipmentLeg::STATUS_IN_TRANSIT,
             'recorded_at' => now()->toIso8601String(),
         ]);
@@ -159,8 +176,18 @@ class LegTransitionCoordinator
                 'heading_degrees' => 0.0,
                 'recorded_at' => now(),
             ]);
+            $booking->loadMissing('shipmentLegs');
+            $legsSummary = $booking->shipmentLegs->sortBy('sequence_order')->map(fn (OpsShipmentLeg $item): array => [
+                'id' => $item->id,
+                'sequence_order' => $item->sequence_order,
+                'status' => $item->status,
+            ])->values()->all();
+
             broadcast(new FleetLocationUpdated($telemetry, [
                 'cargo_booking_id' => $leg->cargo_booking_id,
+                'tracking_number' => $booking->tracking_number,
+                'position_source' => 'simulation',
+                'cargo_status' => $booking->cargo_status,
                 'leg_id' => $leg->id,
                 'leg_type' => $leg->leg_type,
                 'transport_mode' => $mode,
@@ -174,31 +201,12 @@ class LegTransitionCoordinator
                 'heading_degrees' => 0.0,
                 'speed_knots' => $speed,
                 'step' => 0,
-                'total_steps' => $totalSteps,
+                'total_steps' => 1,
+                'legs' => $legsSummary,
             ]));
         } catch (\Throwable $e) {
             Log::debug('Initial telemetry socket broadcast skipped', ['error' => $e->getMessage()]);
         }
-    }
-
-    public function recordTrackingEvent(
-        OpsCargoBooking $booking,
-        string $eventName,
-        string $status,
-        float $lat,
-        float $lng,
-        ?string $operatorId,
-        ?CarbonInterface $timestamp = null
-    ): void {
-        OpsTrackingEvent::create([
-            'cargo_booking_id' => $booking->id,
-            'event_name' => $eventName,
-            'current_status' => $status,
-            'latitude' => $lat,
-            'longitude' => $lng,
-            'operator_id' => $operatorId,
-            'event_timestamp' => $timestamp ?? now(),
-        ]);
     }
 
     /**
@@ -216,5 +224,23 @@ class LegTransitionCoordinator
                 ? (float) $booking->destination_lng
                 : (float) ($leg->toHub?->longitude ?? $booking->destination_lng ?? 106.8847),
         ];
+    }
+
+    private function resolveDuration(OpsShipmentLeg $leg, string $mode): ?int
+    {
+        $leg->loadMissing(['cargoBooking', 'fromHub', 'toHub']);
+        $endpoints = DispatchLegTelemetryJob::resolveLegEndpoints($leg);
+        if ($endpoints === null) {
+            return null;
+        }
+
+        $distanceKm = (float) $leg->distance_km;
+        if ($distanceKm === 0.0) {
+            [$sLat, $sLng, $eLat, $eLng] = $endpoints;
+            $segment = app(RouteGeometryService::class)->resolveSegment($mode, $sLat, $sLng, $eLat, $eLng);
+            $distanceKm = (float) ($segment['distance_km'] ?? BaseMapBuilder::haversineKm($sLat, $sLng, $eLat, $eLng));
+        }
+
+        return app(TelemetryDurationCalculator::class)->calculate($mode, $distanceKm);
     }
 }

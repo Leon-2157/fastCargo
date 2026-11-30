@@ -49,14 +49,14 @@ class MapMarkerFormatter
                 'subtitle' => $operator->employee_id.' · '.$operator->hub->name,
                 'status' => $operator->is_on_duty ? 'ON_DUTY' : 'OFF_DUTY',
                 'meta' => $operator->country_code.' · KPI '.number_format((float) $operator->kpi_rating, 2),
-                'location_source' => 'Assigned Hub ('.$operator->hub->id.')',
+                'location_source' => __('Assigned Hub (:hub)', ['hub' => $operator->hub->id]),
                 'country_code' => strtoupper((string) $operator->country_code),
                 'lat' => (float) $operator->hub->latitude,
                 'lng' => (float) $operator->hub->longitude,
                 'origin' => null,
                 'destination' => null,
                 'detail_url' => $includeAdminUrl ? route('admin.users.show', ['user' => $operator->user_id], false) : null,
-                'detail_label' => 'View Officer',
+                'detail_label' => __('View Officer'),
             ];
         }
 
@@ -80,21 +80,20 @@ class MapMarkerFormatter
                 default => 'local_hub',
             };
 
-            $pjhCount = $hub->operatorProfiles
-                ->where('scope_level', OpsOperatorProfile::SCOPE_HUB_OPERATOR)
-                ->count();
-
             $items[] = [
                 'id' => 'hub_'.$hub->id,
                 'hub_id' => $hub->id,
                 'kind' => 'hub',
                 'marker_type' => $markerType,
                 'title' => '['.$hub->id.'] '.$hub->name,
-                'subtitle' => $hub->city.', '.$hub->country_code.' · '.$hub->hub_tier,
+                'subtitle' => $hub->city.', '.$hub->country_code.' · '.__(str_replace('_', ' ', (string) $hub->hub_tier)),
                 'status' => $hub->approval_status === Port::APPROVAL_PENDING
                     ? 'PENDING_APPROVAL'
                     : ($hub->is_active ? 'ACTIVE' : 'INACTIVE'),
-                'meta' => 'Radius '.number_format((float) $hub->service_radius_km, 0).' km · '.$pjhCount.' PJH',
+                'meta' => __('Radius :km km · :tier', [
+                    'km' => number_format((float) $hub->service_radius_km, 0),
+                    'tier' => __(str_replace('_', ' ', (string) $hub->hub_tier)),
+                ]),
                 'country_code' => strtoupper((string) $hub->country_code),
                 'radius_km' => (float) $hub->service_radius_km,
                 'lat' => (float) $hub->latitude,
@@ -120,7 +119,7 @@ class MapMarkerFormatter
         $buckets = [];
         foreach ($items as $index => $item) {
             // Preserve true live GPS telemetry coordinates without overlap jitter.
-            if (($item['location_source'] ?? null) === 'Live GPS Telemetry') {
+            if (in_array($item['location_source'] ?? null, ['Live GPS Telemetry', __('Live GPS Telemetry')], true)) {
                 continue;
             }
             $key = sprintf('%.4f,%.4f', $item['lat'], $item['lng']);

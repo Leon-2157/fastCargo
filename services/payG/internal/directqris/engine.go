@@ -2,6 +2,7 @@ package directqris
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"strings"
 	"sync"
@@ -45,7 +46,7 @@ func (e *Engine) Status() core.EngineStatus {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 
-	connected := e.staticQRIS != ""
+	_, connected := merchantQR(e.staticQRIS)
 	details := "Offline (Awaiting Static QRIS Configuration)"
 	if connected {
 		details = "Static QRIS Injected Mode"
@@ -59,44 +60,61 @@ func (e *Engine) Status() core.EngineStatus {
 	}
 }
 
+func merchantQR(payload string) (qris.EmvTlvMap, bool) {
+	tags, err := qris.ParseEmv(payload)
+	if err != nil || !qris.IsValidQRISChecksum(payload) || tags["01"] != "11" || tags["53"] != "360" || tags["58"] != "ID" || tags["59"] == "" {
+		return nil, false
+	}
+	for i := 26; i <= 50; i++ {
+		account, err := qris.ParseEmv(tags[fmt.Sprint(i)])
+		if err == nil && account["01"] != "" && (strings.Contains(strings.ToUpper(account["00"]), "GO-JEK") || strings.Contains(strings.ToUpper(account["00"]), "GOPAY")) {
+			return tags, true
+		}
+	}
+	return nil, false
+}
+
 // CreateCheckout generates an EMVCo dynamic QRIS with unique code
 func (e *Engine) CreateCheckout(ctx context.Context, req core.CheckoutRequest) (*core.CheckoutResponse, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
 	baseAmount := int64(req.Amount)
-	offset, err := e.allocator.Allocate(baseAmount, e.takenAmounts)
+	takenAmounts := make(map[int64]bool, len(e.takenAmounts)+len(req.ExcludedAmounts))
+	for amount, taken := range e.takenAmounts {
+		takenAmounts[amount] = taken
+	}
+	for _, amount := range req.ExcludedAmounts {
+		takenAmounts[amount] = true
+	}
+	offset, err := e.allocator.Allocate(baseAmount, takenAmounts)
 	if err != nil {
 		return nil, err
 	}
 
 	payableAmount := baseAmount + offset
-	ref := fmt.Sprintf("QRIS-%s-%03d", time.Now().Format("20060102150405"), offset)
-	merchantName := req.MerchantName
-	if merchantName == "" {
-		merchantName = "FASTCARGO ASEAN LOGISTICS"
+	ref := fmt.Sprintf("QRIS-%s-%03d-%s", time.Now().Format("20060102150405"), offset, rand.Text())
+	merchant, ok := merchantQR(e.staticQRIS)
+	if !ok {
+		return nil, core.NewAppError(core.CodeQRISParseError, "GoPay merchant QRIS is unavailable")
 	}
-
-	var qrPayload string
-	if e.staticQRIS != "" && qris.IsValidQRISChecksum(e.staticQRIS) {
-		qrPayload, err = qris.StaticToDynamicQRIS(e.staticQRIS, payableAmount)
-		if err != nil {
-			return nil, fmt.Errorf("failed to inject Tag 54 into static QRIS: %w", err)
-		}
-		if parsed, parseErr := qris.ParseEmv(qrPayload); parseErr == nil {
-			if name := strings.TrimSpace(parsed[qris.TagMerchantName]); name != "" {
-				merchantName = name
-			}
-		}
-	} else {
-		qrPayload, err = qris.BuildSyntheticQRIS(merchantName, "JAKARTA", ref, payableAmount)
-		if err != nil {
-			return nil, fmt.Errorf("failed to build QRIS payload: %w", err)
-		}
+	merchantName := merchant[qris.TagMerchantName]
+	qrPayload, err := qris.StaticToDynamicQRIS(e.staticQRIS, payableAmount)
+	if err != nil {
+		return nil, err
 	}
 
 	now := time.Now()
-	expiresAt := now.Add(15 * time.Minute)
+	expiresAt := now.Add(10 * time.Minute)
+	if req.ExpiresAt != "" {
+		requestedExpiry, err := time.Parse(time.RFC3339, req.ExpiresAt)
+		if err != nil || !requestedExpiry.After(now) {
+			return nil, core.NewAppErrorf(core.CodeInvalidRequest, "Invalid checkout expiration")
+		}
+		if requestedExpiry.Before(expiresAt) {
+			expiresAt = requestedExpiry
+		}
+	}
 
 	tx := &core.Transaction{
 		ID:             ref,
@@ -124,7 +142,6 @@ func (e *Engine) CreateCheckout(ctx context.Context, req core.CheckoutRequest) (
 	instructions := []string{
 		fmt.Sprintf("Scan the dynamic QRIS with any e-wallet or banking app (ShopeePay, GoPay, BCA, Mandiri, etc.)"),
 		fmt.Sprintf("Transfer EXACTLY Rp %s (including unique verification digits Rp %d)", formatNumber(payableAmount), offset),
-		"Payment will be matched automatically and credited directly to merchant balance within 10 seconds.",
 	}
 
 	return &core.CheckoutResponse{

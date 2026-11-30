@@ -52,19 +52,20 @@ class PasswordResetService
         return DB::transaction(function () use ($user, $portal, $ip, $channel, $triggeredBy): array {
             $user = User::lockForUpdate()->findOrFail($user->id);
             if (! self::canReset($user, $portal)) {
-                return ['success' => false, 'message' => 'Password recovery is unavailable for this account. Contact FastCargo support.'];
+                return ['success' => false, 'message' => __('Password recovery is unavailable for this account. Contact FastCargo support.')];
             }
 
-            if (self::isRateLimited($user->email, $ip)) {
+            $rateLimitIp = strtoupper($triggeredBy) === 'ADMIN' ? null : $ip;
+            if (self::isRateLimited($user->email, $rateLimitIp)) {
                 return [
                     'success' => false,
-                    'message' => 'Too many reset requests. Please wait '.self::RATE_LIMIT_MINUTES.' minutes before trying again.',
+                    'message' => __('Too many reset requests. Please wait :minutes minutes before trying again.', ['minutes' => self::RATE_LIMIT_MINUTES]),
                 ];
             }
 
             $phone = WaGatewayClient::normalizePhone((string) $user->phone);
             if ($channel === 'WHATSAPP' && strlen($phone) < 8) {
-                return ['success' => false, 'message' => 'This account has no valid WhatsApp number. Please use Email recovery.'];
+                return ['success' => false, 'message' => __('This account has no valid WhatsApp number. Please use Email recovery.')];
             }
 
             $rawToken = Str::random(64);
@@ -72,7 +73,7 @@ class PasswordResetService
             $absoluteUrl = rtrim((string) config("app.portal_urls.{$portal}"), '/').$path;
 
             if (! self::dispatch($user, $portal, $channel, $phone, $absoluteUrl)) {
-                return ['success' => false, 'message' => 'The password reset link could not be sent. Try again or select another recovery method.'];
+                return ['success' => false, 'message' => __('The password reset link could not be sent. Try again or select another recovery method.')];
             }
 
             DB::table('password_reset_tokens')->upsert([
@@ -90,7 +91,12 @@ class PasswordResetService
                 $adminTriggered,
             );
 
-            return ['success' => true, 'message' => 'A password reset link was sent via '.($channel === 'EMAIL' ? 'Email.' : 'WhatsApp.')];
+            return [
+                'success' => true,
+                'message' => $channel === 'EMAIL'
+                    ? __('A password reset link was sent via Email.')
+                    : __('A password reset link was sent via WhatsApp.'),
+            ];
         });
     }
 
@@ -106,7 +112,8 @@ class PasswordResetService
 
             MailSettingsService::apply();
             $portalLabel = $portal === 'operator' ? 'Terminal Operator' : 'Customer Enterprise';
-            Mail::to($user->email)->send(new PasswordResetNotificationMail($user->name, $url, $portalLabel, self::VALID_MINUTES));
+            $targetEmail = filled($user->recovery_email) ? (string) $user->recovery_email : $user->email;
+            Mail::to($targetEmail)->send(new PasswordResetNotificationMail($user->name, $url, $portalLabel, self::VALID_MINUTES));
 
             return true;
         } catch (Throwable $exception) {

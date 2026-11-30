@@ -27,6 +27,7 @@ class PayGPaymentGatewayTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->configureTestMerchant();
 
         $this->customer = User::create([
             'id' => Str::uuid()->toString(),

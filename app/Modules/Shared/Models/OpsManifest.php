@@ -2,6 +2,7 @@
 
 namespace App\Modules\Shared\Models;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
@@ -62,6 +63,16 @@ class OpsManifest extends Model
 
     const STATUS_UNLOADED = 'UNLOADED';
 
+    public function plannedDeparture(): ?CarbonInterface
+    {
+        return $this->scheduled_etd ?? $this->departure_eta;
+    }
+
+    public function plannedArrival(): ?CarbonInterface
+    {
+        return $this->scheduled_eta ?? $this->arrival_eta;
+    }
+
     public function originPort(): BelongsTo
     {
         return $this->belongsTo(Port::class, 'origin_port_id');
@@ -89,16 +100,7 @@ class OpsManifest extends Model
 
     public function scopeForOperatorHub(Builder $query, ?OpsOperatorProfile $profile): Builder
     {
-        $hubId = $profile?->assigned_hub_id;
-
-        if (! $hubId) {
-            return $query->whereRaw('1 = 0');
-        }
-
-        return $query->where(function (Builder $scoped) use ($hubId): void {
-            $scoped->where('origin_port_id', $hubId)
-                ->orWhere('destination_port_id', $hubId);
-        });
+        return $this->scopeForOperatorCountry($query, $profile);
     }
 
     public function scopeForOperatorCountry(Builder $query, ?OpsOperatorProfile $profile): Builder

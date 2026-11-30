@@ -35,7 +35,7 @@
     <x-icon name="bell" :size="17" />
     <span
       data-notification-badge
-      class="{{ $unreadCount > 0 ? '' : 'hidden' }} absolute -top-1 -right-1 inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-crimson-deep px-1 font-mono text-[10px] font-bold text-white shadow-hud tabular-nums"
+      class="{{ $unreadCount > 0 ? 'inline-flex' : 'hidden' }} absolute -top-1 -right-1 min-w-[18px] h-[18px] items-center justify-center rounded-full bg-crimson-deep px-1 font-mono text-[10px] font-bold text-white shadow-hud tabular-nums"
     >
       {{ $unreadCount > 99 ? '99+' : $unreadCount }}
     </span>
@@ -43,7 +43,7 @@
 
   <div
     role="menu"
-    class="dropdown-menu fc-spacex-frame absolute right-0 top-full mt-2 w-80 sm:w-96 max-w-[calc(100vw-2rem)] rounded-xl p-3 z-50 space-y-2.5"
+    class="dropdown-menu absolute right-0 top-full mt-2 w-80 sm:w-96 max-w-[calc(100vw-2rem)] rounded-xl p-3 z-50 space-y-2.5"
   >
     <div class="flex items-center justify-between gap-2 border-b border-border-subtle pb-2">
       <div class="flex items-center gap-2">
@@ -61,6 +61,15 @@
 
     <div data-notification-list class="max-h-72 overflow-y-auto space-y-2 pr-0.5 text-xs">
       <p class="py-4 text-center text-ink-muted">{{ __('notifications.empty') }}</p>
+    </div>
+
+    <div class="flex items-center justify-between gap-2 border-t border-border-subtle pt-2 text-[11px]">
+      <a href="{{ route($safeRole . '.notifications.index') }}" class="font-semibold text-ink-secondary hover:text-cyan-glow transition">
+        {{ __('View All') }}
+      </a>
+      <a href="{{ route($safeRole . '.profile.show') }}#notification-preferences" class="font-semibold text-cyan-glow hover:underline transition">
+        {{ __('Manage Notification Preferences') }} &rarr;
+      </a>
     </div>
   </div>
 </div>

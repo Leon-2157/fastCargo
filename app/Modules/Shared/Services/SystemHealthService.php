@@ -2,7 +2,9 @@
 
 namespace App\Modules\Shared\Services;
 
+use App\Modules\Shared\AI\AiManager;
 use App\Modules\Shared\AI\AiQuotaGuard;
+use App\Modules\Shared\WhatsApp\WaGatewayClient;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -40,12 +42,22 @@ class SystemHealthService
                 .config('broadcasting.connections.pusher.options.port', 6001).'/ready'
             )),
             'payg' => $this->measure(fn () => $this->probe(rtrim(config('payg.service_url'), '/').'/health')),
-            'wag' => $this->measure(fn () => $this->probe(rtrim(config('wagateway.base_url'), '/').'/health')),
+            'wag' => $this->measure(function (): array {
+                $gateway = app(WaGatewayClient::class)->status();
+
+                return ['status' => $gateway['connected'] ? 'UP' : ($gateway['reachable'] ? 'DEGRADED' : 'DOWN'),
+                    'reachable' => $gateway['reachable'], 'connected' => $gateway['connected']];
+            }),
             'ai' => $this->measure(function (): array {
                 $metrics = $this->quota->metrics();
                 $status = isset($metrics['last_success']) && $metrics['last_success'] ? 'UP' : 'DEGRADED';
 
-                return ['status' => $status, 'latency_ms' => $metrics['last_latency_ms'] ?? null, 'metrics' => $metrics];
+                return [
+                    'status' => $status,
+                    'latency_ms' => $metrics['last_latency_ms'] ?? null,
+                    'metrics' => $metrics,
+                    'configured' => AiManager::providerIsConfigured(AiManager::activeProviderKey()),
+                ];
             }),
         ];
 

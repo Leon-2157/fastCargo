@@ -56,6 +56,14 @@ func (s *Store) load() error {
 	if loaded.QRISStaticPayload == "" && loaded.LegacyStaticQR != "" {
 		loaded.QRISStaticPayload = loaded.LegacyStaticQR
 	}
+	if loaded.ActiveMode == "sgpay" || loaded.ActiveMode == "" {
+		loaded.ActiveMode = core.EngineDirectQRIS
+	}
+	for _, tx := range loaded.Transactions {
+		if tx != nil && tx.Engine == "sgpay" {
+			tx.Engine = core.EngineDirectQRIS
+		}
+	}
 	loaded.LegacyStaticQR = ""
 	s.data = loaded
 	return nil

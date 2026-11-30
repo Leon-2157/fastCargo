@@ -39,12 +39,27 @@ class AdminMapController extends Controller
 
         $mapPayload = $this->adminMapService->buildNetworkOverviewPayload($selectedCountry);
 
+        $countryCodes = OpsOperatorProfile::whereNotNull('country_code')
+            ->pluck('country_code')
+            ->merge(Port::whereNotNull('country_code')->pluck('country_code'))
+            ->map(fn ($c): string => strtoupper(trim((string) $c)))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
+
+        $approvedByCountry = Port::where('approval_status', Port::APPROVAL_APPROVED)
+            ->orderBy('name')
+            ->get()
+            ->groupBy(fn (Port $p): string => strtoupper((string) $p->country_code));
+
         $pendingHubs = Port::with(['proposedBy:id,name,email', 'parentHub:id,name', 'seaGateway:id,name', 'airGateway:id,name', 'landGateway:id,name'])
             ->where('approval_status', Port::APPROVAL_PENDING)
+            ->when($selectedCountry, fn ($q) => $q->where('country_code', $selectedCountry))
             ->latest()
             ->get();
 
-        $allHubs = Port::with(['operatorProfiles' => fn ($q) => $q->where('scope_level', OpsOperatorProfile::SCOPE_HUB_OPERATOR)->with('user:id,name,status')])
+        $allHubs = Port::query()
             ->when($selectedCountry, fn ($q) => $q->where('country_code', $selectedCountry))
             ->orderBy('country_code')
             ->orderBy('hub_tier')
@@ -52,7 +67,7 @@ class AdminMapController extends Controller
             ->get();
 
         $countryOperators = OpsOperatorProfile::with('user:id,name,email,status')
-            ->where('scope_level', OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR)
+            ->when($selectedCountry, fn ($q) => $q->where('country_code', $selectedCountry))
             ->orderBy('country_code')
             ->get();
 
@@ -60,6 +75,8 @@ class AdminMapController extends Controller
             'role' => 'admin',
             'selectedCountry' => $selectedCountry,
             'mapPayload' => $mapPayload,
+            'countryCodes' => $countryCodes,
+            'approvedByCountry' => $approvedByCountry,
             'pendingHubs' => $pendingHubs,
             'allHubs' => $allHubs,
             'countryOperators' => $countryOperators,

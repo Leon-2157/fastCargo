@@ -6,6 +6,7 @@ use App\Modules\Shared\Middleware\ResolvePortalSessionCookie;
 use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\AdmOperatorInvitation;
 use App\Modules\Shared\Models\AdmSystemSetting;
+use App\Modules\Shared\Models\OpsOperatorProfile;
 use App\Modules\Shared\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -113,11 +114,13 @@ class DomainProxyReadinessTest extends TestCase
 
         $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
         $invitation = AdmOperatorInvitation::create([
-            'email' => 'new-hub@leonproject.my.id',
-            'phone' => '+6281234567890',
-            'name' => 'Batam Logistics Operator',
-            'hub_name' => 'PT Batam Samudera Hub',
-            'city' => 'Batam, Indonesia',
+            'email' => 'tokyo-desk@leonproject.my.id',
+            'phone' => '+819012345678',
+            'name' => 'Tokyo National Operator',
+            'hub_name' => 'Tokyo Freight Gateway',
+            'city' => 'Tokyo, Japan',
+            'assigned_country_code' => 'JP',
+            'assigned_scope_level' => OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR,
             'status' => AdmOperatorInvitation::STATUS_PENDING_REVIEW,
         ]);
 
@@ -125,7 +128,9 @@ class DomainProxyReadinessTest extends TestCase
 
         $approveResponse = $this->withHeader('Sec-Fetch-Site', 'same-origin')
             ->actingAs($admin, 'admin')
-            ->post("http://admin.fastcargo.local/invitations/{$invitation->id}/approve");
+            ->post("http://admin.fastcargo.local/invitations/{$invitation->id}/approve", [
+                'assigned_country_code' => 'JP',
+            ]);
 
         $approveResponse->assertRedirect();
         $approveMessage = (string) session('success');
@@ -189,9 +194,9 @@ class DomainProxyReadinessTest extends TestCase
         $content = file_get_contents($envExamplePath);
         $this->assertStringContainsString('OPERATOR_IP_WHITELIST_ENABLED=false', $content);
         $this->assertStringContainsString('SESSION_DOMAIN=null', $content);
-        $this->assertStringContainsString('PAYG_ENABLED=true', $content);
+        $this->assertStringContainsString('PAYG_ENABLED=false', $content);
         $this->assertStringContainsString('PAYG_SERVICE_URL=http://payg:8085', $content);
         $this->assertStringContainsString('PAYG_SECRET=', $content);
-        $this->assertStringContainsString('CUSTOM_AI_BASE_URL=http://host.containers.internal:20128/v1', $content);
+        $this->assertStringContainsString('CUSTOM_AI_BASE_URL=', $content);
     }
 }

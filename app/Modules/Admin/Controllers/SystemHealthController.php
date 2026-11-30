@@ -4,7 +4,6 @@ namespace App\Modules\Admin\Controllers;
 
 use App\Modules\Shared\Services\AuditLogService;
 use App\Modules\Shared\Services\SystemHealthService;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,12 +12,9 @@ use Illuminate\Support\Facades\DB;
 
 class SystemHealthController
 {
-    public function index(): View
+    public function index(): RedirectResponse
     {
-        $jobs = DB::table(config('queue.failed.table', 'failed_jobs'))->latest('failed_at')
-            ->paginate(15, ['uuid', 'connection', 'queue', 'failed_at']);
-
-        return view('admin.system_health.index', ['role' => 'admin', 'jobs' => $jobs]);
+        return redirect()->route('admin.settings.index', ['tab' => 'health'], 301);
     }
 
     public function json(SystemHealthService $service): JsonResponse
@@ -52,6 +48,10 @@ class SystemHealthController
         $success = Artisan::call($command, $args) === 0;
         AuditLogService::record($action, 'failed_jobs', $job, null, ['success' => $success], $request);
 
-        return $success ? back()->with('success', 'Queue action completed.') : back()->withErrors(['queue' => 'The queue action could not be completed.']);
+        $redirect = redirect()->route('admin.settings.index', ['tab' => 'health'])->with('health_action', true);
+
+        return $success
+            ? $redirect->with('success', __('Queue action completed.'))
+            : $redirect->withErrors(['queue' => __('The queue action could not be completed.')]);
     }
 }

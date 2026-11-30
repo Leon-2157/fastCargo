@@ -4,6 +4,7 @@ namespace App\Modules\Shared\Services\PayG;
 
 use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Models\PaymentTransaction;
+use App\Modules\Shared\Services\PayGPaymentGatewayService;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -26,8 +27,8 @@ class PayGDaemonClient
         $timeout = (int) config('payg.timeout', 4);
 
         try {
-            $response = Http::timeout($timeout)->get("{$url}/api/status");
-            if ($response->successful()) {
+            $response = config('payg.enabled') ? Http::timeout($timeout)->get("{$url}/api/status") : null;
+            if ($response?->successful()) {
                 $data = $response->json();
                 $data['reachable'] = true;
 
@@ -38,8 +39,7 @@ class PayGDaemonClient
         }
 
         $activeMode = (string) AdmSystemSetting::get('payg_active_mode', 'direct_qris');
-        $staticQr = (string) (AdmSystemSetting::get('payg_qris_static_payload')
-            ?? AdmSystemSetting::get('payg_sgpay_static_qr', ''));
+        $staticQr = PayGPaymentGatewayService::configuredMerchantQr();
 
         return [
             'reachable' => false,
@@ -104,7 +104,7 @@ class PayGDaemonClient
         } catch (Throwable) {
             return [
                 'success' => true,
-                'message' => 'Static QRIS saved locally in system settings.',
+                'message' => __('Static QRIS saved locally in system settings.'),
             ];
         }
     }
@@ -128,7 +128,7 @@ class PayGDaemonClient
             Log::debug('Failed to update PayG daemon config', ['error' => $e->getMessage()]);
         }
 
-        return ['success' => true, 'message' => 'Config saved locally.'];
+        return ['success' => true, 'message' => __('Config saved locally.')];
     }
 
     public function syncCheckoutOverride(string $transactionRef, float $payableAmount, string $qrString): void

@@ -25,6 +25,10 @@ class OpsIncidentEscalation extends Model
         'claim_category',
         'claim_description',
         'incident_type',
+        'severity',
+        'handling_status',
+        'detected_at',
+        'resolved_at',
         'requested_amount',
         'bap_document_path',
         'approval_status',
@@ -33,11 +37,15 @@ class OpsIncidentEscalation extends Model
     ];
 
     protected $casts = [
+        'detected_at' => 'datetime',
+        'resolved_at' => 'datetime',
         'requested_amount' => 'decimal:2',
         'sla_response_minutes' => 'integer',
     ];
 
     const STATUS_PENDING_REVIEW = 'PENDING_REVIEW';
+
+    const PENDING_STATUSES = ['PENDING', self::STATUS_PENDING_REVIEW];
 
     const STATUS_APPROVED_BY_ADMIN = 'APPROVED_BY_ADMIN';
 
@@ -46,6 +54,16 @@ class OpsIncidentEscalation extends Model
     const STATUS_APPROVED_PARTIAL_DEMURRAGE = 'APPROVED_PARTIAL_DEMURRAGE';
 
     const STATUS_REJECTED = 'REJECTED';
+
+    public const OPERATOR_TYPES = ['FIELD_COST', 'DAMAGE_CLAIM', 'SLA_BREACH', 'WEATHER_HOLD', 'WEATHER_DELAY', 'CUSTOMS_HOLD',
+        'PORT_CONGESTION', 'DAMAGED', 'MISROUTED', 'DOCUMENTATION_ISSUE', 'SCHEDULE_CHANGE'];
+
+    protected $attributes = ['handling_status' => 'OPEN'];
+
+    public function isPending(): bool
+    {
+        return in_array($this->approval_status, self::PENDING_STATUSES, true);
+    }
 
     public function isApprovedDecision(): bool
     {

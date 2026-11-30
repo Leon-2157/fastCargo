@@ -70,8 +70,8 @@ function initTraffic(root) {
         const gradId = isVolume ? 'fc-bar-grad' : 'fc-area-grad';
         const grad = svgElement('linearGradient', { id: gradId, x1: '0%', y1: '0%', x2: '0%', y2: '100%' });
         grad.append(
-            svgElement('stop', { offset: '0%', 'stop-color': isVolume ? '#38bdf8' : '#34d399', 'stop-opacity': isVolume ? 0.95 : 0.38 }),
-            svgElement('stop', { offset: '100%', 'stop-color': isVolume ? '#0284c7' : '#10b981', 'stop-opacity': isVolume ? 0.35 : 0.02 }),
+            svgElement('stop', { offset: '0%', 'stop-color': isVolume ? '#2563EB' : '#10B981', 'stop-opacity': isVolume ? 0.96 : 0.26 }),
+            svgElement('stop', { offset: '100%', 'stop-color': isVolume ? '#1D4ED8' : '#047857', 'stop-opacity': isVolume ? 0.85 : 0.02 }),
         );
         defs.append(grad);
 
@@ -81,11 +81,11 @@ function initTraffic(root) {
             const y = baseY - (plotH * t) / ceil;
             nodes.push(svgElement('line', {
                 x1: left, y1: y, x2: right, y2: y,
-                stroke: t === 0 ? 'rgba(148,163,184,0.28)' : 'rgba(148,163,184,0.13)',
+                stroke: t === 0 ? 'rgba(15, 41, 74, 0.14)' : 'rgba(15, 41, 74, 0.08)',
                 'stroke-dasharray': t === 0 ? 'none' : '4 4',
             }));
             nodes.push(svgElement('text', {
-                x: left - 8, y: y + 4, 'text-anchor': 'end', fill: '#94a3b8', 'font-size': 11.5,
+                x: left - 8, y: y + 4, 'text-anchor': 'end', fill: '#475569', 'font-size': 11.5,
             }, formatTick(t, isVolume)));
         }
 
@@ -109,7 +109,7 @@ function initTraffic(root) {
             const barW = Math.min(54, Math.max(12, Math.min(step * 0.46, step - 6)));
             for (const pt of points) {
                 nodes.push(svgElement('rect', {
-                    x: pt.x - barW / 2, y: top, width: barW, height: plotH, rx: 6, fill: 'rgba(148,163,184,0.07)',
+                    x: pt.x - barW / 2, y: top, width: barW, height: plotH, rx: 6, fill: '#EFF4FA',
                 }));
                 if (pt.val > 0) {
                     const h = Math.max(6, baseY - pt.y);
@@ -117,7 +117,7 @@ function initTraffic(root) {
                         x: pt.x - barW / 2, y: baseY - h, width: barW, height: h, rx: 6, fill: `url(#${gradId})`,
                     }));
                     nodes.push(svgElement('text', {
-                        x: pt.x, y: baseY - h - 7, 'text-anchor': 'middle', fill: '#e0f2fe', 'font-size': 12, 'font-weight': 700,
+                        x: pt.x, y: baseY - h - 7, 'text-anchor': 'middle', fill: '#0F294A', 'font-size': 12, 'font-weight': 700,
                     }, String(pt.val)));
                 }
             }
@@ -125,14 +125,14 @@ function initTraffic(root) {
             const path = smoothLinePath(points, top, baseY);
             if (path) {
                 nodes.push(svgElement('path', { d: `${path} L ${points[points.length - 1].x.toFixed(1)} ${baseY} L ${points[0].x.toFixed(1)} ${baseY} Z`, fill: `url(#${gradId})` }));
-                nodes.push(svgElement('path', { d: path, fill: 'none', stroke: '#34d399', 'stroke-width': 2.5, 'stroke-linecap': 'round' }));
+                nodes.push(svgElement('path', { d: path, fill: 'none', stroke: '#047857', 'stroke-width': 2.5, 'stroke-linecap': 'round' }));
             }
         }
 
         points.forEach((pt, i) => {
             const group = svgElement('g', { tabindex: 0, role: 'img', 'aria-label': pt.text, style: 'cursor:pointer' });
             if (!isVolume && pt.val > 0) {
-                group.append(svgElement('circle', { cx: pt.x, cy: pt.y, r: 5, fill: '#34d399', stroke: '#06101f', 'stroke-width': 2 }));
+                group.append(svgElement('circle', { cx: pt.x, cy: pt.y, r: 5, fill: '#047857', stroke: '#FFFFFF', 'stroke-width': 2.5 }));
             }
             group.append(svgElement('rect', { x: pt.x - step / 2, y: top, width: step, height: plotH + 14, fill: 'transparent' }));
             group.addEventListener('pointerenter', () => showTip(pt));
@@ -142,9 +142,10 @@ function initTraffic(root) {
             nodes.push(group);
 
             if (range !== '30d' || width >= 540 || i % 2 === 0 || i === points.length - 1) {
+                const axisLabel = width < 420 ? pt.entry.label.replace(/\s+\d{4}$/, '') : pt.entry.label;
                 nodes.push(svgElement('text', {
-                    x: pt.x, y: height - 8, 'text-anchor': 'middle', fill: '#cbd5e1', 'font-size': 12, 'font-weight': 500,
-                }, pt.entry.label));
+                    x: pt.x, y: height - 8, 'text-anchor': 'middle', fill: '#475569', 'font-size': width < 420 ? 11 : 12, 'font-weight': 500,
+                }, axisLabel));
             }
         });
 

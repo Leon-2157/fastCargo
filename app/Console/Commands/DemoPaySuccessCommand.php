@@ -2,18 +2,19 @@
 
 namespace App\Console\Commands;
 
-use App\Modules\Shared\Models\AdmInvoice;
-use App\Modules\Shared\Services\PayG\InvoiceCodeLookup;
+use App\Modules\Shared\Models\PaymentTransaction;
+use App\Modules\Shared\Services\PayG\QrisPaymentReferenceLookup;
 use App\Modules\Shared\Services\PayGPaymentGatewayService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 class DemoPaySuccessCommand extends Command
 {
-    protected $signature = 'cli:pay-success {code : Invoice number, tracking number, QRIS ref, or UUID}';
+    protected $signature = 'cli:pay-success {ref : QRIS payment reference from Copy Payment Code}';
 
     protected $description = 'Settle an unpaid invoice through the official PayG & Escrow pipeline';
 
-    public function handle(InvoiceCodeLookup $lookup, PayGPaymentGatewayService $payg): int
+    public function handle(QrisPaymentReferenceLookup $lookup, PayGPaymentGatewayService $payg): int
     {
         if (app()->isProduction() && ! config('app.cli_payment_helper_enabled', false)) {
             $this->error('CLI payment helper is disabled in production.');
@@ -21,22 +22,22 @@ class DemoPaySuccessCommand extends Command
             return self::FAILURE;
         }
 
-        $code = (string) $this->argument('code');
-        $resolved = $lookup->resolveForCheckout($code, $payg);
+        return DB::transaction(fn () => $this->settleCheckout($lookup, $payg), 3);
+    }
 
-        if (! $resolved) {
-            $this->error("No invoice or transaction found matching [{$code}].");
-
-            return self::FAILURE;
-        }
-
-        $invoice = $resolved['invoice'];
-        $tx = $resolved['transaction'];
-
-        if ($invoice->payment_status === AdmInvoice::STATUS_PAID_SETTLED) {
-            $this->info("Invoice {$invoice->invoice_number} is already PAID_SETTLED.");
+    private function settleCheckout(QrisPaymentReferenceLookup $lookup, PayGPaymentGatewayService $payg): int
+    {
+        $tx = $lookup->findForUpdate((string) $this->argument('ref'));
+        if ($tx?->payment_status === PaymentTransaction::STATUS_SETTLEMENT) {
+            $this->info("QRIS payment {$tx->transaction_ref} is already settled.");
 
             return self::SUCCESS;
+        }
+
+        if (! $tx || ! $lookup->isActive($tx)) {
+            $this->error('Active QRIS payment reference not found. Refresh the invoice page and use Copy Payment Code.');
+
+            return self::FAILURE;
         }
 
         $result = $payg->processSettlement($tx->transaction_ref, [
@@ -50,7 +51,7 @@ class DemoPaySuccessCommand extends Command
             return self::FAILURE;
         }
 
-        $this->info("Settled {$invoice->invoice_number} (ref {$tx->transaction_ref}) -> PAID_SETTLED & Escrow HELD.");
+        $this->info("Settled {$tx->invoice->invoice_number} (ref {$tx->transaction_ref}) -> PAID_SETTLED & Escrow HELD.");
 
         return self::SUCCESS;
     }

@@ -12,6 +12,7 @@ use App\Modules\Shared\Services\Geo\IslandReachabilityService;
 use App\Modules\Shared\Services\Maps\BaseMapBuilder;
 use App\Modules\Shared\Services\Maps\RouteGeometryService;
 use App\Modules\Shared\Services\RoutingEngineService;
+use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 use SplPriorityQueue;
 
@@ -39,7 +40,7 @@ class CorridorGraphResolver
         private CountryDirectoryService $directory,
     ) {}
 
-    public function isLandConnected(string $countryA, string $countryB): bool
+    public static function countriesLandConnected(string $countryA, string $countryB): bool
     {
         $a = strtoupper(trim($countryA));
         $b = strtoupper(trim($countryB));
@@ -69,6 +70,37 @@ class CorridorGraphResolver
         }
 
         return false;
+    }
+
+    public function isLandConnected(string $countryA, string $countryB): bool
+    {
+        return self::countriesLandConnected($countryA, $countryB);
+    }
+
+    public function areHubsLandConnected(Port $from, Port $to): bool
+    {
+        if ($from->id === $to->id) {
+            return true;
+        }
+
+        $cA = strtoupper(trim((string) $from->country_code));
+        $cB = strtoupper(trim((string) $to->country_code));
+        if ($cA === '' || $cB === '') {
+            return false;
+        }
+
+        $gA = $this->islands->resolveLandmassGroup($cA, (float) $from->latitude, (float) $from->longitude);
+        $gB = $this->islands->resolveLandmassGroup($cB, (float) $to->latitude, (float) $to->longitude);
+
+        if ($cA === $cB) {
+            return $gA === $gB;
+        }
+
+        if (! $this->isLandConnected($cA, $cB)) {
+            return false;
+        }
+
+        return $gA !== 'MY_BORNEO' && $gB !== 'MY_BORNEO';
     }
 
     public function resolveNearestHub(float $lat, float $lng, ?string $preferredCountry = null, bool $delivery = false): array
@@ -133,21 +165,24 @@ class CorridorGraphResolver
         if ($tierUpper === OpsCargoBooking::SERVICE_TIER_EXPRESS) {
             if ($cargoUpper === 'DANGEROUS_GOODS') {
                 throw ValidationException::withMessages([
-                    'serviceTier' => 'EXPRESS air service is blocked for DANGEROUS_GOODS consignments. Switch to REGULAR freight.',
+                    'serviceTier' => __('EXPRESS air service is blocked for DANGEROUS_GOODS consignments. Switch to REGULAR freight.'),
                 ]);
             }
 
             if ($totalWeightKg > RoutingEngineService::EXPRESS_MAX_WEIGHT_KG) {
                 throw ValidationException::withMessages([
-                    'totalWeightKg' => 'EXPRESS air service is limited to '.number_format(RoutingEngineService::EXPRESS_MAX_WEIGHT_KG, 0).' kg. Choose REGULAR freight for heavy cargo.',
+                    'totalWeightKg' => __('EXPRESS air service is limited to :max kg. Choose REGULAR freight for heavy cargo.', ['max' => number_format(RoutingEngineService::EXPRESS_MAX_WEIGHT_KG, 0)]),
                 ]);
             }
         }
 
         if ($requestedMode !== null && strtoupper($requestedMode) === 'LAND') {
-            if (! $this->isLandConnected((string) $originHub->country_code, (string) $destHub->country_code)) {
+            if (! $this->areHubsLandConnected($originHub, $destHub)) {
                 throw ValidationException::withMessages([
-                    'serviceTier' => "Cross-sea LAND haulage is physically impossible between {$originHub->country_code} and {$destHub->country_code}.",
+                    'serviceTier' => __('Cross-sea LAND haulage is physically impossible between :origin and :destination.', [
+                        'origin' => $originHub->country_code,
+                        'destination' => $destHub->country_code,
+                    ]),
                 ]);
             }
         }
@@ -171,18 +206,32 @@ class CorridorGraphResolver
             default => 'parent_sea_gateway_id',
         };
 
-        $directGatewayId = $hub->{$fkField} ?: $hub->parentHub?->{$fkField};
-        if ($directGatewayId) {
-            $directGateway = Port::serviceable()->find($directGatewayId);
-            if ($directGateway !== null) {
-                return $directGateway;
-            }
-        }
+        $hubCountry = strtoupper((string) $hub->country_code);
+        $hubLandmass = $this->islands->resolveLandmassGroup($hubCountry, (float) $hub->latitude, (float) $hub->longitude);
 
         $countryGateways = Port::serviceable()
-            ->where('country_code', strtoupper((string) $hub->country_code))
+            ->where('country_code', $hubCountry)
             ->where('hub_tier', Port::TIER_GATEWAY)
             ->get();
+
+        $sameIslandTyped = $countryGateways
+            ->where('port_type', $desiredPortType)
+            ->filter(fn (Port $gw): bool => $this->islands->resolveLandmassGroup($hubCountry, (float) $gw->latitude, (float) $gw->longitude) === $hubLandmass);
+
+        $directGatewayId = $hub->{$fkField} ?: $hub->parentHub?->{$fkField};
+        $directGateway = $directGatewayId ? Port::serviceable()->find($directGatewayId) : null;
+
+        if ($sameIslandTyped->isNotEmpty()) {
+            if ($directGateway !== null && $sameIslandTyped->contains('id', $directGateway->id)) {
+                return $directGateway;
+            }
+
+            return $this->nearestPort($hub, $sameIslandTyped);
+        }
+
+        if ($directGateway !== null) {
+            return $directGateway;
+        }
 
         $typedGateways = $countryGateways->where('port_type', $desiredPortType);
         $pool = $typedGateways->isNotEmpty() ? $typedGateways : $countryGateways;
@@ -191,9 +240,17 @@ class CorridorGraphResolver
             return $hub;
         }
 
+        return $this->nearestPort($hub, $pool);
+    }
+
+    /**
+     * @param  Collection<int, Port>  $pool
+     */
+    private function nearestPort(Port $origin, Collection $pool): Port
+    {
         return $pool->sortBy(fn (Port $gw): float => BaseMapBuilder::haversineKm(
-            (float) $hub->latitude,
-            (float) $hub->longitude,
+            (float) $origin->latitude,
+            (float) $origin->longitude,
             (float) $gw->latitude,
             (float) $gw->longitude
         ))->first();
@@ -246,7 +303,12 @@ class CorridorGraphResolver
 
     public static function corridorHours(Route $route): int
     {
-        return max(1, (int) ($route->estimated_transit_hours ?? 24 * $route->transit_days));
+        $configured = (int) ($route->estimated_transit_hours ?? 0);
+        if ($configured > 0) {
+            return $configured;
+        }
+
+        return max(1, (int) (24 * max(1, (int) $route->transit_days)));
     }
 
     public function resolveServiceableParent(Port $hub): ?Port

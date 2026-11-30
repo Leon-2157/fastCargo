@@ -86,14 +86,13 @@ class OperatorInvitationFlowTest extends TestCase
         $this->actingAs($admin, 'admin')
             ->get($this->adminUrl("/invitations/{$invitation->id}"))
             ->assertOk()
-            ->assertSee('IDBTM')
-            ->assertSee('OPERATOR_INTERNATIONAL');
+            ->assertSee('Indonesia')
+            ->assertSee('Country Operator');
 
         $approveResponse = $this->withHeader('Sec-Fetch-Site', 'same-origin')
             ->actingAs($admin, 'admin')
             ->post($this->adminUrl("/invitations/{$invitation->id}/approve"), [
-                'assigned_hub_id' => 'IDBTM',
-                'assigned_role_tier' => 'OPERATOR_INTERNATIONAL',
+                'assigned_country_code' => 'ID',
             ]);
 
         $approveResponse->assertRedirect();
@@ -105,7 +104,9 @@ class OperatorInvitationFlowTest extends TestCase
         $this->assertNotNull($invitation->expires_at);
         $this->assertTrue($invitation->expires_at->isFuture());
         $this->assertFalse($invitation->isExpired());
-        $this->assertSame('IDBTM', $invitation->assigned_hub_id);
+        $this->assertSame('ID', $invitation->assigned_country_code);
+        $this->assertSame(OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR, $invitation->assigned_scope_level);
+        $this->assertNull($invitation->assigned_hub_id);
         $this->assertSame('OPERATOR_INTERNATIONAL', $invitation->assigned_role_tier);
         $this->assertSame($admin->id, $invitation->invited_by_admin_id);
 
@@ -170,8 +171,12 @@ class OperatorInvitationFlowTest extends TestCase
         $this->assertAuthenticatedAs($operatorUser, 'operator');
 
         $profile = OpsOperatorProfile::where('user_id', $operatorUser->id)->firstOrFail();
-        $this->assertSame('IDBTM', $profile->assigned_hub_id);
+        $this->assertSame('ID', $profile->country_code);
+        $this->assertSame(OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR, $profile->scope_level);
+        $this->assertNull($profile->assigned_hub_id);
         $this->assertSame('OPERATOR_INTERNATIONAL', $profile->role_tier);
+        $this->assertSame('BCA - 8877665544 (Captain Raka Pratama)', $profile->payout_account);
+        $this->assertSame('BCA - ******5544 (Captain Raka Pratama)', $profile->maskedPayoutAccount());
 
         $invitation->refresh();
         $this->assertSame(AdmOperatorInvitation::STATUS_REGISTERED, $invitation->status);

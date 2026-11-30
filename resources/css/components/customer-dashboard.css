@@ -4,22 +4,22 @@
 }
 
 .fc-dashboard-choice {
-    @apply border border-transparent text-ink-secondary hover:bg-surface-3/60 hover:text-white aria-pressed:border-cyan-glow/40 aria-pressed:bg-cyan-glow/20 aria-pressed:text-cyan-200;
+    @apply border border-transparent text-[#334155] hover:bg-[#EDF2F8] hover:text-[#0F172A] aria-pressed:border-[#1D4ED8] aria-pressed:bg-[#1D4ED8] aria-pressed:text-white;
 }
 
 .fc-dashboard-link {
-    @apply text-cyan-300 hover:text-cyan-200 hover:underline;
+    @apply text-[#1D4ED8] hover:text-[#1E40AF] hover:underline;
 }
 
 .fc-dashboard-pill-btn {
-    @apply inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-cyan-glow/35 bg-cyan-glow/12 px-3 text-xs font-semibold text-cyan-200 transition hover:border-cyan-glow/60 hover:bg-cyan-glow/22 hover:text-white;
+    @apply inline-flex min-h-9 shrink-0 items-center justify-center rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] px-3 text-xs font-semibold text-[#1E40AF] transition hover:border-[#1D4ED8] hover:bg-[#1D4ED8] hover:text-white;
 }
 
 .fc-chart-tip {
-    @apply pointer-events-none absolute z-20 -translate-x-1/2 rounded-lg border border-cyan-glow/40 bg-surface-0/95 px-2.5 py-1 text-xs font-semibold text-ink-primary shadow-hud tabular-nums whitespace-nowrap;
+    @apply pointer-events-none absolute z-20 -translate-x-1/2 rounded-lg border border-[#0F294A] bg-[#0F294A] px-2.5 py-1 text-xs font-semibold text-white shadow-md tabular-nums whitespace-nowrap;
 }
 
 [data-customer-cockpit] :focus-visible {
-    outline: 2px solid var(--color-cyan-glow);
+    outline: 2px solid #1D4ED8;
     outline-offset: -2px;
 }

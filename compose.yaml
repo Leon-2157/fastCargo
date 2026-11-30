@@ -65,7 +65,26 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    command: php artisan queue:work redis --sleep=1 --tries=3 --timeout=90
+    command: php artisan queue:work redis --queue=default,notifications --sleep=1 --tries=3 --timeout=90
+    extra_hosts:
+      - "host.containers.internal:host-gateway"
+    networks:
+      - fastcargo
+    restart: unless-stopped
+
+  worker_telemetry:
+    build:
+      context: ./docker/php
+      dockerfile: Dockerfile
+    image: localhost/fastcargo_php:latest
+    volumes:
+      - .:/var/www/html:z
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: php artisan queue:work redis --queue=telemetry --sleep=0.5 --tries=2 --timeout=60
     extra_hosts:
       - "host.containers.internal:host-gateway"
     networks:
@@ -159,10 +178,11 @@ services:
       PORT: "8080"
       HTTP_BIND_ADDRESS: "0.0.0.0"
       APP_NAME: "FastCargo Logistics"
-      APP_ENV: ${WAG_APP_ENV:-development}
+      APP_ENV: ${WAG_APP_ENV:-${APP_ENV:-development}}
       WHATSAPP_MODE: ${WAG_WHATSAPP_MODE:-whatsmeow}
-      GATEWAY_SECRET: ${WAG_SECRET}
-      WEBHOOK_URL: "http://nginx/api/internal/wag/webhook"
+      GATEWAY_SECRET: ${WAG_SECRET:-}
+      ADMIN_PASSWORD_HASH: ${WAG_ADMIN_PASSWORD_HASH:-}
+      WEBHOOK_URL: "${WAG_WEBHOOK_URL:-http://nginx/api/internal/wag/webhook}"
       SESSION_DB_PATH: "/app/storage/whatsapp.db"
       CONFIG_FILE: "/app/storage/runtime.env"
       AI_KNOWLEDGE_BASE_PATH: "/app/storage/knowledge_base.md"
@@ -195,9 +215,10 @@ services:
       PORT: "8085"
       HTTP_BIND_ADDRESS: "0.0.0.0"
       APP_NAME: "FastCargo PayG Station"
-      APP_ENV: ${PAYG_APP_ENV:-development}
+      APP_ENV: ${PAYG_APP_ENV:-${APP_ENV:-development}}
       SHARED_SECRET: ${PAYG_SECRET:-}
-      WEBHOOK_URL: "http://nginx/api/internal/payg/webhook"
+      QRIS_STATIC_PAYLOAD: ${PAYG_QRIS_STATIC_PAYLOAD:-}
+      WEBHOOK_URL: "${PAYG_WEBHOOK_URL:-http://nginx/api/internal/payg/webhook}"
       SESSION_STORAGE_PATH: "/app/storage"
     volumes:
       - payg_data:/app/storage:Z

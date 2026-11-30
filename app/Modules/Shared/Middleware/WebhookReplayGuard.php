@@ -20,12 +20,12 @@ class WebhookReplayGuard
 
         $timestamp = $this->parse((string) $timestamp);
         if ($timestamp === null || abs(now()->timestamp - $timestamp) > 300) {
-            return response()->json(['status' => 'error', 'message' => 'Webhook timestamp is invalid or expired.'], 403);
+            return response()->json(['status' => 'error', 'message' => __('Webhook timestamp is invalid or expired.')], 403);
         }
 
         $nonce ??= $request->header('Idempotency-Key') ?: hash('sha256', $request->getContent());
         if (! preg_match('/^[A-Za-z0-9_.:-]{1,160}$/D', $nonce)) {
-            return response()->json(['status' => 'error', 'message' => 'Webhook nonce is invalid.'], 400);
+            return response()->json(['status' => 'error', 'message' => __('Webhook nonce is invalid.')], 400);
         }
 
         $key = 'webhook_nonce:'.$provider.':'.hash('sha256', $nonce);

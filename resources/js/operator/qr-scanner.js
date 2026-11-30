@@ -1,3 +1,5 @@
+import { t, translateStatus } from '../ui/i18n.js';
+
 function escapeHtml(str) {
     return String(str ?? '')
         .replace(/&/g, '&amp;')
@@ -65,7 +67,7 @@ export function initOperatorQrScanner() {
             video.classList.add('hidden');
         }
         placeholder?.classList.remove('hidden');
-        if (statusText) statusText.textContent = 'Camera idle';
+        if (statusText) statusText.textContent = t('qr.camera_idle', 'Camera idle');
     };
 
     const showError = (msg) => {
@@ -82,18 +84,28 @@ export function initOperatorQrScanner() {
         const b = payload.booking || {};
         const leg = payload.active_leg;
         document.getElementById('qrResTracking').textContent = b.tracking_number || '-';
-        document.getElementById('qrResCorridor').textContent = `${b.corridor || ''} (${b.service_tier || ''} · ${b.weight_kg || 0} kg)`;
-        document.getElementById('qrResStatus').textContent = b.cargo_status || '-';
-        document.getElementById('qrResLegInfo').textContent = leg
-            ? `Leg #${leg.sequence_order} ${leg.leg_type} (${leg.segment}) — ${leg.status}`
-            : 'No active leg at this hub.';
+        const tierLabel = b.service_tier ? t(`tier.${String(b.service_tier).toUpperCase()}`, b.service_tier) : '';
+        document.getElementById('qrResCorridor').textContent = `${b.corridor || ''} (${tierLabel} · ${b.weight_kg || 0} kg)`;
+        document.getElementById('qrResStatus').textContent = b.cargo_status ? translateStatus(b.cargo_status) : '-';
+        const legInfoEl = document.getElementById('qrResLegInfo');
+        const legLine = leg
+            ? t('qr.leg_info', 'Leg #:seq :type (:segment) - :status', {
+                seq: leg.sequence_order,
+                type: leg.leg_type ? translateStatus(leg.leg_type) : '',
+                segment: leg.segment,
+                status: translateStatus(leg.status),
+            })
+            : t('qr.no_active_leg', 'No active leg at this hub.');
+        if (legInfoEl) {
+            legInfoEl.textContent = payload.blocked_reason ? `${legLine} | ${payload.blocked_reason}` : legLine;
+        }
 
         const actionsWrap = document.getElementById('qrResActions');
         if (!actionsWrap) return;
 
         const actions = Array.isArray(payload.actions) ? payload.actions : [];
         let html = b.detail_url
-            ? `<a href="${escapeHtml(b.detail_url)}" class="fc-btn fc-btn-secondary min-h-[38px] px-3 py-1.5 text-xs font-semibold">Open Detail</a>`
+            ? `<a href="${escapeHtml(b.detail_url)}" class="fc-btn fc-btn-secondary min-h-[38px] px-3 py-1.5 text-xs font-semibold">${escapeHtml(t('qr.open_detail', 'Open Detail'))}</a>`
             : '';
 
         actions.forEach((act, idx) => {
@@ -113,6 +125,7 @@ export function initOperatorQrScanner() {
                 try {
                     const resp = await fetch(act.url, {
                         method: 'POST',
+                        redirect: 'manual',
                         headers: {
                             'Accept': 'application/json',
                             'Content-Type': 'application/json',
@@ -120,11 +133,20 @@ export function initOperatorQrScanner() {
                         },
                         body: JSON.stringify(act.payload || {}),
                     });
+                    if (resp.type === 'opaqueredirect') {
+                        // Preserve one-time Laravel session flash/error alerts for the full page reload.
+                        window.location.reload();
+                        return;
+                    }
                     if (resp.ok) {
+                        const resData = await resp.json().catch(() => ({}));
+                        if (statusText && resData?.message) {
+                            statusText.textContent = resData.message;
+                        }
                         window.location.reload();
                     } else {
                         const err = await resp.json().catch(() => ({}));
-                        showError(err.message || 'Action failed.');
+                        showError(err.message || t('qr.action_failed', 'Action failed.'));
                     }
                 } finally {
                     btn.disabled = false;
@@ -135,20 +157,20 @@ export function initOperatorQrScanner() {
 
     const runLookup = async (code) => {
         if (!lookupUrl || !code) return;
-        if (statusText) statusText.textContent = `Looking up ${code}...`;
+        if (statusText) statusText.textContent = t('qr.looking_up', 'Looking up :code...', { code });
         try {
             const resp = await fetch(`${lookupUrl}?code=${encodeURIComponent(code)}`, {
                 headers: { 'Accept': 'application/json' },
             });
             const data = await resp.json();
             if (!resp.ok || !data.success) {
-                showError(data.message || 'Lookup failed.');
+                showError(data.message || t('qr.lookup_failed', 'Lookup failed.'));
                 return;
             }
             renderResult(data);
-            if (statusText) statusText.textContent = `Matched ${data.booking?.tracking_number || code}`;
+            if (statusText) statusText.textContent = t('qr.matched', 'Matched :code', { code: data.booking?.tracking_number || code });
         } catch {
-            showError('Network error while looking up waybill.');
+            showError(t('qr.network_error', 'Network error while looking up waybill.'));
         }
     };
 
@@ -172,11 +194,11 @@ export function initOperatorQrScanner() {
 
     startBtn?.addEventListener('click', async () => {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            showError('Camera unavailable in this browser; enter tracking code manually.');
+            showError(t('qr.camera_unavailable', 'Camera unavailable in this browser; enter tracking code manually.'));
             return;
         }
         try {
-            if (statusText) statusText.textContent = 'Starting camera...';
+            if (statusText) statusText.textContent = t('qr.starting_camera', 'Starting camera...');
             const jsQR = await loadJsQrLibrary();
             stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
             if (video) {
@@ -187,10 +209,10 @@ export function initOperatorQrScanner() {
             placeholder?.classList.add('hidden');
             scanning = true;
             lastScanned = '';
-            if (statusText) statusText.textContent = 'Scanning QR...';
+            if (statusText) statusText.textContent = t('qr.scanning', 'Scanning QR...');
             tickScan(jsQR);
         } catch {
-            showError('Camera permission denied or device unavailable. Use manual input.');
+            showError(t('qr.camera_denied', 'Camera permission denied or device unavailable. Use manual input.'));
             stopCamera();
         }
     });

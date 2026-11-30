@@ -22,6 +22,8 @@ class OpsShipmentLeg extends Model
 
     public const TYPE_LAST_MILE = 'LAST_MILE';
 
+    public const LOCAL_DELIVERY_TYPES = [self::TYPE_FIRST_MILE, self::TYPE_LAST_MILE];
+
     public const MODE_TRUCK = 'TRUCK';
 
     public const MODE_SEA = 'SEA';
@@ -55,6 +57,7 @@ class OpsShipmentLeg extends Model
         'transport_mode',
         'distance_km',
         'manifest_id',
+        'estimated_duration_seconds',
         'assigned_operator_id',
         'leg_fee_idr',
         'customs_type',
@@ -64,6 +67,9 @@ class OpsShipmentLeg extends Model
         'customs_notes',
         'sla_paused_at',
         'status',
+        'original_expected_departure_at',
+        'expected_departure_at',
+        'scheduled_arrival_at',
         'departed_at',
         'telemetry_started_at',
         'telemetry_duration_ms',
@@ -83,6 +89,9 @@ class OpsShipmentLeg extends Model
             'leg_fee_idr' => 'decimal:2',
             'customs_cleared_at' => 'datetime',
             'sla_paused_at' => 'datetime',
+            'original_expected_departure_at' => 'datetime',
+            'expected_departure_at' => 'datetime',
+            'scheduled_arrival_at' => 'datetime',
             'departed_at' => 'datetime',
             'telemetry_started_at' => 'datetime',
             'telemetry_duration_ms' => 'integer',
@@ -126,20 +135,27 @@ class OpsShipmentLeg extends Model
 
     public function isLocalDeliveryStep(): bool
     {
-        return in_array($this->leg_type, [self::TYPE_FIRST_MILE, self::TYPE_LAST_MILE], true);
+        return in_array($this->leg_type, self::LOCAL_DELIVERY_TYPES, true);
+    }
+
+    public function scopeForOperatorCountry(Builder $query, ?OpsOperatorProfile $profile): Builder
+    {
+        $countryCode = strtoupper(trim((string) ($profile?->country_code ?? '')));
+        if ($countryCode === '') {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where(function (Builder $q) use ($countryCode, $profile): void {
+            if ($profile?->id) {
+                $q->orWhere('assigned_operator_id', $profile->id);
+            }
+            $q->orWhereHas('fromHub', fn (Builder $hq) => $hq->where('country_code', $countryCode))
+                ->orWhereHas('toHub', fn (Builder $hq) => $hq->where('country_code', $countryCode));
+        });
     }
 
     public function scopeForHubStation(Builder $query, ?OpsOperatorProfile $profile): Builder
     {
-        $hubId = $profile?->assigned_hub_id;
-        if (! $hubId) {
-            return $query->whereRaw('1 = 0');
-        }
-
-        return $query->where(function (Builder $q) use ($hubId, $profile): void {
-            $q->where('assigned_hub_id', $hubId)
-                ->orWhere('to_hub_id', $hubId)
-                ->orWhere('assigned_operator_id', $profile->id);
-        });
+        return $this->scopeForOperatorCountry($query, $profile);
     }
 }

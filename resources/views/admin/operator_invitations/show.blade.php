@@ -1,37 +1,42 @@
 @extends('layouts.dashboard')
 
-@section('title', 'Review Operator Application')
+@section('title', __('Review Operator Application'))
 
 @section('content')
 @php
   $statusBadge = match (true) {
-    $invitation->status === 'PENDING_REVIEW' => ['tone' => 'amber', 'label' => 'PENDING REVIEW'],
-    $invitation->status === 'INVITATION_SENT' && $invitation->isExpired() => ['tone' => 'slate', 'label' => 'EXPIRED'],
-    $invitation->status === 'INVITATION_SENT' => ['tone' => 'emerald', 'label' => 'INVITATION SENT'],
-    $invitation->status === 'REGISTERED' => ['tone' => 'cyan', 'label' => 'REGISTERED'],
-    $invitation->status === 'EXPIRED' => ['tone' => 'slate', 'label' => 'EXPIRED'],
-    default => ['tone' => 'crimson', 'label' => $invitation->status],
+    $invitation->status === 'PENDING_REVIEW' => ['tone' => 'amber', 'label' => __('PENDING REVIEW')],
+    $invitation->status === 'INVITATION_SENT' && $invitation->isExpired() => ['tone' => 'slate', 'label' => __('EXPIRED')],
+    $invitation->status === 'INVITATION_SENT' => ['tone' => 'emerald', 'label' => __('INVITATION SENT')],
+    $invitation->status === 'REGISTERED' => ['tone' => 'cyan', 'label' => __('REGISTERED')],
+    $invitation->status === 'EXPIRED' => ['tone' => 'slate', 'label' => __('EXPIRED')],
+    default => ['tone' => 'crimson', 'label' => __(str_replace('_', ' ', (string) $invitation->status))],
   };
   $portalBaseUrl = rtrim((string) config('app.portal_urls.operator', 'http://operator.fastcargo.local:8080'), '/');
   $registrationLink = $invitation->invitation_token ? $portalBaseUrl.'/register/'.$invitation->invitation_token : null;
 @endphp
 
-<div class="space-y-5 min-w-0">
-  <x-layout.page-header
-    title="Operator Application Review"
-    subtitle="Verify hub readiness, assign station tier, and dispatch a 7-day WhatsApp onboarding invitation."
-    :badge="$statusBadge['label']"
-    :badge-tone="$statusBadge['tone']"
-  >
-    <x-slot:breadcrumbs>
-      <a href="{{ route('admin.invitations.index') }}" class="inline-flex min-h-[44px] sm:min-h-0 items-center hover:text-cyan-glow transition">Operator Applications</a>
-      <span aria-hidden="true">/</span>
-      <span class="text-ink-primary">{{ $invitation->name }}</span>
-    </x-slot:breadcrumbs>
-  </x-layout.page-header>
+<div class="w-full min-w-0 space-y-4">
+  <header class="adm-panel px-4 py-3 sm:px-5 flex flex-wrap items-center justify-between gap-3 min-w-0">
+    <nav aria-label="{{ __('Breadcrumb') }}" class="flex flex-wrap items-center gap-2 text-xs sm:text-sm min-w-0">
+      <a
+        href="{{ route('admin.invitations.index') }}"
+        class="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 font-semibold text-cyan-glow hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow rounded"
+      >
+        &larr; {{ __('Operator Applications') }}
+      </a>
+      <span class="text-slate-500" aria-hidden="true">/</span>
+      <span class="font-semibold text-[#F8FAFC] truncate">{{ $invitation->name }}</span>
+      <span class="hidden sm:inline text-xs text-[#94A3B8] truncate">&middot; {{ $invitation->email }}</span>
+    </nav>
+
+    <div class="flex flex-wrap items-center gap-2 shrink-0">
+      <x-ui.badge :tone="$statusBadge['tone']" size="sm" dot>{{ $statusBadge['label'] }}</x-ui.badge>
+    </div>
+  </header>
 
   @if($errors->any())
-    <x-ui.alert type="danger" title="Please fix the highlighted fields">
+    <x-ui.alert type="danger" :title="__('Please fix the highlighted fields')">
       <ul class="list-disc pl-4 space-y-1">
         @foreach($errors->all() as $error)
           <li>{{ $error }}</li>
@@ -40,7 +45,7 @@
     </x-ui.alert>
   @endif
 
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start min-w-0">
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start min-w-0">
     <div class="lg:col-span-7 min-w-0">
       @include('admin.operator_invitations.partials.applicant-details')
     </div>
@@ -49,25 +54,4 @@
     </div>
   </div>
 </div>
-
-@push('scripts')
-<script>
-document.addEventListener('DOMContentLoaded', function () {
-  const scopeSelect = document.getElementById('assigned_scope_level');
-  const hubSelect = document.getElementById('assigned_hub_id');
-  if (!scopeSelect || !hubSelect) {
-    return;
-  }
-  const syncHubAvailability = () => {
-    const isCountry = scopeSelect.value === 'COUNTRY_OPERATOR';
-    hubSelect.disabled = isCountry;
-    if (isCountry) {
-      hubSelect.value = '';
-    }
-  };
-  scopeSelect.addEventListener('change', syncHubAvailability);
-  syncHubAvailability();
-});
-</script>
-@endpush
 @endsection

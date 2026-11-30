@@ -17,6 +17,7 @@ use App\Modules\Customer\Controllers\TrackingController;
 use App\Modules\Shared\Controllers\CargoPhotoController;
 use App\Modules\Shared\Controllers\CustomsDocumentController;
 use App\Modules\Shared\Controllers\NotificationController;
+use App\Modules\Shared\Models\KnowledgeArticle;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -41,12 +42,12 @@ Route::get('/email/verify/{id}/{hash}', [RegisterController::class, 'verifyEmail
     ->name('verification.verify');
 Route::post('/email/verification-notification', function (Request $request) {
     if ($request->user('customer')->hasVerifiedEmail()) {
-        return redirect()->route('customer.login');
+        return redirect()->route('customer.dashboard');
     }
 
     $request->user('customer')->sendEmailVerificationNotification();
 
-    return back()->with('status', 'Verification link sent.');
+    return back()->with('status', __('Verification link sent.'));
 })->middleware(['auth:customer', 'throttle:6,1'])->name('customer.verification.send');
 
 Route::post('/logout', [LoginController::class, 'logout'])->name('customer.logout');
@@ -54,6 +55,11 @@ Route::post('/logout', [LoginController::class, 'logout'])->name('customer.logou
 Route::middleware(['auth:customer', 'auth.session', 'verified'])->group(function () {
     Route::get('/', [DashboardController::class, 'index'])->name('customer.dashboard');
     Route::get('/map-data', [DashboardController::class, 'mapData'])->name('customer.dashboard.map');
+    Route::get('/guides', fn () => view('customer.guides.index', [
+        'role' => 'customer',
+        'articles' => KnowledgeArticle::where('is_published', true)->where('locale', app()->getLocale())
+            ->orderBy('category')->orderBy('title')->paginate(12),
+    ]))->name('customer.guides.index');
 
     Route::prefix('bookings')->name('customer.bookings.')->group(function () {
         Route::get('/', [BookingController::class, 'index'])->name('index');
@@ -62,14 +68,19 @@ Route::middleware(['auth:customer', 'auth.session', 'verified'])->group(function
             Route::get('/', 'index')->name('index');
             Route::get('/template', 'template')->name('template');
             Route::post('/preview', 'preview')->block(30, 10)->name('preview');
+            Route::delete('/preview', 'clearPreview')->name('preview.clear');
             Route::post('/commit', 'commit')->block(30, 10)->name('commit');
         });
         Route::post('/{booking}/rating', [ShipmentRatingController::class, 'store'])->name('rating');
+        Route::put('/{booking}/delivery-preference', [BookingController::class, 'updateDeliveryPreference'])->name('delivery-preference.update');
         Route::get('/{booking}', [BookingController::class, 'show'])->name('show');
+        Route::post('/{booking}/ready-for-pickup', [BookingController::class, 'readyForPickup'])->name('ready-for-pickup');
         Route::get('/{booking}/label', [BookingController::class, 'downloadLabel'])->name('label');
+        Route::get('/{booking}/epod/signature', [BookingController::class, 'epodSignature'])->name('epod.signature');
         Route::post('/{booking}/claims', [ClaimController::class, 'store'])->name('claims.store');
         Route::post('/{booking}/customs', [CustomsDocumentController::class, 'store'])->name('customs.store');
         Route::get('/{booking}/customs/{document}', [CustomsDocumentController::class, 'customerDownload'])->name('customs.download');
+        Route::delete('/{booking}/customs/{document}', [BookingController::class, 'deleteCustomsDocument'])->name('customs.destroy');
         Route::delete('/{booking}', [BookingController::class, 'cancel'])->name('cancel');
     });
 

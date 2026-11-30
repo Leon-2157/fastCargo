@@ -41,6 +41,7 @@ class LandedCostEstimatorService
             'customs_value_idr' => $value,
             'normal' => $this->calculate($taxable, (float) $profile->default_duty_rate_pct, $tax),
             'atiga' => in_array($origin, CountryTaxProfile::COUNTRIES, true)
+                && in_array($destination, CountryTaxProfile::COUNTRIES, true)
                 ? $this->calculate($taxable, (float) $profile->atiga_preferential_duty_pct, $tax)
                 : null,
         ];

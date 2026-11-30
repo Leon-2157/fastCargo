@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 let initialized = false;
 
 function fallbackExecCopy(text) {
@@ -29,14 +31,14 @@ function showCopiedFeedback(triggerEl) {
         : null;
     const targetNode = labelTarget || triggerEl;
     const originalHtml = targetNode.innerHTML;
-    const copiedLabel = triggerEl.getAttribute('data-copied-text') || 'Copied';
+    const copiedLabel = triggerEl.getAttribute('data-copied-text') || t('clipboard.copied', 'Copied');
 
     triggerEl.dataset.fcCopying = '1';
     triggerEl.classList.add('is-copied');
     if (labelTarget) {
         targetNode.textContent = copiedLabel;
     } else {
-        targetNode.innerHTML = `<i class="fas fa-check me-1" aria-hidden="true"></i>${copiedLabel}`;
+        targetNode.innerHTML = `<i class="fas fa-check mr-1" aria-hidden="true"></i>${copiedLabel}`;
     }
 
     window.setTimeout(() => {

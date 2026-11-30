@@ -26,15 +26,9 @@
     aria-hidden="true"
     @if($staticBackdrop) data-bs-backdrop="static" data-fc-backdrop="static" @endif
 >
-    <div class="fc-modal-panel fc-spacex-frame mx-auto my-8 w-full {{ $sizeClass }} rounded-xl overflow-hidden">
-        <span class="fc-corner-tl" aria-hidden="true"></span>
-        <span class="fc-corner-tr" aria-hidden="true"></span>
-        <span class="fc-corner-bl" aria-hidden="true"></span>
-        <span class="fc-corner-br" aria-hidden="true"></span>
-
+    <div class="fc-modal-panel mx-auto my-8 w-full {{ $sizeClass }} rounded-xl overflow-hidden">
         <header class="flex items-start justify-between gap-4 border-b border-border-subtle px-5 py-4 min-w-0">
             <div class="min-w-0">
-                <p class="fc-micro-label mb-1">CMD // DIALOG</p>
                 <h2 id="{{ $id }}-title" class="font-display text-lg font-semibold tracking-tight text-ink-primary">
                     {{ $title }}
                 </h2>
@@ -48,7 +42,7 @@
                 type="button"
                 data-bs-dismiss="modal"
                 data-fc-dismiss="modal"
-                aria-label="Close modal"
+                aria-label="{{ __('Close modal') }}"
                 class="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-surface-2/70 text-ink-secondary transition hover:border-border-strong hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
             >
                 <x-icon name="close" :size="18" />

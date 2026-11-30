@@ -31,7 +31,7 @@ class AuthDirectLoginAndPasswordRecoveryTest extends TestCase
         return [
             'customer' => ['customer', 'email', 'email', 'customer.dashboard'],
             'operator email' => ['operator', 'email', 'email', 'operator.dashboard'],
-            'operator username' => ['operator', 'login', 'username', 'operator.country.dashboard'],
+            'operator username' => ['operator', 'login', 'username', 'operator.dashboard'],
             'administrator' => ['admin', 'login', 'username', 'admin.dashboard'],
         ];
     }
@@ -40,7 +40,7 @@ class AuthDirectLoginAndPasswordRecoveryTest extends TestCase
     public function test_portal_login_redirects_directly(string $portal, string $input, string $field, string $dashboard): void
     {
         $user = $this->account($portal);
-        if ($dashboard === 'operator.country.dashboard') {
+        if ($portal === 'operator') {
             $user->operatorProfile()->create([
                 'employee_id' => 'ON-ID-001',
                 'scope_level' => OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR,

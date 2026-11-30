@@ -19,11 +19,13 @@ class ReportPdfExporter
             ->groupBy('escrow_status')->orderBy('escrow_status')->get();
 
         $corridors = $this->dateRange(OpsCargoBooking::query(), $range, 'ops_cargo_bookings.created_at')
-            ->join('routes', 'routes.id', '=', 'ops_cargo_bookings.route_id')
-            ->join('ports as origin', 'origin.id', '=', 'routes.origin_port_id')
-            ->join('ports as destination', 'destination.id', '=', 'routes.destination_port_id')
-            ->selectRaw('origin.country_code as origin_country, destination.country_code as destination_country, count(*) as bookings')
-            ->groupBy('origin.country_code', 'destination.country_code')->orderByDesc('bookings')->get();
+            ->leftJoin('routes', 'routes.id', '=', 'ops_cargo_bookings.route_id')
+            ->leftJoin('ports as route_origin', 'route_origin.id', '=', 'routes.origin_port_id')
+            ->leftJoin('ports as route_destination', 'route_destination.id', '=', 'routes.destination_port_id')
+            ->leftJoin('ports as hub_origin', 'hub_origin.id', '=', 'ops_cargo_bookings.origin_hub_id')
+            ->leftJoin('ports as hub_destination', 'hub_destination.id', '=', 'ops_cargo_bookings.destination_hub_id')
+            ->selectRaw("COALESCE(hub_origin.country_code, route_origin.country_code, 'N/A') as origin_country, COALESCE(hub_destination.country_code, route_destination.country_code, 'N/A') as destination_country, count(*) as bookings")
+            ->groupBy('origin_country', 'destination_country')->orderByDesc('bookings')->get();
 
         $sla = $this->dateRange(OpsShipmentLeg::query(), $range, 'ops_shipment_legs.created_at')
             ->join('ports', 'ports.id', '=', 'ops_shipment_legs.from_hub_id')
@@ -32,7 +34,7 @@ class ReportPdfExporter
 
         $incidents = $this->dateRange(OpsIncidentEscalation::query(), $range, 'created_at')
             ->selectRaw('approval_status, count(*) as total')->groupBy('approval_status')->orderBy('approval_status')->get();
-        $refunds = $this->dateRange(AdmEscrowLedger::query(), $range, 'refunded_at')
+        $refunds = $this->dateRange(AdmEscrowLedger::verifiedRefunds(), $range, 'refunded_at')
             ->whereNotNull('refunded_at')->sum('refunded_amount');
 
         return Pdf::loadView('pdf.admin-executive-report', compact('range', 'escrow', 'corridors', 'sla', 'incidents', 'refunds'))

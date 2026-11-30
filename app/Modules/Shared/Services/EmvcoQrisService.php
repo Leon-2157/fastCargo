@@ -115,6 +115,13 @@ class EmvcoQrisService
         return $result;
     }
 
+    public function isPilotMerchantQr(array $meta): bool
+    {
+        return $meta['valid'] && $meta['poi_method'] === '11' && $meta['currency_code'] === '360'
+            && $meta['country_code'] === 'ID' && filled($meta['merchant_pan'])
+            && $meta['acquirer_label'] === 'GoPay / GoBiz';
+    }
+
     public function isValidEmvcoQris(string $qris): bool
     {
         return $this->parseEmvcoMetadata($qris)['valid'] === true;

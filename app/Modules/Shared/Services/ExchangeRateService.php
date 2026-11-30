@@ -68,10 +68,10 @@ class ExchangeRateService
     /**
      * @return array{currency: string, amount: float, amount_idr: float, rate_to_idr: float, formatted: string}
      */
-    public function convertFromIdr(float $amountIdr, ?string $currencyCode = null): array
+    public function convertFromIdr(float $amountIdr, ?string $currencyCode = null, ?float $rateToIdr = null): array
     {
         $code = $currencyCode !== null ? $this->normalizeCurrency($currencyCode) : $this->activeCurrency();
-        $rateToIdr = $this->rateToIdr($code);
+        $rateToIdr ??= $this->rateToIdr($code);
         $converted = $code === 'IDR'
             ? round($amountIdr, 0)
             : round($amountIdr / max(0.000001, $rateToIdr), 2);

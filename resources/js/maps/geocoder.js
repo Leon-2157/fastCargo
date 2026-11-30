@@ -1,3 +1,5 @@
+import { t } from '../ui/i18n.js';
+
 export function normalizeAseanResult(raw) {
     if (!raw || raw.lat == null || raw.lng == null) return null;
     const lat = Number(raw.lat);
@@ -11,7 +13,7 @@ async function lookup(endpoint, params, signal) {
     const response = await fetch('/geo/' + endpoint + '?' + new URLSearchParams(params), {
         headers: { Accept: 'application/json' }, signal,
     });
-    if (!response.ok) throw new Error('Address lookup unavailable');
+    if (!response.ok) throw new Error(t('maps.geocoder.lookup_unavailable', 'Address lookup unavailable'));
     return response.json();
 }
 
@@ -27,7 +29,7 @@ export async function reverseGeocode(lat, lng, { signal, scope = 'customer_activ
     return data.allowed ? normalizeAseanResult(data) : data;
 }
 
-export function attachGeocoderInput({ inputEl, resultsEl, onSelect, onInput, debounceMs = 220 } = {}) {
+export function attachGeocoderInput({ inputEl, resultsEl, onSelect, onInput, scope, countryCode, debounceMs = 220 } = {}) {
     const input = typeof inputEl === 'string' ? document.getElementById(inputEl) : inputEl;
     const result = typeof resultsEl === 'string' ? document.getElementById(resultsEl) : resultsEl;
     if (!input || !result || input.dataset.fcGeocoderBound) return;
@@ -36,7 +38,6 @@ export function attachGeocoderInput({ inputEl, resultsEl, onSelect, onInput, deb
     input.setAttribute('aria-autocomplete', 'list');
     input.setAttribute('aria-controls', result.id);
     result.setAttribute('role', 'listbox');
-    const indonesian = document.documentElement.lang.startsWith('id');
     let timer;
     let pending;
     let options = [];
@@ -51,7 +52,7 @@ export function attachGeocoderInput({ inputEl, resultsEl, onSelect, onInput, deb
     const status = (message, suspended = false) => {
         const row = document.createElement('div');
         row.setAttribute('role', 'status');
-        row.className = 'px-3 py-2 text-sm ' + (suspended ? 'text-amber-200' : 'text-slate-200');
+        row.className = 'px-3 py-2 text-xs font-medium ' + (suspended ? 'text-amber-600' : 'text-ink-secondary');
         row.textContent = message;
         result.replaceChildren(row);
         if (result.parentElement) result.parentElement.setAttribute('aria-live', 'polite');
@@ -72,7 +73,7 @@ export function attachGeocoderInput({ inputEl, resultsEl, onSelect, onInput, deb
             return;
         }
         if (!matches.length) {
-            status(indonesian ? 'Alamat tidak ditemukan.' : 'No matching addresses.');
+            status(t('maps.geocoder.no_matches', 'No matching addresses.'));
             return;
         }
         matches.forEach((item, index) => {
@@ -87,7 +88,7 @@ export function attachGeocoderInput({ inputEl, resultsEl, onSelect, onInput, deb
             text.append(title);
             if (item.subtitle) {
                 const sub = document.createElement('span');
-                sub.className = 'block text-xs text-slate-300';
+                sub.className = 'fc-geocoder-subtitle block text-xs text-ink-muted';
                 sub.textContent = item.subtitle;
                 text.append(sub);
             }
@@ -100,11 +101,16 @@ export function attachGeocoderInput({ inputEl, resultsEl, onSelect, onInput, deb
             result.append(row);
             options.push({ row, item });
         });
+        if (options.length > 0) {
+            active = 0;
+            options[0].row.setAttribute('aria-selected', 'true');
+            input.setAttribute('aria-activedescendant', options[0].row.id);
+        }
         display(true);
     };
 
     input.addEventListener('input', () => {
-        onInput?.();
+        onInput?.(input.value);
         clearTimeout(timer);
         pending?.abort();
         options = [];
@@ -116,11 +122,13 @@ export function attachGeocoderInput({ inputEl, resultsEl, onSelect, onInput, deb
             pending = new AbortController();
             const { signal } = pending;
             try {
-                const matches = await searchPlaces(query, { signal });
-                if (!signal.aborted && document.activeElement === input) render(matches);
+                const matches = await searchPlaces(query, { signal, scope });
+                if (!signal.aborted && document.activeElement === input) {
+                    render(countryCode ? matches.filter((item) => item.countryCode === countryCode) : matches);
+                }
             } catch (error) {
                 if (!signal.aborted && document.activeElement === input) {
-                    status(indonesian ? 'Pencarian alamat tidak tersedia.' : 'Address search unavailable.');
+                    status(t('maps.geocoder.search_unavailable', 'Address search unavailable.'));
                 }
             }
         }, debounceMs);
@@ -131,9 +139,10 @@ export function attachGeocoderInput({ inputEl, resultsEl, onSelect, onInput, deb
             pending?.abort();
             clearTimeout(timer);
             display(false);
-        } else if (event.key === 'Enter' && options[active] && input.getAttribute('aria-expanded') === 'true') {
+        } else if (event.key === 'Enter' && options.length > 0 && input.getAttribute('aria-expanded') === 'true') {
             event.preventDefault();
-            select(options[active].item);
+            const chosen = options[active >= 0 ? active : 0];
+            if (chosen) select(chosen.item);
         } else if (options.length && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
             event.preventDefault();
             const direction = event.key === 'ArrowUp' ? -1 : 1;

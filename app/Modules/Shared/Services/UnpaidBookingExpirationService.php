@@ -4,6 +4,7 @@ namespace App\Modules\Shared\Services;
 
 use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\OpsCargoBooking;
+use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\OpsTrackingEvent;
 use App\Modules\Shared\Models\PaymentTransaction;
 use Illuminate\Support\Facades\DB;
@@ -64,22 +65,32 @@ class UnpaidBookingExpirationService
                 ->update(['payment_status' => PaymentTransaction::STATUS_EXPIRED]);
 
             $booking = $lockedInvoice->booking;
-            if (
-                $booking
-                && ! in_array($booking->cargo_status, [OpsCargoBooking::STATUS_DELIVERED, OpsCargoBooking::STATUS_CANCELLED], true)
-            ) {
-                $booking->update([
-                    'cargo_status' => OpsCargoBooking::STATUS_CANCELLED,
-                ]);
+            if ($booking) {
+                if ($booking->cargo_status !== OpsCargoBooking::STATUS_DELIVERED) {
+                    $booking->shipmentLegs()
+                        ->whereNotIn('status', [
+                            OpsShipmentLeg::STATUS_COMPLETED,
+                            OpsShipmentLeg::STATUS_FAILED,
+                            OpsShipmentLeg::STATUS_CANCELLED,
+                        ])
+                        ->update(['status' => OpsShipmentLeg::STATUS_CANCELLED]);
+                }
 
-                OpsTrackingEvent::create([
-                    'cargo_booking_id' => $booking->id,
-                    'event_name' => 'Booking auto-cancelled after 24-hour unpaid payment window expired',
-                    'current_status' => OpsCargoBooking::STATUS_CANCELLED,
-                    'latitude' => (float) ($booking->origin_lat ?? -6.1050),
-                    'longitude' => (float) ($booking->origin_lng ?? 106.8847),
-                    'event_timestamp' => now(),
-                ]);
+                if (! in_array($booking->cargo_status, [OpsCargoBooking::STATUS_DELIVERED, OpsCargoBooking::STATUS_CANCELLED], true)) {
+                    $booking->update([
+                        'cargo_status' => OpsCargoBooking::STATUS_CANCELLED,
+                    ]);
+
+                    OpsTrackingEvent::create([
+                        'cargo_booking_id' => $booking->id,
+                        'event_type' => 'booking_expired',
+                        'source' => 'system',
+                        'actor_role' => 'system',
+                        'event_name' => __('Booking auto-cancelled after 24-hour unpaid payment window expired'),
+                        'current_status' => OpsCargoBooking::STATUS_CANCELLED,
+                        'event_timestamp' => now(),
+                    ]);
+                }
             }
 
             $invoice->refresh();

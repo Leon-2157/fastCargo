@@ -41,10 +41,10 @@ class ResetPasswordController extends Controller
         );
 
         if (! $result['success']) {
-            return back()->withErrors(['email' => $result['message']])->onlyInput('email');
+            return back()->withErrors(['email' => __($result['message'])])->onlyInput('email');
         }
 
         return redirect()->route('operator.login')
-            ->with('status', $result['message']);
+            ->with('status', __($result['message']));
     }
 }

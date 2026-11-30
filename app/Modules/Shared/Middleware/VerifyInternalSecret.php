@@ -15,7 +15,7 @@ class VerifyInternalSecret
         $provided = (string) $request->header('X-Internal-Secret', '');
 
         if ($secret === '' || ! hash_equals($secret, $provided)) {
-            abort(403, 'Forbidden: Invalid internal secret.');
+            abort(403, __('Forbidden: Invalid internal secret.'));
         }
 
         return $next($request);

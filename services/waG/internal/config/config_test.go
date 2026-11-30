@@ -56,6 +56,16 @@ func TestProductionValidationAcceptsCompleteCloudConfiguration(t *testing.T) {
 	if err := c.ValidateForProduction(); err != nil {
 		t.Fatalf("valid Cloud API config rejected: %v", err)
 	}
+	pilot := c.Snapshot()
+	pilot.WhatsAppMode = "whatsmeow"
+	pilot.WhatsAppCloudAccessToken = ""
+	if err := pilot.ValidateForProduction(); err != nil {
+		t.Fatalf("valid paired-device pilot rejected: %v", err)
+	}
+	pilot.WebhookURL = "http://example.test/webhook"
+	if err := pilot.ValidateForProduction(); err == nil {
+		t.Fatal("insecure production callback accepted")
+	}
 	c.WhatsAppOTPTemplateDefault = ""
 	if err := c.ValidateForProduction(); err == nil {
 		t.Fatal("missing OTP template should block production")

@@ -98,9 +98,49 @@ function syncSidebarBackdrop(sidebar) {
     backdrop.classList.toggle('hidden', !showBackdrop);
 }
 
+function getSidebarStorageKey() {
+    const portalRole = document.body?.getAttribute('data-portal-role') || 'default';
+    return `fc_sidebar_collapsed_${portalRole}`;
+}
+
+function readSidebarCollapsedPreference() {
+    try {
+        return window.localStorage.getItem(getSidebarStorageKey()) === '1';
+    } catch {
+        return false;
+    }
+}
+
+function writeSidebarCollapsedPreference(collapsed) {
+    try {
+        window.localStorage.setItem(getSidebarStorageKey(), collapsed ? '1' : '0');
+    } catch {
+        // Ignore storage quota or private-mode restrictions.
+    }
+}
+
+function applyDesktopSidebarState(sidebar, collapsed) {
+    document.body.classList.toggle('sidebar-toggled', collapsed);
+    sidebar.classList.toggle('toggled', collapsed);
+    if (collapsed) {
+        sidebar.querySelectorAll('.collapse.show').forEach((col) => {
+            Collapse.getOrCreateInstance(col, { toggle: false })?.hide();
+        });
+    }
+    const toggleBtn = document.getElementById('sidebarToggle');
+    if (toggleBtn) {
+        toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    }
+    syncSidebarBackdrop(sidebar);
+}
+
 function initSidebarAndScrollLegacyHooks() {
     const sidebar = document.querySelector('.sidebar');
     if (sidebar) {
+        if (window.innerWidth >= 1024 && readSidebarCollapsedPreference()) {
+            applyDesktopSidebarState(sidebar, true);
+        }
+
         const backdrop = document.getElementById('sidebarBackdrop');
         if (backdrop && backdrop.dataset.fcBound !== '1') {
             backdrop.dataset.fcBound = '1';
@@ -119,11 +159,16 @@ function initSidebarAndScrollLegacyHooks() {
             btn.addEventListener('click', () => {
                 document.body.classList.toggle('sidebar-toggled');
                 sidebar.classList.toggle('toggled');
+                const isCollapsed = sidebar.classList.contains('toggled');
                 syncSidebarBackdrop(sidebar);
-                if (sidebar.classList.contains('toggled') && window.innerWidth >= 1024) {
-                    sidebar.querySelectorAll('.collapse.show').forEach((col) => {
-                        Collapse.getOrCreateInstance(col, { toggle: false })?.hide();
-                    });
+                if (window.innerWidth >= 1024) {
+                    writeSidebarCollapsedPreference(isCollapsed);
+                    btn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
+                    if (isCollapsed) {
+                        sidebar.querySelectorAll('.collapse.show').forEach((col) => {
+                            Collapse.getOrCreateInstance(col, { toggle: false })?.hide();
+                        });
+                    }
                 }
             });
         });

@@ -136,8 +136,9 @@ class EscrowReleaseService
      */
     public function executeRevenueSplit(OpsCargoBooking $booking, float $totalPaid): AdmRevenueSplit
     {
-        $platformFee = round($totalPaid * 0.12, 2);
-        $taxAndPort = round($totalPaid * 0.10, 2);
+        $percentages = EscrowPolicy::percentages(EscrowPolicy::FEES);
+        $platformFee = round($totalPaid * (float) $percentages['platform_fee_percent'] / 100, 2);
+        $taxAndPort = min(round($totalPaid - $platformFee, 2), round($totalPaid * (float) $percentages['port_dues_percent'] / 100, 2));
         $operatorShare = round($totalPaid - $platformFee - $taxAndPort, 2);
         $netProfit = round($platformFee * 0.75, 2);
 

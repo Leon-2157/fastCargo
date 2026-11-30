@@ -1,0 +1,211 @@
+/* Deep Navy + Cyan/Indigo/Amber/Crimson theme tokens and surface resets (Admin Portal only). */
+
+html:has(> body[data-portal-role="admin"]) {
+    color-scheme: dark;
+    background-color: #02040A;
+}
+
+[data-portal-role="admin"] {
+    color-scheme: dark;
+
+    --adm-shell: #02040A;
+    --adm-canvas: #050914;
+    --adm-card: #0B1222;
+    --adm-card-elevated: #111B33;
+    --adm-card-hover: #172542;
+
+    --adm-accent: #38BDF8;
+    --adm-accent-deep: #0284C7;
+    --adm-accent-solid: #0369A1;
+    --adm-accent-soft: rgba(56, 189, 248, 0.14);
+    --adm-accent-border: rgba(56, 189, 248, 0.36);
+
+    --adm-indigo: #818CF8;
+    --adm-indigo-soft: rgba(129, 140, 248, 0.15);
+    --adm-indigo-border: rgba(129, 140, 248, 0.38);
+
+    --adm-emerald: #10B981;
+    --adm-emerald-soft: rgba(16, 185, 129, 0.14);
+    --adm-emerald-border: rgba(16, 185, 129, 0.38);
+
+    --adm-amber: #F59E0B;
+    --adm-amber-soft: rgba(245, 158, 11, 0.14);
+    --adm-amber-border: rgba(245, 158, 11, 0.38);
+
+    --adm-crimson: #F43F5E;
+    --adm-crimson-deep: #E11D48;
+    --adm-crimson-soft: rgba(244, 63, 94, 0.14);
+    --adm-crimson-border: rgba(244, 63, 94, 0.42);
+
+    --adm-ink-primary: #F8FAFC;
+    --adm-ink-secondary: #CBD5E1;
+    --adm-ink-muted: #94A3B8;
+
+    --adm-border-hairline: rgba(148, 163, 184, 0.16);
+    --adm-border-subtle: rgba(148, 163, 184, 0.14);
+    --adm-border-strong: rgba(56, 189, 248, 0.34);
+    --adm-shadow-card: 0 12px 32px -12px rgba(2, 6, 23, 0.65);
+    --adm-shadow-floating: 0 18px 42px -12px rgba(2, 6, 23, 0.84);
+
+    /* Remap shared mission-control tokens for automatic x-ui.* compatibility */
+    --color-canvas: #02040A;
+    --color-surface-0: #050914;
+    --color-surface-1: #0B1222;
+    --color-surface-2: #111B33;
+    --color-surface-3: #172542;
+    --color-plasma-cyan: #38BDF8;
+    --color-cyan-glow: #38BDF8;
+    --color-cyan-deep: #0284C7;
+    --color-emerald-glow: #10B981;
+    --color-emerald-deep: #059669;
+    --color-indigo-glow: #818CF8;
+    --color-indigo-deep: #6366F1;
+    --color-amber-glow: #F59E0B;
+    --color-amber-deep: #D97706;
+    --color-crimson-glow: #F43F5E;
+    --color-crimson-deep: #E11D48;
+    --color-ink-primary: #F8FAFC;
+    --color-ink-secondary: #CBD5E1;
+    --color-ink-muted: #94A3B8;
+    --color-border-hairline: rgba(148, 163, 184, 0.16);
+    --color-border-subtle: rgba(148, 163, 184, 0.14);
+    --color-border-strong: rgba(56, 189, 248, 0.34);
+
+    --fc-canvas: #02040A;
+    --fc-surface-0: #050914;
+    --fc-surface-1: #0B1222;
+    --fc-surface-2: #111B33;
+    --fc-plasma-cyan: #38BDF8;
+    --fc-accent: #38BDF8;
+    --fc-accent-strong: #0284C7;
+    --fc-emerald: #10B981;
+    --fc-indigo: #818CF8;
+    --fc-amber: #F59E0B;
+    --fc-crimson: #F43F5E;
+    --fc-border: rgba(148, 163, 184, 0.16);
+    --fc-border-strong: rgba(56, 189, 248, 0.34);
+    --fc-text: #F8FAFC;
+    --fc-text-secondary: #CBD5E1;
+    --fc-text-muted: #94A3B8;
+
+    --shadow-hud: var(--adm-shadow-card);
+    --shadow-glow-cyan: 0 0 24px -6px rgba(56, 189, 248, 0.32);
+    --shadow-glass-rim: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+
+    background-color: #02040A;
+    color: #F8FAFC;
+    font-family: var(--font-sans);
+}
+
+[data-portal-role="admin"] h1,
+[data-portal-role="admin"] h2,
+[data-portal-role="admin"] h3,
+[data-portal-role="admin"] h4,
+[data-portal-role="admin"] h5,
+[data-portal-role="admin"] h6,
+[data-portal-role="admin"] .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+}
+
+[data-portal-role="admin"] code,
+[data-portal-role="admin"] kbd,
+[data-portal-role="admin"] pre,
+[data-portal-role="admin"] samp,
+[data-portal-role="admin"] .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+[data-portal-role="admin"] .tabular-nums,
+[data-portal-role="admin"] .fc-tabular,
+[data-portal-role="admin"] .cockpit-tabular,
+[data-portal-role="admin"] .adm-tabular {
+    font-variant-numeric: tabular-nums;
+}
+
+[data-portal-role="admin"] .fc-micro-label {
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--adm-ink-muted);
+}
+
+[data-portal-role="admin"],
+[data-portal-role="admin"] * {
+    scrollbar-width: thin;
+    scrollbar-color: #1E293B #050914;
+}
+
+[data-portal-role="admin"]::-webkit-scrollbar,
+[data-portal-role="admin"] *::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+}
+
+[data-portal-role="admin"]::-webkit-scrollbar-track,
+[data-portal-role="admin"] *::-webkit-scrollbar-track {
+    background: #050914;
+}
+
+[data-portal-role="admin"]::-webkit-scrollbar-thumb,
+[data-portal-role="admin"] *::-webkit-scrollbar-thumb {
+    background: #1E293B;
+    border-radius: 9999px;
+    border: 1px solid #050914;
+}
+
+[data-portal-role="admin"]::-webkit-scrollbar-thumb:hover,
+[data-portal-role="admin"] *::-webkit-scrollbar-thumb:hover {
+    background: #334155;
+}
+
+[data-portal-role="admin"] ::selection {
+    background-color: rgba(56, 189, 248, 0.28);
+    color: #F8FAFC;
+}
+
+[data-portal-role="admin"] input,
+[data-portal-role="admin"] textarea {
+    caret-color: #38BDF8;
+}
+
+[data-portal-role="admin"] :focus-visible {
+    outline: 2px solid #38BDF8;
+    outline-offset: 2px;
+}
+
+@layer components {
+    /* Strip sci-fi corner brackets, starfield, scanlines, and grid overlays in Admin */
+    [data-portal-role="admin"] .fc-corner-tl,
+    [data-portal-role="admin"] .fc-corner-tr,
+    [data-portal-role="admin"] .fc-corner-bl,
+    [data-portal-role="admin"] .fc-corner-br,
+    [data-portal-role="admin"] .fc-spacex-frame::before,
+    [data-portal-role="admin"] .fc-scanline-hud::after,
+    [data-portal-role="admin"] .fc-space-starfield {
+        display: none !important;
+    }
+
+    [data-portal-role="admin"] .fc-orbital-grid,
+    [data-portal-role="admin"] .fc-radar-mesh {
+        background-image: none !important;
+        background-color: transparent !important;
+    }
+
+    [data-portal-role="admin"] .fc-beacon {
+        animation: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-portal-role="admin"],
+    [data-portal-role="admin"] * {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

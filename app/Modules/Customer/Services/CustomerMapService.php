@@ -6,6 +6,7 @@ use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Services\Maps\BaseMapBuilder;
 use App\Modules\Shared\Services\Maps\RouteGeometryService;
+use App\Modules\Shared\Services\UserTimezoneService;
 
 class CustomerMapService
 {
@@ -28,7 +29,8 @@ class CustomerMapService
                 'route.destinationPort',
                 'shipmentLegs.fromHub',
                 'shipmentLegs.toHub',
-                'trackingEvents' => fn ($q) => $q->reorder('event_timestamp', 'desc')->limit(1),
+                'trackingEvents' => fn ($q) => $q->latestTimeline()->limit(1),
+                'positionEvents' => fn ($q) => $q->limit(1),
             ]);
         $allBookings = (clone $query)
             ->latest()
@@ -59,26 +61,29 @@ class CustomerMapService
             'geometry' => app(RouteGeometryService::class)->buildBookingGeometryPayload($focused, 'detailed'),
         ] : null;
 
+        $defaultLayer = (count($activeItems) === 0 && count($allItems) > 0) ? 'all' : 'active';
+        $generatedAt = app(UserTimezoneService::class)->format(now(), $user, 'H:i:s');
+
         return [
             'role' => 'customer',
             'mode' => 'customer_tracking',
             'detail_level' => 'detailed',
-            'default_layer' => 'active',
+            'default_layer' => $defaultLayer,
             'focused_booking' => $focusedPayload,
-            'generated_at' => now()->format('H:i:s'),
+            'generated_at' => $generatedAt,
             'hub_anchor' => null,
             'layers' => [
                 'active' => [
                     'key' => 'active',
-                    'label' => 'Active',
-                    'description' => 'Active shipments currently in customs, terminal, or transit',
+                    'label' => __('Active'),
+                    'description' => __('Active shipments currently in customs, terminal, or transit'),
                     'unmapped_count' => $activeUnmapped,
                     'items' => $activeItems,
                 ],
                 'all' => [
                     'key' => 'all',
-                    'label' => 'All',
-                    'description' => 'All recent customer consignments including delivered orders',
+                    'label' => __('All'),
+                    'description' => __('All recent customer consignments including delivered orders'),
                     'unmapped_count' => $allUnmapped,
                     'items' => $allItems,
                 ],
@@ -93,7 +98,7 @@ class CustomerMapService
      */
     public function buildPublicTrackingPayload(OpsCargoBooking $booking): array
     {
-        $booking->loadMissing(['shipper:id,name', 'originHub', 'destinationHub', 'route.originPort', 'route.destinationPort', 'shipmentLegs', 'trackingEvents']);
+        $booking->loadMissing(['shipper:id,name', 'originHub', 'destinationHub', 'route.originPort', 'route.destinationPort', 'shipmentLegs', 'trackingEvents', 'positionEvents']);
 
         [$items] = $this->builder->mapBookingsToMarkers(
             collect([$booking]),
@@ -111,8 +116,8 @@ class CustomerMapService
             'layers' => [
                 'active' => [
                     'key' => 'active',
-                    'label' => 'Transit Corridor',
-                    'description' => 'Hub-to-hub progress (residential pickup/delivery coordinates masked)',
+                    'label' => __('Transit Corridor'),
+                    'description' => __('Hub-to-hub progress (residential pickup/delivery coordinates masked)'),
                     'unmapped_count' => 0,
                     'items' => $items,
                 ],

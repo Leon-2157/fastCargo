@@ -9,13 +9,20 @@
 @php
   $safeRole = in_array($role ?? null, ['customer', 'operator', 'admin'], true) ? $role : 'customer';
   $resolvedUser = $user ?? auth($safeRole)->user();
-  $displayName = $resolvedUser?->name ?? 'Operator / User';
+  $displayName = $resolvedUser?->name ?? __('Operator / User');
   $displayEmail = $resolvedUser?->email ?? '';
   $roleStatus = match ($safeRole) {
-      'operator' => $isCountryOperator ? 'country_operator' : 'hub_operator',
+      'operator' => 'country_operator',
       'admin' => 'admin',
       default => 'customer',
   };
+  $operatorScopeLabel = null;
+  if ($safeRole === 'operator') {
+      $opProf = $resolvedUser?->operatorProfile;
+      if ($opProf) {
+          $operatorScopeLabel = __('COUNTRY DESK').' · '.strtoupper((string) ($opProf->country_code ?? 'ID'));
+      }
+  }
 @endphp
 
 <header class="fc-topbar-hud fc-spacex-frame sticky top-3 z-30 mx-3 mt-3 rounded-xl px-4 sm:px-5">
@@ -29,15 +36,21 @@
       <button
         id="sidebarToggleTop"
         type="button"
-        aria-label="Toggle navigation menu"
+        aria-label="{{ __('Toggle navigation menu') }}"
         class="lg:hidden min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-lg border border-border-hairline bg-surface-2 text-ink-primary hover:border-border-strong transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
       >
         <x-icon name="menu" :size="20" />
       </button>
 
       <x-ui.badge :status="$roleStatus" size="sm">
-        {{ strtoupper($safeRole) }}
+        {{ match ($safeRole) { 'admin' => __('ADMIN'), 'operator' => __('OPERATOR'), default => __('CUSTOMER') } }}
       </x-ui.badge>
+
+      @if ($operatorScopeLabel)
+        <span class="hidden md:inline-flex items-center rounded-md border border-border-hairline bg-surface-2/85 px-2 py-1 font-mono text-[11px] font-semibold tracking-wider text-cyan-glow">
+          {{ $operatorScopeLabel }}
+        </span>
+      @endif
 
       @if (filled($pageTitle))
         <div class="hidden sm:inline-flex items-center gap-2 fc-badge fc-badge-emerald min-w-0 max-w-[200px] md:max-w-sm lg:max-w-md" data-topbar-page-title>
@@ -91,7 +104,7 @@
             <button
               type="submit"
               role="menuitem"
-              aria-label="Sign out"
+              aria-label="{{ __('Sign out') }}"
               class="w-full min-h-[44px] inline-flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#FDA4AF] hover:bg-crimson-glow/15 hover:text-white transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-crimson-glow"
             >
               <x-icon name="logout" :size="16" class="shrink-0" />

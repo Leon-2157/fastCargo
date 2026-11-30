@@ -39,6 +39,13 @@ class AiModelRegistry
     // Prefer database settings over static config to allow runtime changes without restart.
     public static function settingValue(string $key, string $default = ''): string
     {
+        if (app()->isProduction() && in_array($key, [
+            'custom_ai_api_key', 'custom_ai_base_url', 'rest_llm_api_key', 'rest_llm_base_url',
+            'gemini_api_key', 'gemini_base_url',
+        ], true)) {
+            return $default;
+        }
+
         $settings = static::runtimeSettings();
         $value = $settings[$key] ?? null;
 

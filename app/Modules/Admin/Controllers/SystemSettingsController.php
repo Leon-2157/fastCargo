@@ -8,6 +8,7 @@ use App\Modules\Admin\Services\Settings\PaymentSettingsManager;
 use App\Modules\Shared\AI\AiQuotaGuard;
 use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Services\AuditLogService;
+use App\Modules\Shared\Services\Escrow\EscrowPolicy;
 use App\Modules\Shared\WhatsApp\WaGatewayClient;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -15,10 +16,19 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class SystemSettingsController extends Controller
 {
-    private const SECRET_KEYS = ['custom_ai_api_key', 'rest_llm_api_key', 'gemini_api_key', 'mail_password', 'payg_secret'];
+    private const SECRET_KEYS = ['custom_ai_api_key', 'rest_llm_api_key', 'gemini_api_key', 'mail_password', 'mail_resend_key', 'payg_secret'];
+
+    private const ENVIRONMENT_SETTINGS = [
+        'custom_ai_base_url', 'rest_llm_base_url', 'gemini_base_url',
+        'mail_mailer', 'mail_host', 'mail_port', 'mail_username', 'mail_encryption',
+        'mail_from_address', 'mail_from_name', 'payg_qris_static_payload', 'payg_sgpay_static_qr',
+    ];
 
     public function __construct(
         private readonly WaGatewayClient $waClient,
@@ -31,11 +41,22 @@ class SystemSettingsController extends Controller
     {
         $ai = $this->aiSettings->buildConfig();
         $payg = $this->paymentSettings->buildConfig();
+        $failedJobs = DB::table(config('queue.failed.table', 'failed_jobs'))
+            ->latest('failed_at')
+            ->paginate(15, ['uuid', 'connection', 'queue', 'failed_at', 'payload', 'exception'], 'health_page')
+            ->through(function ($job) {
+                $job->job_name = data_get(json_decode($job->payload, true), 'displayName');
+                $job->exception_summary = app()->isProduction() ? null : Str::limit(strtok($job->exception, "\r\n") ?: '', 200);
+                unset($job->payload, $job->exception);
+
+                return $job;
+            })
+            ->appends(['tab' => 'health']);
 
         return view('admin.system_settings.index', [
             'role' => 'admin',
+            'settings' => AdmSystemSetting::where('key', 'operator_vpn_whitelist')->get()->keyBy('key'),
             'aiQuotaLimits' => $quota->limits(),
-            'settings' => AdmSystemSetting::all()->keyBy('key'),
             'aiConfig' => $ai['aiConfig'],
             'aiModelsRegistry' => $ai['aiModelsRegistry'],
             'mailConfig' => $this->mailSettings->getSummary(),
@@ -47,11 +68,19 @@ class SystemSettingsController extends Controller
             'mailAiProvider' => $ai['mailAiProvider'],
             'wa_ai_provider' => $ai['waAiProvider'],
             'mail_ai_provider' => $ai['mailAiProvider'],
+            'failedJobs' => $failedJobs,
+            'feePercentages' => EscrowPolicy::percentages(EscrowPolicy::FEES),
+            'milestonePercentages' => EscrowPolicy::percentages(EscrowPolicy::MILESTONES),
         ]);
     }
 
     public function update(Request $request): RedirectResponse|JsonResponse
     {
+        if (app()->isProduction()) {
+            $managed = array_merge(self::SECRET_KEYS, self::ENVIRONMENT_SETTINGS);
+            abort_if(array_intersect(array_keys($request->all()), $managed) !== [], 403, __('Configure integrations through the server environment.'));
+        }
+
         $validated = $request->validate([
             'ai_rate_limit_per_min' => ['sometimes', 'required', 'integer', 'between:1,1000'],
             'ai_quota_customer_daily' => ['sometimes', 'required', 'integer', 'between:1,100000'],
@@ -70,15 +99,18 @@ class SystemSettingsController extends Controller
             'gemini_api_key' => ['nullable', 'string', 'max:255'],
             'gemini_model' => ['nullable', 'string', 'max:120'],
             'operator_vpn_whitelist' => ['nullable', 'string', 'max:2000'],
-            'platform_fee_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
-            'escrow_milestone_1_percent' => ['nullable', 'integer', 'min:0', 'max:100'],
-            'escrow_milestone_2_percent' => ['nullable', 'integer', 'min:0', 'max:100'],
-            'escrow_milestone_3_percent' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'platform_fee_percent' => ['sometimes', 'required', 'numeric', 'between:0,100'],
+            'operator_pool_percent' => ['sometimes', 'required', 'numeric', 'between:0,100'],
+            'port_dues_percent' => ['sometimes', 'required', 'numeric', 'between:0,100'],
+            'escrow_milestone_1_percent' => ['sometimes', 'required', 'numeric', 'between:0,100'],
+            'escrow_milestone_2_percent' => ['sometimes', 'required', 'numeric', 'between:0,100'],
+            'escrow_milestone_3_percent' => ['sometimes', 'required', 'numeric', 'between:0,100'],
             'mail_mailer' => ['nullable', 'string', 'in:smtp,log,resend'],
             'mail_host' => ['nullable', 'string', 'max:255'],
             'mail_port' => ['nullable', 'integer', 'min:1', 'max:65535'],
             'mail_username' => ['nullable', 'string', 'max:255'],
             'mail_password' => ['nullable', 'string', 'max:255'],
+            'mail_resend_key' => ['nullable', 'string', 'max:255'],
             'mail_encryption' => ['nullable', 'string', 'in:tls,ssl,none'],
             'mail_from_address' => ['nullable', 'email', 'max:255'],
             'mail_from_name' => ['nullable', 'string', 'max:255'],
@@ -88,32 +120,46 @@ class SystemSettingsController extends Controller
             'payg_secret' => ['nullable', 'string', 'max:255'],
         ]);
 
-        if (isset($validated['operator_vpn_whitelist'])) {
-            $normalizedWhitelist = $this->mailSettings->normalizeVpnWhitelist((string) $validated['operator_vpn_whitelist']);
+        if (array_key_exists('operator_vpn_whitelist', $validated)) {
+            $normalizedWhitelist = $this->mailSettings->normalizeVpnWhitelist($validated['operator_vpn_whitelist'] ?? '[]');
             if ($normalizedWhitelist === null) {
-                return back()->withErrors(['operator_vpn_whitelist' => 'VPN whitelist must be a valid JSON CIDR array.'])->withInput();
+                throw ValidationException::withMessages(['operator_vpn_whitelist' => __('Enter a JSON array of valid IP addresses or CIDR ranges.')]);
             }
             $validated['operator_vpn_whitelist'] = $normalizedWhitelist;
         }
 
         $validated = $this->paymentSettings->validateAndNormalizeStaticQr($validated);
-        $auditChanges = $this->mailSettings->persistValidatedSettings($validated, self::SECRET_KEYS);
-        $this->aiSettings->syncModelRegistryFromUpdate($validated);
+        DB::transaction(function () use ($validated, $request): void {
+            EscrowPolicy::validateUpdate($validated);
+            $auditChanges = $this->mailSettings->persistValidatedSettings($validated, self::SECRET_KEYS);
+            $this->aiSettings->syncModelRegistryFromUpdate($validated);
+            if ($auditChanges['after'] !== []) {
+                AuditLogService::record('SYSTEM_SETTINGS_UPDATED', 'adm_system_settings', 'platform_config',
+                    $auditChanges['before'], $auditChanges['after'], $request);
+            }
+        }, 3);
         $this->mailSettings->clearSettingsCaches($validated);
         $this->paymentSettings->syncDaemonSettings($validated);
         if (array_intersect_key($validated, AiQuotaGuard::SETTINGS)) {
             Cache::forget('ai_quota:settings');
         }
-        AuditLogService::record('SYSTEM_SETTINGS_UPDATED', 'adm_system_settings', 'platform_config', null, $auditChanges, $request);
 
         return $request->wantsJson()
-            ? response()->json(['success' => true, 'message' => 'AI configuration settings saved successfully.'])
-            : back()->with('success', 'System settings have been updated successfully.');
+            ? response()->json(['success' => true, 'message' => __('System settings updated.')])
+            : back()->with('success', __('System settings updated.'));
     }
 
-    public function revealPaymentSecret(): JsonResponse
+    public function revealPaymentSecret(Request $request): JsonResponse
     {
-        return response()->json(['success' => true, 'secret' => $this->paymentSettings->revealSecret()]);
+        abort_if(app()->isProduction(), 403);
+
+        $request->validate(['password' => ['required', 'string', 'current_password:admin']], [
+            'password.current_password' => __('The admin password is incorrect.'),
+        ]);
+        AuditLogService::record('PAYG_SECRET_REVEALED', 'adm_system_settings', 'payg_secret', null, null, $request);
+
+        return response()->json(['success' => true, 'secret' => $this->paymentSettings->revealSecret()])
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function previewPaymentQr(Request $request): JsonResponse
@@ -133,14 +179,26 @@ class SystemSettingsController extends Controller
 
     public function switchAiProvider(Request $request): RedirectResponse
     {
+        abort_if(app()->isProduction(), 403);
+
         $validated = $request->validate(['ai_provider' => ['required', 'in:custom,rest_llm,gemini']]);
         $this->aiSettings->switchProvider($validated['ai_provider'], $request);
 
-        return back()->with('success', "Active AI intelligence engine switched to {$validated['ai_provider']}.");
+        return back()->with('success', __('Active AI engine updated.'));
     }
 
-    public function testAiConnection(Request $request): JsonResponse
+    public function testAiConnection(Request $request): JsonResponse|RedirectResponse
     {
+        if (app()->isProduction()) {
+            $validated = $request->validate(['provider' => ['required', 'in:rest_llm,gemini,custom']]);
+            $result = $this->aiSettings->testConnection($validated);
+
+            return $request->expectsJson()
+                ? response()->json($result)
+                : redirect()->route('admin.settings.index', ['tab' => 'ai'])
+                    ->with($result['success'] ? 'success' : 'error', $result['message']);
+        }
+
         $validated = $request->validate([
             'provider' => ['required', 'string', 'in:rest_llm,gemini,custom'],
             'rest_llm_api_key' => ['nullable', 'string'],

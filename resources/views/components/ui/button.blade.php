@@ -12,8 +12,8 @@
     $variants = [
         'primary' => 'fc-btn fc-btn-primary',
         'secondary' => 'fc-btn fc-btn-secondary',
-        'emerald' => 'fc-btn bg-emerald-deep/25 hover:bg-emerald-deep/40 text-ink-primary border border-emerald-glow/60 backdrop-blur-md [clip-path:polygon(0_0,calc(100%-10px)_0,100%_10px,100%_100%,10px_100%,0_calc(100%-10px))] !rounded-none',
-        'amber' => 'fc-btn bg-amber-glow/85 hover:bg-amber-glow text-canvas font-semibold border border-amber-glow [clip-path:polygon(0_0,calc(100%-10px)_0,100%_10px,100%_100%,10px_100%,0_calc(100%-10px))] !rounded-none',
+        'emerald' => 'fc-btn bg-emerald-deep/25 hover:bg-emerald-deep/40 text-ink-primary border border-emerald-glow/60 rounded-full',
+        'amber' => 'fc-btn bg-amber-glow/85 hover:bg-amber-glow text-canvas font-semibold border border-amber-glow rounded-full',
         'danger' => 'fc-btn fc-btn-danger',
         'ghost' => 'fc-btn fc-btn-ghost',
     ];

@@ -164,8 +164,8 @@ func (m *Manager) Init() error {
 		go m.runCloudInbox(ctx)
 		return nil
 	}
-	if cfg.AppEnv == "production" {
-		return fmt.Errorf("klien WhatsApp Web tidak boleh dijalankan pada production")
+	if cfg.AppEnv == "production" && cfg.WhatsAppMode != "whatsmeow" {
+		return fmt.Errorf("mode WhatsApp production tidak valid")
 	}
 	if cfg.WhatsAppMode != "whatsmeow" && cfg.WhatsAppMode != "mock" {
 		return fmt.Errorf("WHATSAPP_MODE tidak dikenal")
@@ -528,9 +528,6 @@ func (m *Manager) SendMessage(toPhone, message string) (string, error) {
 		audit.Get().Record(clean, "manual_send", message, "success", "")
 		return id, nil
 	}
-	if config.Get().Snapshot().AppEnv == "production" {
-		return "", fmt.Errorf("pengiriman WhatsApp tidak tersedia: koneksi Cloud API belum aktif")
-	}
 
 	m.mu.RLock()
 	cli := m.client
@@ -587,9 +584,6 @@ func (m *Manager) SendOTPMessage(toPhone, code, purpose, textMessage string, exp
 		}
 		return m.sendCloudOTPTemplate(clean, template, cfg.WhatsAppOTPLanguage, code)
 	}
-	if cfg.AppEnv == "production" {
-		return "", fmt.Errorf("OTP tidak dapat dikirim tanpa WhatsApp Business Cloud API")
-	}
 	return m.SendMessage(clean, textMessage)
 }
 
@@ -599,9 +593,18 @@ func (m *Manager) GetStatus() GatewayStatus {
 	defer m.mu.RUnlock()
 
 	uptime := int64(time.Since(m.startTime).Seconds())
-	paired := m.state == "connected"
+	cfg := config.Get().Snapshot()
+	state := m.state
+	paired := state == "connected"
+	if paired && cfg.WhatsAppMode == "whatsmeow" && (m.client == nil || !m.client.IsConnected() || !m.client.IsLoggedIn()) {
+		state = "disconnected"
+		paired = false
+	}
 
-	user := m.connectedUser
+	var user *UserInfo
+	if paired {
+		user = m.connectedUser
+	}
 	if user != nil {
 		userCopy := *user
 		if m.client != nil && m.client.Store != nil {
@@ -622,8 +625,8 @@ func (m *Manager) GetStatus() GatewayStatus {
 	}
 
 	return GatewayStatus{
-		Service:       config.Get().Snapshot().AppName + " WhatsApp Gateway",
-		Status:        m.state,
+		Service:       cfg.AppName + " WhatsApp Gateway",
+		Status:        state,
 		Paired:        paired,
 		QrImage:       m.currentQrImage,
 		PairingCode:   m.currentPairCode,

@@ -32,9 +32,13 @@ class ClaimController
 
         try {
             $incident = DB::transaction(function () use ($customer, $owned, $data, $photoService, &$storedPath): OpsIncidentEscalation {
-                $booking = OpsCargoBooking::lockForUpdate()->findOrFail($owned->id);
+                $booking = OpsCargoBooking::with(['escrowLedger', 'invoices', 'customerClaims', 'epod', 'shipmentLegs'])
+                    ->lockForUpdate()
+                    ->findOrFail($owned->id);
                 if (! $booking->canFileCustomerClaim()) {
-                    throw ValidationException::withMessages(['category' => 'This shipment is outside the claim window or already has a claim under review.']);
+                    throw ValidationException::withMessages([
+                        'category' => __('This shipment is outside the claim window, already refunded, or already has an active claim.'),
+                    ]);
                 }
 
                 $incident = $booking->customerClaims()->create([
@@ -63,14 +67,15 @@ class ClaimController
 
         $this->notifyReviewers($owned, $incident);
 
-        return redirect()->route('customer.bookings.show', $owned)->with('success', "Claim {$incident->incident_ticket_no} submitted.");
+        return redirect()->to(route('customer.bookings.show', $owned).'#epod')
+            ->with('success', __('Claim :ticket submitted.', ['ticket' => $incident->incident_ticket_no]));
     }
 
     private function notifyReviewers(OpsCargoBooking $booking, OpsIncidentEscalation $incident): void
     {
         $operatorIds = $booking->shipmentLegs()->whereNotNull('assigned_operator_id')
             ->pluck('assigned_operator_id')->push($booking->assigned_operator_id)->filter()->unique();
-        $title = 'Customer Claim Submitted';
+        $title = __('Customer Claim Submitted');
         $message = $incident->incident_ticket_no.' · '.$incident->claim_category;
 
         User::where('status', 'ACTIVE')->where(function ($query) use ($operatorIds): void {
@@ -78,8 +83,7 @@ class ClaimController
                 ->orWhereHas('operatorProfile', fn ($profile) => $profile->whereIn('id', $operatorIds));
         })->chunkById(100, function ($reviewers) use ($booking, $incident, $title, $message): void {
             foreach ($reviewers as $reviewer) {
-                $portal = $reviewer->operatorProfile?->isCountryOperator() ? 'operator.country.bookings.show' : 'operator.bookings.show';
-                $url = $reviewer->isAdmin() ? route('admin.incidents.show', $incident) : route($portal, $booking);
+                $url = $reviewer->isAdmin() ? route('admin.incidents.show', $incident) : route('operator.bookings.show', $booking);
 
                 try {
                     Notification::send($reviewer, new ShipmentStatusNotification($booking->tracking_number, 'CUSTOMER_CLAIM', $title, $message, $url));

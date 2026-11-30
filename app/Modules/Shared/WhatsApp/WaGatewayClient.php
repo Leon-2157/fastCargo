@@ -2,6 +2,7 @@
 
 namespace App\Modules\Shared\WhatsApp;
 
+use App\Modules\Shared\Services\PilotAudience;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -49,7 +50,7 @@ class WaGatewayClient
         $target = static::normalizePhone($to);
         $cleanMessage = trim($message);
 
-        if (strlen($target) < 8 || $cleanMessage === '') {
+        if (strlen($target) < 8 || $cleanMessage === '' || ! PilotAudience::allowsPhone($target)) {
             return false;
         }
 
@@ -106,7 +107,7 @@ class WaGatewayClient
                 'status' => 'DISABLED',
                 'service' => 'waG',
                 'user' => null,
-                'error' => 'WA Gateway integration is disabled.',
+                'error' => __('WA Gateway integration is disabled.'),
             ];
         }
 
@@ -124,16 +125,17 @@ class WaGatewayClient
             }
 
             if ($response->successful()) {
-                $data = $response->json() ?? [];
-                $connected = (bool) ($data['ready'] ?? $data['paired'] ?? $data['connected'] ?? false);
+                $data = $response->json();
+                $ready = is_array($data) ? ($data['ready'] ?? $data['connected'] ?? null) : null;
+                $connected = $ready === true;
 
                 return [
                     'reachable' => true,
                     'connected' => $connected,
                     'status' => (string) ($data['status'] ?? ($connected ? 'connected' : 'disconnected')),
                     'service' => (string) ($data['service'] ?? 'waG'),
-                    'user' => is_array($data['user'] ?? null) ? $data['user'] : null,
-                    'error' => null,
+                    'user' => $connected && is_array($data['user'] ?? null) ? $data['user'] : null,
+                    'error' => is_bool($ready) ? null : __('Gateway did not report live session readiness.'),
                 ];
             }
 
@@ -143,7 +145,7 @@ class WaGatewayClient
                 'status' => 'HTTP_'.$response->status(),
                 'service' => 'waG',
                 'user' => null,
-                'error' => "Gateway returned HTTP {$response->status()}",
+                'error' => __('Gateway returned HTTP :status', ['status' => $response->status()]),
             ];
         } catch (Throwable $e) {
             Log::warning('waG status check failed', ['error' => $e->getMessage()]);
@@ -154,7 +156,7 @@ class WaGatewayClient
                 'status' => 'UNREACHABLE',
                 'service' => 'waG',
                 'user' => null,
-                'error' => $e->getMessage(),
+                'error' => __('Gateway status could not be reached.'),
             ];
         }
     }
@@ -176,17 +178,23 @@ class WaGatewayClient
 
         try {
             $response = Http::withHeaders($this->headers())
-                ->connectTimeout(2)
-                ->timeout($this->timeout)
+                ->connectTimeout(1)
+                ->timeout(max(1, $this->timeout))
                 ->post("{$this->baseUrl}{$path}", $payload);
 
-            if ($response->failed()) {
+            if (! $response->successful() || $response->json('status') !== true) {
                 Log::warning("waG {$path} returned error status", [
                     'target' => $target,
                     'status' => $response->status(),
                 ]);
 
                 return false;
+            }
+
+            if ($path === '/send') {
+                $id = $response->json(($payload['async'] ?? false) ? 'job_id' : 'messageId');
+
+                return is_string($id) && trim($id) !== '';
             }
 
             return true;

@@ -2,6 +2,7 @@
 
 use App\Modules\Admin\Controllers\AdminHubController;
 use App\Modules\Admin\Controllers\AdminMapController;
+use App\Modules\Admin\Controllers\AdminShipmentController;
 use App\Modules\Admin\Controllers\AuditTrailController;
 use App\Modules\Admin\Controllers\Auth\LoginController;
 use App\Modules\Admin\Controllers\CorridorTariffController;
@@ -23,7 +24,7 @@ use App\Modules\Shared\Controllers\NotificationController;
 use App\Modules\Shared\Controllers\SmartRerouteController;
 use Illuminate\Support\Facades\Route;
 
-// Auth — direct redirect to /login
+// Auth - direct redirect to /login
 Route::middleware('guest:admin')->group(function () {
     Route::get('/', fn () => redirect()->route('admin.login'));
     Route::get('/login', [LoginController::class, 'showForm'])->name('admin.login');
@@ -53,6 +54,12 @@ Route::middleware(['auth:admin', 'auth.session'])->group(function () {
         Route::get('/routes/data', [AdminMapController::class, 'routesData'])->name('routes.data');
         Route::get('/network', [AdminMapController::class, 'network'])->name('network');
         Route::get('/network/data', [AdminMapController::class, 'networkData'])->name('network.data');
+    });
+
+    Route::prefix('shipments')->name('admin.shipments.')->group(function () {
+        Route::get('/', [AdminShipmentController::class, 'index'])->name('index');
+        Route::get('/{booking}', [AdminShipmentController::class, 'show'])->name('show');
+        Route::get('/{booking}/live', [AdminShipmentController::class, 'liveTelemetry'])->name('live');
     });
 
     Route::prefix('hubs')->name('admin.hubs.')->group(function () {
@@ -89,6 +96,7 @@ Route::middleware(['auth:admin', 'auth.session'])->group(function () {
     Route::prefix('users')->name('admin.users.')->group(function () {
         Route::get('/', [UserManagementController::class, 'index'])->name('index');
         Route::get('/{user}', [UserManagementController::class, 'show'])->name('show');
+        Route::delete('/{user}', [UserManagementController::class, 'destroy'])->name('destroy');
         Route::post('/{user}/suspend', [UserManagementController::class, 'suspend'])->name('suspend');
         Route::post('/{user}/restore', [UserManagementController::class, 'restore'])->name('restore');
         Route::post('/{user}/block', [UserManagementController::class, 'block'])->name('block');
@@ -97,7 +105,6 @@ Route::middleware(['auth:admin', 'auth.session'])->group(function () {
 
     Route::prefix('invitations')->name('admin.invitations.')->group(function () {
         Route::get('/', [OperatorInvitationController::class, 'index'])->name('index');
-        Route::post('/', [OperatorInvitationController::class, 'store'])->name('store');
         Route::get('/{invitation}', [OperatorInvitationController::class, 'show'])->name('show');
         Route::post('/{invitation}/approve', [OperatorInvitationController::class, 'approve'])->name('approve');
         Route::post('/{invitation}/reject', [OperatorInvitationController::class, 'reject'])->name('reject');
@@ -110,6 +117,7 @@ Route::middleware(['auth:admin', 'auth.session'])->group(function () {
         Route::put('/payout-accounts/{profile}', [FinanceController::class, 'updatePayoutAccount'])->name('payouts.account');
         Route::post('/payouts/{payout}/disburse', [FinanceController::class, 'markPayoutDisbursed'])->name('payouts.disburse');
         Route::get('/escrow', [FinanceController::class, 'escrow'])->name('escrow');
+        Route::post('/refunds/{escrow}/disburse', [FinanceController::class, 'recordRefundTransfer'])->name('refunds.disburse');
         Route::post('/escrow/{escrow}/release', [FinanceController::class, 'releaseEscrow'])->name('escrow.release');
     });
 
@@ -144,7 +152,8 @@ Route::middleware(['auth:admin', 'auth.session'])->group(function () {
         Route::put('/', [SystemSettingsController::class, 'update'])->name('update');
         Route::post('/payment/qr-preview', [SystemSettingsController::class, 'previewPaymentQr'])->name('payment.qr-preview');
         Route::post('/payment/webhook-test', [SystemSettingsController::class, 'testWebhookExtraction'])->name('payment.webhook-test');
-        Route::post('/payment/reveal-secret', [SystemSettingsController::class, 'revealPaymentSecret'])->name('payment.reveal-secret');
+        Route::post('/payment/reveal-secret', [SystemSettingsController::class, 'revealPaymentSecret'])
+            ->middleware('throttle:5,1')->name('payment.reveal-secret');
         Route::post('/ai/switch', [SystemSettingsController::class, 'switchAiProvider'])->name('ai.switch');
         Route::post('/ai/test', [SystemSettingsController::class, 'testAiConnection'])->name('ai.test');
         Route::post('/ai/models', [SystemSettingsController::class, 'addAiModel'])->name('ai.models.add');

@@ -30,6 +30,24 @@ class AiManager
         return static::$instance;
     }
 
+    public static function providerIsConfigured(string $provider): bool
+    {
+        if (in_array($provider, ['rest_llm', 'gemini'], true)) {
+            $key = self::settingValue('rest_llm_api_key', self::settingValue('gemini_api_key',
+                (string) config('ai.providers.rest_llm.api_key', config('ai.providers.gemini.api_key', ''))));
+            $model = self::settingValue('rest_llm_model', self::settingValue('gemini_model',
+                (string) config('ai.providers.rest_llm.model', config('ai.providers.gemini.model', ''))));
+
+            return filled($key) && filled($model);
+        }
+
+        $url = self::settingValue('custom_ai_base_url', (string) config('ai.providers.custom.base_url', ''));
+
+        return filled(self::settingValue('custom_ai_api_key', (string) config('ai.providers.custom.api_key', '')))
+            && filter_var($url, FILTER_VALIDATE_URL) !== false
+            && filled(self::settingValue('custom_ai_model', (string) config('ai.providers.custom.model', '')));
+    }
+
     public static function forWhatsApp(): ?AiProviderInterface
     {
         $setting = trim(static::settingValue('wa_ai_provider', 'default'));
@@ -44,7 +62,7 @@ class AiManager
             return $provider?->chat($prompt, $context, $systemPrompt);
         } catch (Throwable $error) {
             if ($provider instanceof OpenAiCompatibleProvider && static::canFallbackToGemini()) {
-                return (new NativeRestLlmProvider)->chat($prompt, $context, $systemPrompt);
+                return __('Answered by Gemini API (fallback)')."\n".(new NativeRestLlmProvider)->chat($prompt, $context, $systemPrompt);
             }
 
             throw $error;
@@ -63,7 +81,7 @@ class AiManager
         $trimmed = trim($setting);
         $lower = strtolower($trimmed);
 
-        if ($lower === '' || $lower === 'disabled') {
+        if (! config('ai.enabled') || $lower === '' || $lower === 'disabled') {
             return null;
         }
 
@@ -119,7 +137,8 @@ class AiManager
 
     public static function activeProviderKey(): string
     {
-        $key = strtolower(trim(static::settingValue('ai_provider', (string) config('ai.default', 'custom'))));
+        $default = (string) config('ai.default', 'custom');
+        $key = strtolower(trim(app()->isProduction() ? $default : static::settingValue('ai_provider', $default)));
 
         if (in_array($key, ['rest_llm', 'native_rest_llm', 'gemini', 'google_gemini_api'], true)) {
             return 'rest_llm';
@@ -153,6 +172,8 @@ class AiManager
      */
     public static function chat(string $prompt, array $context = [], string $systemPrompt = ''): string
     {
+        throw_unless(config('ai.enabled'), \RuntimeException::class, 'AI providers are disabled.');
+
         $primaryKey = static::activeProviderKey();
 
         try {
@@ -165,7 +186,7 @@ class AiManager
 
             if ($primaryKey === 'custom' && static::canFallbackToGemini()) {
                 try {
-                    return (new NativeRestLlmProvider)->chat($prompt, $context, $systemPrompt);
+                    return __('Answered by Gemini API (fallback)')."\n".(new NativeRestLlmProvider)->chat($prompt, $context, $systemPrompt);
                 } catch (Throwable $fallbackError) {
                     Log::error('Fallback REST LLM chat also failed', [
                         'error' => $fallbackError->getMessage(),
@@ -184,6 +205,8 @@ class AiManager
      */
     public static function summarize(array $data, string $context = ''): string
     {
+        throw_unless(config('ai.enabled'), \RuntimeException::class, 'AI providers are disabled.');
+
         $primaryKey = static::activeProviderKey();
 
         try {
@@ -196,7 +219,7 @@ class AiManager
 
             if ($primaryKey === 'custom' && static::canFallbackToGemini()) {
                 try {
-                    return (new NativeRestLlmProvider)->summarize($data, $context);
+                    return __('Answered by Gemini API (fallback)')."\n".(new NativeRestLlmProvider)->summarize($data, $context);
                 } catch (Throwable $fallbackError) {
                     Log::error('Fallback REST LLM summarize also failed', [
                         'error' => $fallbackError->getMessage(),

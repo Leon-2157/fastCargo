@@ -27,13 +27,13 @@ class CargoPhotoService
         $mime = strtolower((string) $file->getMimeType());
         if (! in_array($mime, self::ALLOWED_MIMES, true)) {
             throw ValidationException::withMessages([
-                'photo' => 'Photo must be JPEG, PNG, or WebP.',
+                'photo' => __('Photo must be JPEG, PNG, or WebP.'),
             ]);
         }
 
         if (($file->getSize() ?? 0) > self::MAX_BYTES) {
             throw ValidationException::withMessages([
-                'photo' => 'Photo size must not exceed 2 MB.',
+                'photo' => __('Photo size must not exceed 2 MB.'),
             ]);
         }
 
@@ -69,7 +69,7 @@ class CargoPhotoService
         $src = @imagecreatefromstring($rawBytes);
         if ($src === false) {
             throw ValidationException::withMessages([
-                'photo' => 'Unable to decode uploaded image.',
+                'photo' => __('Unable to decode uploaded image.'),
             ]);
         }
 

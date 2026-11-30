@@ -5,22 +5,24 @@ import { ASEAN_CAMERA, attachQuaternionOrbit } from './globe-quaternion-orbit.js
 import { addMapControls } from './operational-map-controls.js';
 import { attachTileFallback, buildVectorMapStyle } from './map-style-vector.js';
 import { MAX_OPERATIONAL_ZOOM, constrainCamera, syncZoomButtons } from './map-viewport-bounds.js';
+import { t, translateStatus } from '../ui/i18n.js';
 
 export { ESRI_TILE_URLS, maplibregl };
 
 export const MARKER_STYLES = {
-    cargo: { fill: '#38BDF8', radius: 8, label: 'Running Cargo' },
-    delivered: { fill: '#10B981', radius: 7, label: 'Delivered' },
-    manifest: { fill: '#0284C7', radius: 8, label: 'Active Manifest' },
-    ops_active: { fill: '#10B981', radius: 8, label: 'Officer On Duty' },
-    ops_off: { fill: '#F59E0B', radius: 8, label: 'Officer Off Duty' },
-    country_operator: { fill: '#818CF8', radius: 11, label: 'Country Operator (ON)' },
-    gateway_hub: { fill: '#10B981', radius: 10, label: 'Gateway Hub' },
-    provincial_hub: { fill: '#38BDF8', radius: 8, label: 'Provincial Hub' },
-    local_hub: { fill: '#818CF8', radius: 7, label: 'Network Hub' },
-    pending_hub: { fill: '#F59E0B', radius: 9, label: 'Pending Hub Proposal' },
-    inactive_hub: { fill: '#64748B', radius: 7, label: 'Inactive Hub' },
-    hub_anchor: { fill: '#0F172A', radius: 9, label: 'Assigned Station Hub' },
+    cargo: { fill: '#38BDF8', radius: 8, get label() { return t('maps.marker.cargo', 'Running Cargo'); } },
+    admin_action: { fill: '#FBBF24', radius: 9, get label() { return t('maps.marker.admin_action', 'Needs Admin Action'); } },
+    delivered: { fill: '#10B981', radius: 7, get label() { return t('maps.marker.delivered', 'Delivered'); } },
+    manifest: { fill: '#0284C7', radius: 8, get label() { return t('maps.marker.manifest', 'Active Manifest'); } },
+    ops_active: { fill: '#10B981', radius: 8, get label() { return t('maps.marker.ops_active', 'Officer On Duty'); } },
+    ops_off: { fill: '#F59E0B', radius: 8, get label() { return t('maps.marker.ops_off', 'Officer Off Duty'); } },
+    country_operator: { fill: '#818CF8', radius: 11, get label() { return t('maps.marker.country_operator', 'Country Operator (ON)'); } },
+    gateway_hub: { fill: '#10B981', radius: 10, get label() { return t('maps.marker.gateway_hub', 'Gateway Hub'); } },
+    provincial_hub: { fill: '#38BDF8', radius: 8, get label() { return t('maps.marker.provincial_hub', 'Provincial Hub'); } },
+    local_hub: { fill: '#818CF8', radius: 7, get label() { return t('maps.marker.local_hub', 'Network Hub'); } },
+    pending_hub: { fill: '#F59E0B', radius: 9, get label() { return t('maps.marker.pending_hub', 'Pending Hub Proposal'); } },
+    inactive_hub: { fill: '#64748B', radius: 7, get label() { return t('maps.marker.inactive_hub', 'Inactive Hub'); } },
+    hub_anchor: { fill: '#0F172A', radius: 9, get label() { return t('maps.marker.hub_anchor', 'Assigned Station Hub'); } },
 };
 
 export function escapeHtml(value) {
@@ -95,13 +97,27 @@ export function buildLegendItems(layerKey, items, hubAnchor) {
 
 export function buildStandardPopup(item) {
     const safeUrl = sanitizeInternalUrl(item?.detail_url);
+    const gps = item.gps;
+    const hub = item.hub;
+    const evidence = Object.hasOwn(item, 'gps') ? [
+        [t('maps.location.last_gps', 'Last GPS fix'), gps
+            ? `${gps.latitude.toFixed(5)}, ${gps.longitude.toFixed(5)} · ${gps.display_time} · ${t('maps.location.age', ':seconds s old', { seconds: gps.age_seconds })}`
+            : t('maps.location.unavailable', 'Unavailable')],
+        [t('maps.location.last_hub', 'Last recorded at hub'), hub
+            ? `${hub.name} · ${hub.display_time}`
+            : t('maps.location.unavailable', 'Unavailable')],
+    ].map(([label, value], index) => (
+        `<div style="margin-top:8px;font-size:12px"><strong>${escapeHtml(label)}</strong><br>${escapeHtml(value)}` +
+        (index === 0 && gps?.stale ? ` <strong style="color:#FBBF24">${escapeHtml(t('maps.location.stale', 'Stale GPS'))}</strong>` : '') + '</div>'
+    )).join('') : '';
     return `<div class="fc-map-popup" style="min-width:210px;line-height:1.45;">` +
         `<div style="font-weight:700;color:#F8FAFC;">${escapeHtml(item?.title)}</div>` +
         `<div style="font-size:12px;color:#94A3B8;margin-top:2px;">${escapeHtml(item?.subtitle)}</div>` +
-        `<div style="margin:6px 0;"><span class="fc-badge fc-badge-cyan">${escapeHtml(item?.status)}</span></div>` +
+        `<div style="margin:6px 0;"><span class="fc-badge fc-badge-cyan">${escapeHtml(translateStatus(item?.status))}</span></div>` +
         `<div style="font-size:12px;color:#CBD5E1;">${escapeHtml(item?.meta)}</div>` +
+        evidence +
         (safeUrl
-            ? `<div style="margin-top:8px;"><a href="${escapeHtml(safeUrl)}" class="fc-btn fc-btn-primary" style="min-height:28px;padding:4px 10px;font-size:12px;text-decoration:none;">${escapeHtml(item?.detail_label || 'Open Detail')}</a></div>`
+            ? `<div style="margin-top:8px;"><a href="${escapeHtml(safeUrl)}" class="fc-btn fc-btn-primary" style="min-height:28px;padding:4px 10px;font-size:12px;text-decoration:none;">${escapeHtml(item?.detail_label || t('maps.open_detail', 'Open Detail'))}</a></div>`
             : '') +
         `</div>`;
 }

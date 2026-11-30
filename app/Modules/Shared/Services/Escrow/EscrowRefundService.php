@@ -28,10 +28,11 @@ class EscrowRefundService
         OpsIncidentEscalation $incident,
         string $adminName,
         ?string $notes = null,
-        bool $toWallet = false
+        bool $toWallet = false,
+        ?string $adminUserId = null,
     ): array {
-        return DB::transaction(function () use ($incident, $adminName, $notes, $toWallet): array {
-            $ctx = $this->lockAndValidateRefundContext($incident, 'Cannot refund a delivered and fully settled consignment without an active exception status.');
+        return DB::transaction(function () use ($incident, $adminName, $notes, $toWallet, $adminUserId): array {
+            $ctx = $this->lockAndValidateRefundContext($incident, __('Cannot refund a delivered and fully settled consignment without an active exception status.'));
             ['incident' => $lockedIncident, 'booking' => $booking, 'escrow' => $escrow, 'invoice' => $invoice] = $ctx;
 
             $now = now();
@@ -40,29 +41,42 @@ class EscrowRefundService
 
             if ($toWallet) {
                 app(CustomerCreditWalletService::class)
-                    ->credit($booking->shipper_id, $booking->id, $refundAmount, "Claim refund {$refundRef}");
+                    ->credit($booking->shipper_id, $booking->id, $refundAmount, __('Claim refund :ref', ['ref' => $refundRef]));
             }
             $escrow->update([
                 'escrow_status' => AdmEscrowLedger::STATUS_REFUNDED,
-                'refunded_amount' => $refundAmount,
+                'approved_refund_amount' => $refundAmount,
+                'refund_method' => $toWallet ? AdmEscrowLedger::REFUND_WALLET : AdmEscrowLedger::REFUND_EXTERNAL,
+                'refund_approved_at' => $now,
+                'refunded_amount' => $toWallet ? $refundAmount : null,
                 'demurrage_amount' => 0.00,
-                'refunded_at' => $now,
+                'refunded_at' => $toWallet ? $now : null,
                 'refund_transaction_ref' => $refundRef,
             ]);
 
-            AdmLegPayout::where('cargo_booking_id', $booking->id)->whereNull('disbursed_at')->delete();
+            AdmLegPayout::where('cargo_booking_id', $booking->id)->whereNull('incident_id')->whereNull('disbursed_at')->delete();
             AdmRevenueSplit::where('cargo_booking_id', $booking->id)->delete();
+
+            $formattedAmount = number_format($refundAmount, 0, ',', '.');
+            $trackingEvent = $toWallet
+                ? __('Full Refund Approved [:ref] - IDR :amount credited to the Credit Wallet', ['ref' => $refundRef, 'amount' => $formattedAmount])
+                : __('External refund approved [:ref]. IDR :amount is awaiting disbursement.', ['ref' => $refundRef, 'amount' => $formattedAmount]);
 
             return $this->finalizeRefundArtifacts($lockedIncident, $booking, $escrow, $invoice, [
                 'invoice_status' => AdmInvoice::STATUS_REFUNDED,
                 'payment_channel' => $toWallet ? 'CREDIT_WALLET' : 'CUSTOMER_REFUND',
                 'refund_ref' => $refundRef,
                 'refund_amount' => $refundAmount,
-                'gateway_payload' => ['incident_ticket_no' => $lockedIncident->incident_ticket_no, 'authorized_by' => $adminName, 'refund_type' => 'FULL_REFUND', 'refunded_at' => $now->toIso8601String()],
-                'tracking_event' => "Full Refund Approved [{$refundRef}] — IDR ".number_format($refundAmount, 0, ',', '.').($toWallet ? ' credited to the Credit Wallet' : ' returned from Escrow to Customer'),
+                'gateway_payload' => ['incident_ticket_no' => $lockedIncident->incident_ticket_no, 'authorized_by' => $adminName, 'refund_type' => 'FULL_REFUND', 'approved_at' => $now->toIso8601String()],
+                'tracking_event' => $trackingEvent,
                 'incident_status' => OpsIncidentEscalation::STATUS_APPROVED_REFUND,
-                'note_header' => "[Full Refund Approved ({$refundRef}) — IDR ".number_format($refundAmount, 0, ',', '.')." by {$adminName} on ".$now->toDateTimeString().']',
-            ], $notes, $now);
+                'note_header' => __('[Full Refund Approved (:ref) - IDR :amount by :admin on :timestamp]', [
+                    'ref' => $refundRef,
+                    'amount' => $formattedAmount,
+                    'admin' => $adminName,
+                    'timestamp' => $now->toDateTimeString(),
+                ]),
+            ], $notes, $now, $adminUserId);
         });
     }
 
@@ -75,36 +89,46 @@ class EscrowRefundService
         OpsIncidentEscalation $incident,
         float $demurrageAmount,
         string $adminName,
-        ?string $notes = null
+        ?string $notes = null,
+        bool $toWallet = false,
+        ?string $adminUserId = null,
     ): array {
-        return DB::transaction(function () use ($incident, $demurrageAmount, $adminName, $notes): array {
-            $ctx = $this->lockAndValidateRefundContext($incident, 'Cannot issue partial demurrage settlement on a delivered and fully settled consignment.');
+        return DB::transaction(function () use ($incident, $demurrageAmount, $adminName, $notes, $toWallet, $adminUserId): array {
+            $ctx = $this->lockAndValidateRefundContext($incident, __('Cannot issue partial demurrage settlement on a delivered and fully settled consignment.'));
             ['incident' => $lockedIncident, 'booking' => $booking, 'escrow' => $escrow, 'invoice' => $invoice] = $ctx;
 
             $totalPaid = round((float) $escrow->total_paid_amount, 2);
             $demurrage = round($demurrageAmount, 2);
             if ($demurrage <= 0.0 || $demurrage >= $totalPaid) {
-                throw ValidationException::withMessages(['demurrage_amount' => 'Hub demurrage amount must be greater than 0 and strictly less than total escrow paid (IDR '.number_format($totalPaid, 0, ',', '.').').']);
-            }
-
-            if (AdmLegPayout::where('cargo_booking_id', $booking->id)->whereNotNull('disbursed_at')->exists()) {
-                throw ValidationException::withMessages(['demurrage_amount' => 'A payout has already been transferred for this shipment.']);
+                throw ValidationException::withMessages([
+                    'demurrage_amount' => __('Hub demurrage amount must be greater than 0 and strictly less than total escrow paid (IDR :total).', [
+                        'total' => number_format($totalPaid, 0, ',', '.'),
+                    ]),
+                ]);
             }
 
             $refundAmount = round($totalPaid - $demurrage, 2);
             $now = now();
             $refundRef = 'PRFD-'.date('Ymd').'-'.strtoupper(Str::random(6));
 
+            if ($toWallet) {
+                app(CustomerCreditWalletService::class)->credit(
+                    $booking->shipper_id, $booking->id, $refundAmount, __('Claim refund :ref', ['ref' => $refundRef])
+                );
+            }
             $escrow->update([
                 'escrow_status' => AdmEscrowLedger::STATUS_PARTIAL_REFUNDED,
                 'demurrage_amount' => $demurrage,
-                'refunded_amount' => $refundAmount,
-                'refunded_at' => $now,
+                'approved_refund_amount' => $refundAmount,
+                'refund_method' => $toWallet ? AdmEscrowLedger::REFUND_WALLET : AdmEscrowLedger::REFUND_EXTERNAL,
+                'refund_approved_at' => $now,
+                'refunded_amount' => $toWallet ? $refundAmount : null,
+                'refunded_at' => $toWallet ? $now : null,
                 'refund_transaction_ref' => $refundRef,
             ]);
 
             AdmRevenueSplit::updateOrCreate(['cargo_booking_id' => $booking->id], ['platform_fee_amount' => 0.00, 'operator_share_amount' => $demurrage, 'tax_and_port_dues' => 0.00, 'net_platform_profit' => 0.00]);
-            AdmLegPayout::where('cargo_booking_id', $booking->id)->whereNull('disbursed_at')->delete();
+            AdmLegPayout::where('cargo_booking_id', $booking->id)->whereNull('incident_id')->whereNull('disbursed_at')->delete();
 
             $targetLeg = $booking->shipmentLegs->firstWhere('status', OpsShipmentLeg::STATUS_FAILED)
                 ?? $booking->shipmentLegs->firstWhere('assigned_operator_id', $lockedIncident->reporter_operator_id)
@@ -121,16 +145,31 @@ class EscrowRefundService
                 ]);
             }
 
+            $formattedDemurrage = number_format($demurrage, 0, ',', '.');
+            $formattedRefund = number_format($refundAmount, 0, ',', '.');
+
             $result = $this->finalizeRefundArtifacts($lockedIncident, $booking, $escrow, $invoice, [
                 'invoice_status' => AdmInvoice::STATUS_PARTIALLY_REFUNDED,
-                'payment_channel' => 'PARTIAL_REFUND_DEMURRAGE',
+                'payment_channel' => $toWallet ? 'CREDIT_WALLET' : 'PARTIAL_REFUND_DEMURRAGE',
                 'refund_ref' => $refundRef,
                 'refund_amount' => $refundAmount,
-                'gateway_payload' => ['incident_ticket_no' => $lockedIncident->incident_ticket_no, 'authorized_by' => $adminName, 'refund_type' => 'PARTIAL_DEMURRAGE_REFUND', 'demurrage_amount' => $demurrage, 'refund_amount' => $refundAmount, 'refunded_at' => $now->toIso8601String()],
-                'tracking_event' => 'Hub Demurrage Authorized (IDR '.number_format($demurrage, 0, ',', '.').") & Partial Refund Issued [{$refundRef}] (IDR ".number_format($refundAmount, 0, ',', '.').')',
+                'gateway_payload' => ['incident_ticket_no' => $lockedIncident->incident_ticket_no, 'authorized_by' => $adminName, 'refund_type' => 'PARTIAL_DEMURRAGE_REFUND', 'demurrage_amount' => $demurrage, 'refund_amount' => $refundAmount, 'approved_at' => $now->toIso8601String()],
+                'tracking_event' => __($toWallet
+                    ? 'Hub Demurrage Authorized (IDR :demurrage) & Partial Refund Issued [:ref] (IDR :refund)'
+                    : 'Hub demurrage IDR :demurrage approved. External refund [:ref] for IDR :refund is awaiting disbursement.', [
+                    'demurrage' => $formattedDemurrage,
+                    'ref' => $refundRef,
+                    'refund' => $formattedRefund,
+                ]),
                 'incident_status' => OpsIncidentEscalation::STATUS_APPROVED_PARTIAL_DEMURRAGE,
-                'note_header' => "[Demurrage & Partial Refund ({$refundRef}) — Hub: IDR ".number_format($demurrage, 0, ',', '.').' | Refund: IDR '.number_format($refundAmount, 0, ',', '.')." by {$adminName} on ".$now->toDateTimeString().']',
-            ], $notes, $now);
+                'note_header' => __('[Demurrage & Partial Refund (:ref) - Hub: IDR :demurrage | Refund: IDR :refund by :admin on :timestamp]', [
+                    'ref' => $refundRef,
+                    'demurrage' => $formattedDemurrage,
+                    'refund' => $formattedRefund,
+                    'admin' => $adminName,
+                    'timestamp' => $now->toDateTimeString(),
+                ]),
+            ], $notes, $now, $adminUserId);
 
             return $result + ['demurrage_amount' => $demurrage];
         });
@@ -141,30 +180,28 @@ class EscrowRefundService
      */
     private function lockAndValidateRefundContext(OpsIncidentEscalation $incident, string $settledErrorMessage): array
     {
-        $lockedIncident = OpsIncidentEscalation::with(['cargoBooking.shipper', 'cargoBooking.shipmentLegs', 'cargoBooking.originHub', 'cargoBooking.route.originPort'])
-            ->lockForUpdate()
-            ->findOrFail($incident->id);
-
-        $booking = $lockedIncident->cargoBooking;
+        $booking = OpsCargoBooking::with(['shipper', 'shipmentLegs', 'originHub', 'route.originPort'])
+            ->lockForUpdate()->find($incident->cargo_booking_id);
         if (! $booking) {
-            throw ValidationException::withMessages(['incident' => 'No consignment booking is linked to this incident escalation ticket.']);
+            throw ValidationException::withMessages(['incident' => __('No consignment booking is linked to this incident escalation ticket.')]);
         }
-        if ($lockedIncident->isFinanciallyResolved()) {
-            throw ValidationException::withMessages(['incident' => 'This incident ticket has already been financially adjudicated.']);
+        $lockedIncident = OpsIncidentEscalation::where('cargo_booking_id', $booking->id)->lockForUpdate()->findOrFail($incident->id);
+        if (! $lockedIncident->isPending()) {
+            throw ValidationException::withMessages(['incident' => __('This incident has already been decided.')]);
         }
 
         $escrow = AdmEscrowLedger::where('cargo_booking_id', $booking->id)->lockForUpdate()->first();
         if (! $escrow) {
-            throw ValidationException::withMessages(['escrow' => 'No funded escrow ledger exists for this booking.']);
+            throw ValidationException::withMessages(['escrow' => __('No funded escrow ledger exists for this booking.')]);
         }
-        if (in_array($escrow->escrow_status, [AdmEscrowLedger::STATUS_REFUNDED, AdmEscrowLedger::STATUS_PARTIAL_REFUNDED, 'PARTIALLY_REFUNDED'], true)) {
-            throw ValidationException::withMessages(['escrow' => 'Escrow funds have already been refunded or partially settled.']);
+        if ($escrow->isRefunded()) {
+            throw ValidationException::withMessages(['escrow' => __('Escrow funds have already been refunded or partially settled.')]);
         }
-        if ($escrow->escrow_status === AdmEscrowLedger::STATUS_FULLY_SETTLED
-            && $lockedIncident->reported_by_role !== 'CUSTOMER'
-            && ! in_array($booking->cargo_status, [OpsCargoBooking::STATUS_FAILED, OpsCargoBooking::STATUS_CLAIM_HOLD, OpsCargoBooking::STATUS_WEATHER_HOLD], true)
-        ) {
+        if (! $escrow->allowsIncidentRefund($lockedIncident, $booking)) {
             throw ValidationException::withMessages(['escrow' => $settledErrorMessage]);
+        }
+        if ($escrow->legPayouts()->whereNotNull('disbursed_at')->exists()) {
+            throw ValidationException::withMessages(['escrow' => __('A payout has already been transferred for this shipment.')]);
         }
 
         $invoice = AdmInvoice::where('cargo_booking_id', $booking->id)->latest('created_at')->lockForUpdate()->first();
@@ -183,28 +220,32 @@ class EscrowRefundService
         ?AdmInvoice $invoice,
         array $spec,
         ?string $notes,
-        CarbonInterface $now
+        CarbonInterface $now,
+        ?string $adminUserId,
     ): array {
+        $walletRefund = $escrow->refund_method === AdmEscrowLedger::REFUND_WALLET;
         if ($invoice) {
             $invoice->update([
                 'payment_status' => $spec['invoice_status'],
-                'refunded_amount' => $spec['refund_amount'],
-                'refunded_at' => $now,
+                'refunded_amount' => $walletRefund ? $spec['refund_amount'] : null,
+                'refunded_at' => $walletRefund ? $now : null,
                 'refund_transaction_ref' => $spec['refund_ref'],
             ]);
 
-            PaymentTransaction::create([
-                'id' => Str::uuid()->toString(),
-                'invoice_id' => $invoice->id,
-                'payer_user_id' => $invoice->user_id ?? $booking->shipper_id,
-                'payment_gateway' => 'ESCROW_LEDGER',
-                'payment_channel' => $spec['payment_channel'],
-                'transaction_ref' => $spec['refund_ref'],
-                'amount' => $spec['refund_amount'],
-                'payment_status' => PaymentTransaction::STATUS_REFUNDED,
-                'paid_at' => $now,
-                'raw_gateway_payload' => $spec['gateway_payload'],
-            ]);
+            if ($walletRefund) {
+                PaymentTransaction::create([
+                    'id' => Str::uuid()->toString(),
+                    'invoice_id' => $invoice->id,
+                    'payer_user_id' => $invoice->user_id ?? $booking->shipper_id,
+                    'payment_gateway' => 'ESCROW_LEDGER',
+                    'payment_channel' => $spec['payment_channel'],
+                    'transaction_ref' => $spec['refund_ref'],
+                    'amount' => $spec['refund_amount'],
+                    'payment_status' => PaymentTransaction::STATUS_REFUNDED,
+                    'paid_at' => $now,
+                    'raw_gateway_payload' => $spec['gateway_payload'],
+                ]);
+            }
         }
 
         OpsShipmentLeg::where('cargo_booking_id', $booking->id)
@@ -215,13 +256,14 @@ class EscrowRefundService
             $booking->update(['cargo_status' => OpsCargoBooking::STATUS_CANCELLED]);
         }
 
-        $originPort = $booking->originHub ?? $booking->route?->originPort;
         OpsTrackingEvent::create([
             'cargo_booking_id' => $booking->id,
+            'event_type' => $spec['invoice_status'] === AdmInvoice::STATUS_REFUNDED ? 'refund_approved' : 'demurrage_approved',
+            'source' => 'administrative',
+            'actor_role' => 'admin',
+            'actor_user_id' => $adminUserId,
             'event_name' => $spec['tracking_event'],
             'current_status' => $booking->cargo_status,
-            'latitude' => (float) ($booking->origin_lat ?? $originPort?->latitude ?? -6.1050),
-            'longitude' => (float) ($booking->origin_lng ?? $originPort?->longitude ?? 106.8847),
             'event_timestamp' => $now,
         ]);
 

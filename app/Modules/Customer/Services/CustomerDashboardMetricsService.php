@@ -3,6 +3,7 @@
 namespace App\Modules\Customer\Services;
 
 use App\Modules\Shared\Models\AdmInvoice;
+use App\Modules\Shared\Models\CustomerCreditLedger;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Services\ExchangeRateService;
@@ -33,6 +34,11 @@ class CustomerDashboardMetricsService
             'next_actions' => $this->activity->actions($bookings, $invoices, $currency),
             'activity_feed' => $this->activity->feed($user),
             'unread_notification_count' => $user->unreadNotifications()->count(),
+            'credit_wallet' => [
+                'balance_idr' => (float) ($user->credit_balance_idr ?? 0),
+                'formatted' => $this->fx->convertFromIdr((float) ($user->credit_balance_idr ?? 0), $currency)['formatted'],
+                'ledger' => CustomerCreditLedger::where('user_id', $user->id)->latest()->orderByDesc('id')->limit(8)->get(),
+            ],
         ];
     }
 
@@ -40,7 +46,7 @@ class CustomerDashboardMetricsService
     {
         $month = now()->startOfMonth()->toImmutable();
         $paidTotal = fn ($start, $end) => (clone $paid)->whereRaw('COALESCE(paid_at, updated_at) >= ? AND COALESCE(paid_at, updated_at) < ?', [$start, $end])
-            ->selectRaw('COUNT(*) AS qty, COALESCE(SUM(total_invoice_amount), 0) AS amount')->toBase()->first();
+            ->selectRaw('COUNT(*) AS qty, COALESCE(SUM(total_invoice_amount + COALESCE(credit_used_idr, 0)), 0) AS amount')->toBase()->first();
         $current = $paidTotal($month, $month->addMonth());
         $previous = $paidTotal($month->subMonth(), $month);
         $unpaid = (clone $invoices)->whereIn('payment_status', AdmInvoice::OUTSTANDING)

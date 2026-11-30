@@ -1,8 +1,5 @@
-<x-ui.card icon="radar" :title="__('tracking.milestones_title')" telemetryCode="TELEMETRY // MILESTONES">
-  <x-slot:actions>
-    <span class="fc-micro-label text-ink-muted">TZ // ASIA/JAKARTA (WIB)</span>
-  </x-slot:actions>
-
+@inject('trackingTimezone', 'App\Modules\Shared\Services\UserTimezoneService')
+<x-ui.card icon="radar" :title="__('tracking.milestones_title')" :telemetryCode="__('TELEMETRY // MILESTONES')">
   @if($booking->trackingEvents->isNotEmpty())
     <ol class="relative ml-3 pl-7 space-y-5 before:content-[''] before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[2px] before:bg-gradient-to-b before:from-cyan-glow before:via-emerald-glow/65 before:to-border-subtle" role="list">
       @foreach($booking->trackingEvents as $index => $ev)
@@ -35,23 +32,20 @@
             <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
               <div class="space-y-1.5 min-w-0">
                 <h3 class="font-display text-sm sm:text-base font-semibold text-ink-primary">
-                  {{ $ev->event_name }}
+                  {{ $ev->description() }}
                 </h3>
                 <x-ui.badge :status="$ev->current_status" size="xs" :dot="$isLatest" :pulse="$isLatest">
-                  {{ str_replace('_', ' ', $ev->current_status) }}
+                  {{ __(str_replace('_', ' ', (string) $ev->current_status)) }}
                 </x-ui.badge>
               </div>
               <time class="font-mono text-xs text-ink-muted tabular-nums shrink-0">
-                {{ $ev->event_timestamp ? \Carbon\Carbon::parse($ev->event_timestamp)->format('d M Y, H:i') : '' }} WIB
+                {{ $trackingTimezone->format($ev->effectiveTimestamp(), format: 'd M Y, H:i T') }}
               </time>
             </div>
 
-            <div class="mt-3 flex items-center gap-2 border-t border-border-subtle pt-2.5 text-xs text-ink-secondary">
-              <x-icon name="map" :size="14" class="text-cyan-glow shrink-0" />
-              <span>
-                Hub Checkpoint: {{ $pubOriginHub?->city ?? 'ASEAN Hub' }} &rarr; {{ $pubDestHub?->city ?? 'Destination Hub' }} (Residential GPS Masked)
-              </span>
-            </div>
+            @if ($metadata = $ev->displayMetadata())
+              <p class="mt-3 text-xs text-ink-secondary">{{ $metadata }}</p>
+            @endif
           </div>
         </li>
       @endforeach

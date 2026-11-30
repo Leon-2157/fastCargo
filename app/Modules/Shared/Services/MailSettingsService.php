@@ -14,6 +14,10 @@ class MailSettingsService
      */
     public static function apply(): void
     {
+        if (app()->isProduction()) {
+            return;
+        }
+
         try {
             $settings = Cache::remember('adm_mail_settings', 3600, function () {
                 return AdmSystemSetting::whereIn('key', [
@@ -22,6 +26,7 @@ class MailSettingsService
                     'mail_port',
                     'mail_username',
                     'mail_password',
+                    'mail_resend_key',
                     'mail_encryption',
                     'mail_from_address',
                     'mail_from_name',
@@ -59,6 +64,9 @@ class MailSettingsService
                 'mail.from.address' => $fromAddress,
                 'mail.from.name' => $fromName,
             ]);
+            if (! empty($settings['mail_resend_key'])) {
+                config(['services.resend.key' => $settings['mail_resend_key']]);
+            }
 
             // Purge cached transport so changes take effect immediately.
             if (app()->bound('mail.manager')) {
@@ -83,18 +91,20 @@ class MailSettingsService
      */
     public static function getAdminSummary(): array
     {
-        $settings = AdmSystemSetting::whereIn('key', [
+        $settings = app()->isProduction() ? collect() : AdmSystemSetting::whereIn('key', [
             'mail_mailer',
             'mail_host',
             'mail_port',
             'mail_username',
             'mail_password',
+            'mail_resend_key',
             'mail_encryption',
             'mail_from_address',
             'mail_from_name',
         ])->pluck('value', 'key');
 
         $password = $settings->get('mail_password', (string) config('mail.mailers.smtp.password', ''));
+        $resendKey = $settings->get('mail_resend_key', (string) config('services.resend.key', ''));
         $lastTestRaw = AdmSystemSetting::where('key', 'mail_last_test')->value('value');
         $lastTest = $lastTestRaw ? json_decode((string) $lastTestRaw, true) : null;
 
@@ -104,9 +114,11 @@ class MailSettingsService
             'mail_port' => $settings->get('mail_port', config('mail.mailers.smtp.port', 465)),
             'mail_username' => $settings->get('mail_username', config('mail.mailers.smtp.username', '')),
             'mail_password' => trim((string) $password) !== '' ? '••••••••••••••••' : '',
+            'mail_resend_key' => trim((string) $resendKey) !== '' ? '••••••••••••••••' : '',
             'mail_encryption' => $settings->get('mail_encryption', config('mail.mailers.smtp.encryption', 'tls')),
             'mail_from_address' => $settings->get('mail_from_address', config('mail.from.address', 'noreply@example.com')),
             'mail_from_name' => $settings->get('mail_from_name', config('mail.from.name', 'FastCargo')),
+            'is_resend_configured' => filled($resendKey),
             'is_password_configured' => trim((string) $password) !== '',
             'last_test' => is_array($lastTest) ? $lastTest : null,
         ];

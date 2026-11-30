@@ -95,9 +95,12 @@ class CheckSlaBreachesCommand extends Command
                 $user->notify(new ShipmentStatusNotification(
                     $trackingNumber,
                     'BREACHED',
-                    "SLA Breach Alert ({$countryCode})",
-                    "Leg #{$leg->sequence_order} ({$leg->leg_type}) exceeded SLA deadline.",
-                    route('operator.country.bookings.show', $leg->cargo_booking_id, false)
+                    __('SLA Breach Alert (:country)', ['country' => $countryCode]),
+                    __('Leg #:seq (:type) exceeded SLA deadline.', [
+                        'seq' => $leg->sequence_order,
+                        'type' => __(ucwords(strtolower(str_replace('_', ' ', (string) $leg->leg_type)))),
+                    ]),
+                    route('operator.bookings.show', $leg->cargo_booking_id, false)
                 ));
             } catch (Throwable) {
             }

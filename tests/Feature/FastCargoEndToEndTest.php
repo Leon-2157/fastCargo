@@ -18,6 +18,7 @@ class FastCargoEndToEndTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->configureTestMerchant();
         $this->seed();
     }
 
@@ -109,14 +110,14 @@ class FastCargoEndToEndTest extends TestCase
      */
     public function test_operator_dashboard_accessible_with_auth(): void
     {
-        $operator = User::where('email', 'operator@fastcargo.com')->first();
+        $operator = User::where('email', 'operator.id@fastcargo.com')->first();
         $this->assertNotNull($operator);
 
         $response = $this->actingAs($operator, 'operator')
             ->get('http://operator.fastcargo.local/');
 
         $response->assertStatus(200);
-        $response->assertSee('Station Dispatch Terminal');
+        $response->assertSee('National Operations Command');
     }
 
     /**
@@ -176,7 +177,7 @@ class FastCargoEndToEndTest extends TestCase
      */
     public function test_portal_operational_and_relationship_routes_return_200(): void
     {
-        $operator = User::where('email', 'operator@fastcargo.com')->firstOrFail();
+        $operator = User::where('email', 'operator.id@fastcargo.com')->firstOrFail();
         $customer = User::where('email', 'customer@example.com')->firstOrFail();
         $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
 

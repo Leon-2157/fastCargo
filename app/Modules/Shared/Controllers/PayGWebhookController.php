@@ -50,7 +50,7 @@ class PayGWebhookController extends Controller
 
                 return response()->json([
                     'success' => false,
-                    'message' => 'Missing transaction_ref parameter.',
+                    'message' => __('Missing transaction_ref parameter.'),
                 ], 400);
             }
 
@@ -70,7 +70,7 @@ class PayGWebhookController extends Controller
 
                 return response()->json([
                     'success' => false,
-                    'message' => 'Missing transaction_ref parameter.',
+                    'message' => __('Missing transaction_ref parameter.'),
                 ], 400);
             }
 
@@ -94,7 +94,7 @@ class PayGWebhookController extends Controller
             if (! $transaction) {
                 return response()->json([
                     'success' => false,
-                    'message' => "Transaction {$ref} not found.",
+                    'message' => __('Transaction :ref not found.', ['ref' => $ref]),
                 ], 404);
             }
 
@@ -109,7 +109,7 @@ class PayGWebhookController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => "Payment status {$resolvedStatus} recorded successfully.",
+                'message' => __('Payment status :status recorded successfully.', ['status' => $resolvedStatus]),
                 'transaction_ref' => $ref,
                 'status' => $resolvedStatus,
             ]);
@@ -117,7 +117,7 @@ class PayGWebhookController extends Controller
 
         // 2. Settlement Handling
         if (in_array($status, ['SUCCESS', 'SETTLEMENT', 'PAID', '00'], true) || $event === 'payment.settled') {
-            $result = $paygService->processSettlement($ref, $request->all());
+            $result = $paygService->processSettlement($ref, $request->except(['matched_amount']), requireMerchantQr: true);
 
             if (! $result['success']) {
                 return response()->json([
@@ -128,7 +128,7 @@ class PayGWebhookController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Payment settled and escrow funded successfully.',
+                'message' => __('Payment settled and escrow funded successfully.'),
                 'transaction_ref' => $ref,
                 'invoice_id' => $result['invoice']?->id,
                 'settlement_status' => 'PAID_SETTLED',
@@ -137,7 +137,7 @@ class PayGWebhookController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => "Payment status {$status} noted.",
+            'message' => __('Payment status :status noted.', ['status' => $status]),
             'transaction_ref' => $ref,
         ]);
     }

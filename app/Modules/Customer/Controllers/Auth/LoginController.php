@@ -3,6 +3,7 @@
 namespace App\Modules\Customer\Controllers\Auth;
 
 use App\Modules\Shared\Services\AuthLoginGuardService;
+use App\Modules\Shared\Services\UserTimezoneService;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
@@ -19,7 +20,8 @@ class LoginController extends Controller
         $credentials = $request->validate([
             'email' => 'required|email|max:255',
             'password' => 'required|string',
-            'browser_timezone' => 'nullable|string|max:50',
+            'browser_timezone' => 'nullable|string|max:64|timezone',
+            'timezone' => 'nullable|string|max:64|timezone',
         ]);
 
         $identifier = $credentials['email'];
@@ -32,21 +34,25 @@ class LoginController extends Controller
         if (! $guard->attempt(['email' => $identifier, 'password' => $credentials['password']], $request->boolean('remember'))) {
             $loginGuard->recordFailedAttempt($key);
 
-            return back()->withErrors(['email' => 'Invalid email or password credentials.'])->onlyInput('email');
+            return back()->withErrors(['email' => __('Invalid email or password credentials.')])->onlyInput('email');
         }
 
         $user = $guard->user();
         if (! $user->isRetail() || ! $user->isActive()) {
             $guard->logout();
 
-            return back()->withErrors(['email' => 'This customer account is unavailable. Contact FastCargo support.'])->onlyInput('email');
+            return back()->withErrors(['email' => __('This customer account is unavailable. Contact FastCargo support.')])->onlyInput('email');
         }
 
         $loginGuard->clearAttempts($key);
         $request->session()->regenerate();
 
-        if (! empty($credentials['browser_timezone']) && $user->timezone !== $credentials['browser_timezone']) {
-            $user->update(['timezone' => $credentials['browser_timezone']]);
+        // Only populate timezone on first login if not yet configured so manual profile choices stay intact.
+        if (trim((string) $user->timezone) === '') {
+            $submittedTz = trim((string) ($credentials['timezone'] ?? $credentials['browser_timezone'] ?? ''));
+            $user->update([
+                'timezone' => $submittedTz !== '' ? $submittedTz : UserTimezoneService::DEFAULT_TIMEZONE,
+            ]);
         }
 
         if (! $user->hasVerifiedEmail()) {

@@ -3,6 +3,7 @@
 namespace App\Modules\Shared\Services;
 
 use App\Modules\Shared\Models\AdmInvoice;
+use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Models\PaymentTransaction;
 use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Services\PayG\PayGDaemonClient;
@@ -49,14 +50,42 @@ class PayGPaymentGatewayService
      * @param  array<string, mixed>  $gatewayData
      * @return array{success: bool, message: string, invoice?: AdmInvoice, transaction?: PaymentTransaction}
      */
-    public function processSettlement(string $transactionRef, array $gatewayData = []): array
+    public function processSettlement(string $transactionRef, array $gatewayData = [], bool $requireMerchantQr = false): array
     {
-        return $this->webhookMatcher->processSettlement($transactionRef, $gatewayData);
+        return $this->webhookMatcher->processSettlement($transactionRef, $gatewayData, $requireMerchantQr);
     }
 
     /**
      * @return array<string, mixed>
      */
+    public static function configuredMerchantQr(): string
+    {
+        if (! config('payg.enabled')) {
+            return '';
+        }
+
+        if (app()->isProduction()) {
+            return (string) config('payg.static_qris', '');
+        }
+
+        return (string) (AdmSystemSetting::get('payg_qris_static_payload')
+            ?? AdmSystemSetting::get('payg_sgpay_static_qr', config('payg.static_qris', '')));
+    }
+
+    public static function configuredSharedSecret(): string
+    {
+        if (! config('payg.enabled')) {
+            return '';
+        }
+
+        $secret = trim((string) config('payg.secret', ''));
+        if (app()->isProduction()) {
+            return $secret;
+        }
+
+        return trim((string) AdmSystemSetting::get('payg_secret')) ?: $secret;
+    }
+
     public function configureStaticQr(string $staticQr): array
     {
         return $this->daemonClient->configureStaticQr($staticQr);
@@ -142,6 +171,11 @@ class PayGPaymentGatewayService
     public function resolveOrGenerateCheckout(AdmInvoice $invoice, User $customer, array $options = []): ?array
     {
         return $this->checkoutBuilder->resolveOrGenerateCheckout($invoice, $customer, $options);
+    }
+
+    public function currentCheckout(AdmInvoice $invoice): ?array
+    {
+        return $this->checkoutBuilder->currentCheckout($invoice);
     }
 
     /**

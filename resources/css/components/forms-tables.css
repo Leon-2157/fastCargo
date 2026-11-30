@@ -258,11 +258,30 @@
     border-radius: 0;
 }
 
-@media (max-width: 575.98px) {
+@media (max-width: 639.98px) {
     .cockpit-table-card thead { display: none; }
     .cockpit-table-card tbody,
     .cockpit-table-card tr,
-    .cockpit-table-card td { display: block; width: 100%; }
+    .cockpit-table-card td { display: block; width: 100%; min-width: 0; }
     .cockpit-table-card tbody tr { padding: 0.75rem 1rem; border-bottom: 1px solid var(--color-border-subtle); }
-    .cockpit-table-card tbody td { border: 0 !important; padding: 0.25rem 0 !important; text-align: left !important; }
+    .cockpit-table-card tbody td {
+        border: 0 !important;
+        padding: 0.25rem 0 !important;
+        text-align: left !important;
+        white-space: normal !important;
+        overflow-wrap: anywhere;
+    }
+    .cockpit-table-card tbody td[data-label]:not([data-label=""])::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: 0.125rem;
+        font-family: var(--font-mono);
+        font-size: 0.625rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--color-ink-muted);
+    }
+    .cockpit-table-card tbody td[colspan] { text-align: center !important; }
+    .cockpit-table-card tbody td[colspan]::before { content: none; }
 }

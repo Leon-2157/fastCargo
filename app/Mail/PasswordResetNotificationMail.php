@@ -23,7 +23,7 @@ class PasswordResetNotificationMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'FastCargo Security — Password Reset Request',
+            subject: __('FastCargo Security - Password Reset Request'),
         );
     }
 

@@ -1,0 +1,3557 @@
+{
+  "info": {
+    "name": "FastCargo UAS REST API",
+    "description": "Run folders individually. Authentication uses private environment variables. Settle the first booking in the Customer portal before running After settlement.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Reject unauthenticated requests",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register a Customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/register",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Demo Customer\",\n  \"email\": \"{{registration_email}}\",\n  \"phone\": \"0000000000\",\n  \"password\": \"{{registration_password}}\",\n  \"password_confirmation\": \"{{registration_password}}\",\n  \"privacy_consent\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"portal\": \"customer\",\n  \"login\": \"{{customer_login}}\",\n  \"password\": \"{{customer_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.environment.set(\"customer_token\", pm.response.json().data.token);",
+                  "if (pm.response.code === 200) pm.environment.set(\"shipper_id\", pm.response.json().data.user.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as other",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"portal\": \"customer\",\n  \"login\": \"{{other_login}}\",\n  \"password\": \"{{other_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.environment.set(\"other_token\", pm.response.json().data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as operator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"portal\": \"operator\",\n  \"login\": \"{{operator_login}}\",\n  \"password\": \"{{operator_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.environment.set(\"operator_token\", pm.response.json().data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"portal\": \"admin\",\n  \"login\": \"{{admin_login}}\",\n  \"password\": \"{{admin_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "if (pm.response.code === 200) pm.environment.set(\"admin_token\", pm.response.json().data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/user",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Master data",
+      "item": [
+        {
+          "name": "Create carrier",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/carriers",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{carrier_code}}\",\n  \"name\": \"Demo Freight\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.environment.set(\"carrier_id\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List carriers",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/carriers",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List locations",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/locations",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create location",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/locations",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{location_code}}\",\n  \"name\": \"Demo Jakarta hub\",\n  \"city\": \"Jakarta\",\n  \"country_code\": \"ID\",\n  \"hub_tier\": \"LOCAL_HUB\",\n  \"port_type\": \"LAND_HUB\",\n  \"latitude\": -6.2,\n  \"longitude\": 106.84,\n  \"service_radius_km\": 20\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Book before settlement",
+      "item": [
+        {
+          "name": "Book for Customer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shipper_id\": \"{{shipper_id}}\",\n  \"carrier_id\": \"{{carrier_id}}\",\n  \"origin_hub\": \"IDJKT\",\n  \"destination_hub\": \"SGSIN\",\n  \"hs_code\": \"6109.10\",\n  \"commodity\": \"Cotton shirts\",\n  \"pickup_instructions\": \"Use loading gate B\",\n  \"cargo_type\": \"GENERAL_CARGO\",\n  \"service_tier\": \"REGULAR\",\n  \"weight_kg\": 20,\n  \"volume_cbm\": 0.5,\n  \"declared_value_idr\": 100000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.environment.set(\"shipment_id\", pm.response.json().data.id);",
+                  "if (pm.response.code === 201) pm.environment.set(\"tracking_number\", pm.response.json().data.tracking_number);",
+                  "if (pm.response.code === 201) pm.environment.set(\"invoice_id\", pm.response.json().data.invoice_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List and filter shipments",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments?tracking_number={{tracking_number}}&carrier_id={{carrier_id}}&per_page=10",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "See own shipment",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{shipment_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject other Customer",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{shipment_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{other_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update recipient",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{shipment_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recipient_email\": \"receiver@example.test\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "After settlement",
+      "item": [
+        {
+          "name": "Add milestone after settlement",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{shipment_id}}/tracking",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_name\": \"Cargo inspected at origin\",\n  \"latitude\": -6.1,\n  \"longitude\": 106.9\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read tracking history",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{shipment_id}}/tracking",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Report weather hold",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{shipment_id}}/exceptions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"incident_type\": \"WEATHER_HOLD\",\n  \"description\": \"Demo weather interruption\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.environment.set(\"exception_id\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List exceptions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{shipment_id}}/exceptions",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Decide exception",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/exceptions/{{exception_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"approval_status\": \"REJECTED\",\n  \"admin_notes\": \"Demo review complete\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start investigation",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/exceptions/{{exception_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"handling_status\": \"INVESTIGATING\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resolve exception",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/exceptions/{{exception_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"handling_status\": \"RESOLVED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Packing and pickup",
+      "description": "Run after Authentication with a paid synthetic shipment owned by Customer A and pickup_cycle 0. Set pickup_shipment_id and the credentials for uncovered and destination-only Operators.",
+      "item": [
+        {
+          "name": "Sign in as an Operator outside the shipment scope",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"portal\": \"operator\",\n  \"login\": \"{{foreign_operator_login}}\",\n  \"password\": \"{{foreign_operator_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.environment.set(\"foreign_operator_token\", pm.response.json().data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sign in as the destination-only Operator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"portal\": \"operator\",\n  \"login\": \"{{destination_operator_login}}\",\n  \"password\": \"{{destination_operator_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.environment.set(\"destination_operator_token\", pm.response.json().data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Require a bearer token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{pickup_shipment_id}}/ready-for-pickup",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup_cycle\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hide the shipment from Customer B",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{pickup_shipment_id}}/ready-for-pickup",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{other_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup_cycle\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner marks shipment ready",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{pickup_shipment_id}}/ready-for-pickup",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup_cycle\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test(\"Pickup state and cycle\", () => {",
+                  "    pm.expect(data.pickup_status).to.eql(\"READY_FOR_PICKUP\");",
+                  "    pm.expect(data.cargo_status).to.eql(\"BOOKED\");",
+                  "    pm.expect(data.pickup_cycle).to.eql(1);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retry initial readiness",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{pickup_shipment_id}}/ready-for-pickup",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup_cycle\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test(\"Pickup state and cycle\", () => {",
+                  "    pm.expect(data.pickup_status).to.eql(\"READY_FOR_PICKUP\");",
+                  "    pm.expect(data.cargo_status).to.eql(\"BOOKED\");",
+                  "    pm.expect(data.pickup_cycle).to.eql(1);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Hide shipment from foreign Operator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{pickup_shipment_id}}/pickup",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{foreign_operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup_cycle\": 1,\n  \"outcome\": \"accepted\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deny pickup to the destination-only Operator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{pickup_shipment_id}}/pickup",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{destination_operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup_cycle\": 1,\n  \"outcome\": \"accepted\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deny pickup to Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{pickup_shipment_id}}/pickup",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup_cycle\": 1,\n  \"outcome\": \"accepted\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Require a packing rejection reason",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{pickup_shipment_id}}/pickup",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup_cycle\": 1,\n  \"outcome\": \"rejected\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a pickup event submitted to tracking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{pickup_shipment_id}}/tracking",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_name\": \"Confirm pickup\",\n  \"event_type\": \"pickup_accepted\",\n  \"current_status\": \"PICKED_UP\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject packing",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{pickup_shipment_id}}/pickup",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup_cycle\": 1,\n  \"outcome\": \"rejected\",\n  \"reason\": \"Secure the outer crate.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test(\"Pickup state and cycle\", () => {",
+                  "    pm.expect(data.pickup_status).to.eql(\"IN_PREPARATION\");",
+                  "    pm.expect(data.cargo_status).to.eql(\"BOOKED\");",
+                  "    pm.expect(data.pickup_cycle).to.eql(1);",
+                  "  });",
+                  "  pm.test(\"Rejection clears readiness and preserves the reason\", () => {",
+                  "    pm.expect(data.ready_for_pickup_at).to.eql(null);",
+                  "    pm.expect(data.packing_rejection_reason).to.eql(\"Secure the outer crate.\");",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Packing rejected",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/shipments/{{pickup_shipment_id}}/pickup",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{operator_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pickup_cycle\": 1,\n  \"outcome\": \"rejected\",\n  \"reason\": \"Secure the outer crate.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"00000000-0000-4000-8000-000000000003\",\n    \"cargo_status\": \"BOOKED\",\n    \"packing_rejection_reason\": \"Secure the outer crate.\",\n    \"pickup_cycle\": 1,\n    \"pickup_status\": \"IN_PREPARATION\",\n    \"ready_for_pickup_at\": null,\n    \"actual_pickup_at\": null,\n    \"pickup_dispatched_at\": null\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Retry the same rejection",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{pickup_shipment_id}}/pickup",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup_cycle\": 1,\n  \"outcome\": \"rejected\",\n  \"reason\": \"Secure the outer crate.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test(\"Pickup state and cycle\", () => {",
+                  "    pm.expect(data.pickup_status).to.eql(\"IN_PREPARATION\");",
+                  "    pm.expect(data.cargo_status).to.eql(\"BOOKED\");",
+                  "    pm.expect(data.pickup_cycle).to.eql(1);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customer sees the packing rejection",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{pickup_shipment_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Customer can read the reason\", () => pm.expect(pm.response.json().data.packing_rejection_reason).to.eql(\"Secure the outer crate.\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject the stale readiness retry",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{pickup_shipment_id}}/ready-for-pickup",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup_cycle\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Owner starts the next cycle",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{pickup_shipment_id}}/ready-for-pickup",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup_cycle\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test(\"Pickup state and cycle\", () => {",
+                  "    pm.expect(data.pickup_status).to.eql(\"READY_FOR_PICKUP\");",
+                  "    pm.expect(data.cargo_status).to.eql(\"BOOKED\");",
+                  "    pm.expect(data.pickup_cycle).to.eql(2);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject old inspection after the new cycle",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{pickup_shipment_id}}/pickup",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup_cycle\": 1,\n  \"outcome\": \"rejected\",\n  \"reason\": \"Secure the outer crate.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirm handover",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{pickup_shipment_id}}/pickup",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup_cycle\": 2,\n  \"outcome\": \"accepted\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test(\"Pickup state and cycle\", () => {",
+                  "    pm.expect(data.pickup_status).to.eql(\"PICKED_UP\");",
+                  "    pm.expect(data.cargo_status).to.eql(\"PICKED_UP\");",
+                  "    pm.expect(data.pickup_cycle).to.eql(2);",
+                  "  });",
+                  "  pm.test(\"Record the handover without dispatching cargo\", () => {",
+                  "    pm.expect(data.actual_pickup_at).to.match(/^[0-9]{4}-[0-9]{2}-[0-9]{2}T/);",
+                  "    pm.expect(data.pickup_dispatched_at).to.eql(null);",
+                  "  });",
+                  "  pm.environment.set(\"pickup_confirmed_at\", data.actual_pickup_at);",
+                  "})();"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Pickup confirmed",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/shipments/{{pickup_shipment_id}}/pickup",
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{operator_token}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"pickup_cycle\": 2,\n  \"outcome\": \"accepted\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"data\": {\n    \"id\": \"00000000-0000-4000-8000-000000000003\",\n    \"cargo_status\": \"PICKED_UP\",\n    \"packing_rejection_reason\": null,\n    \"pickup_cycle\": 2,\n    \"pickup_status\": \"PICKED_UP\",\n    \"ready_for_pickup_at\": \"2026-11-30T05:10:00Z\",\n    \"actual_pickup_at\": \"2026-11-30T05:30:00Z\",\n    \"pickup_dispatched_at\": null\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Replay handover with the same timestamp",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{pickup_shipment_id}}/pickup",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pickup_cycle\": 2,\n  \"outcome\": \"accepted\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "  const data = pm.response.json().data;",
+                  "  pm.test(\"Pickup state and cycle\", () => {",
+                  "    pm.expect(data.pickup_status).to.eql(\"PICKED_UP\");",
+                  "    pm.expect(data.cargo_status).to.eql(\"PICKED_UP\");",
+                  "    pm.expect(data.pickup_cycle).to.eql(2);",
+                  "  });",
+                  "  pm.test(\"Same actual pickup\", () => pm.expect(data.actual_pickup_at).to.eql(pm.environment.get(\"pickup_confirmed_at\")));",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Customer sees one pickup milestone",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{pickup_shipment_id}}/tracking",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "  const response = pm.response.json();",
+                  "  const pickup = response.data.filter(event => event.event_type === \"pickup_accepted\");",
+                  "  pm.test(\"One pickup event with no private actor\", () => {",
+                  "    pm.expect(pickup).to.have.lengthOf(1);",
+                  "    pm.expect(pickup[0]).not.to.have.property(\"actor_user_id\");",
+                  "    pm.expect(response.pickup.actual_pickup_at).to.eql(pm.environment.get(\"pickup_confirmed_at\"));",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin reads the confirmed timestamp",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{pickup_shipment_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Admin sees the same handover\", () => pm.expect(pm.response.json().data.actual_pickup_at).to.eql(pm.environment.get(\"pickup_confirmed_at\")));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Shipment schedule",
+      "description": "Run requests individually against the paid synthetic booking. Confirm each change in the Operator portal between requests.",
+      "item": [
+        {
+          "name": "Unscheduled",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{shipment_id}}/tracking",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Run before allocating the first inter-hub leg."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Unscheduled', () => {",
+                  "  const departure = pm.response.json().departure;",
+                  "  pm.expect(departure.local_only).to.equal(false);",
+                  "  pm.expect(departure.original_expected_departure_at).to.be.null;",
+                  "  pm.expect(departure.expected_departure_at).to.be.null;",
+                  "  pm.expect(departure.departure_schedule_source).to.be.null;",
+                  "  pm.expect(departure.actual_departure_at).to.be.null;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Unscheduled",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/shipments/{{shipment_id}}/tracking",
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Run before allocating the first inter-hub leg."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 40,\n      \"event_name\": \"Consignment Booked (REGULAR, 3 legs planned)\",\n      \"current_status\": \"BOOKED\",\n      \"event_timestamp\": \"2026-12-01T02:00:00.000000Z\",\n      \"latitude\": null,\n      \"longitude\": null,\n      \"event_type\": \"booking_created\",\n      \"source\": \"booking\",\n      \"recorded_at\": \"2026-12-01T02:00:00.000000Z\",\n      \"location_source\": null,\n      \"location_hub_id\": null,\n      \"location_name\": null,\n      \"actor_role\": \"operator\"\n    }\n  ],\n  \"pickup\": {\n    \"ready_for_pickup_at\": null,\n    \"actual_pickup_at\": null,\n    \"pickup_dispatched_at\": null\n  },\n  \"departure\": {\n    \"local_only\": false,\n    \"original_expected_departure_at\": null,\n    \"expected_departure_at\": null,\n    \"departure_schedule_source\": null,\n    \"scheduled_linehaul_arrival_at\": null,\n    \"actual_departure_at\": null\n  },\n  \"arrival\": {\n    \"original_eta_at\": \"2026-12-03T09:00:00.000000Z\",\n    \"current_eta_at\": \"2026-12-03T09:00:00.000000Z\",\n    \"eta_status\": \"ESTIMATED\",\n    \"delay_seconds\": 0,\n    \"delayed\": false,\n    \"delay_severity\": null,\n    \"eta_reason\": null,\n    \"actual_arrival_at\": null\n  },\n  \"carrier_id\": null,\n  \"carrier_name\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "Confirmed schedule",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{shipment_id}}/tracking",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Allocate the first inter-hub leg in the Operator portal, then run this request."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Confirmed schedule', () => {",
+                  "  const departure = pm.response.json().departure;",
+                  "  pm.expect(departure.local_only).to.equal(false);",
+                  "  pm.expect(departure.departure_schedule_source).to.equal('manifest');",
+                  "  pm.expect(departure.expected_departure_at).to.be.a('string');",
+                  "  pm.expect(departure.original_expected_departure_at).to.equal(departure.expected_departure_at);",
+                  "  pm.expect(departure.actual_departure_at).to.be.null;",
+                  "  pm.environment.set('t01_original_departure', departure.original_expected_departure_at);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Confirmed schedule",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/shipments/{{shipment_id}}/tracking",
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Allocate the first inter-hub leg in the Operator portal, then run this request."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 40,\n      \"event_name\": \"Consignment Booked (REGULAR, 3 legs planned)\",\n      \"current_status\": \"BOOKED\",\n      \"event_timestamp\": \"2026-12-01T02:00:00.000000Z\",\n      \"latitude\": null,\n      \"longitude\": null,\n      \"event_type\": \"booking_created\",\n      \"source\": \"booking\",\n      \"recorded_at\": \"2026-12-01T02:00:00.000000Z\",\n      \"location_source\": null,\n      \"location_hub_id\": null,\n      \"location_name\": null,\n      \"actor_role\": \"operator\"\n    }\n  ],\n  \"pickup\": {\n    \"ready_for_pickup_at\": null,\n    \"actual_pickup_at\": null,\n    \"pickup_dispatched_at\": null\n  },\n  \"departure\": {\n    \"local_only\": false,\n    \"original_expected_departure_at\": \"2026-12-02T03:00:00.000000Z\",\n    \"expected_departure_at\": \"2026-12-02T03:00:00.000000Z\",\n    \"departure_schedule_source\": \"manifest\",\n    \"scheduled_linehaul_arrival_at\": \"2026-12-03T03:00:00.000000Z\",\n    \"actual_departure_at\": null\n  },\n  \"arrival\": {\n    \"original_eta_at\": \"2026-12-03T09:00:00.000000Z\",\n    \"current_eta_at\": \"2026-12-03T09:00:00.000000Z\",\n    \"eta_status\": \"ESTIMATED\",\n    \"delay_seconds\": 0,\n    \"delayed\": false,\n    \"delay_severity\": null,\n    \"eta_reason\": null,\n    \"actual_arrival_at\": null\n  },\n  \"carrier_id\": null,\n  \"carrier_name\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "Revised schedule",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{shipment_id}}/tracking",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Edit departure and arrival on the same open manifest, then run this request."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Revised schedule', () => {",
+                  "  const departure = pm.response.json().departure;",
+                  "  pm.expect(departure.local_only).to.equal(false);",
+                  "  pm.expect(departure.departure_schedule_source).to.equal('manifest');",
+                  "  pm.expect(departure.original_expected_departure_at).to.equal(pm.environment.get('t01_original_departure'));",
+                  "  pm.expect(departure.expected_departure_at).to.be.a('string').and.not.equal(departure.original_expected_departure_at);",
+                  "  pm.expect(departure.actual_departure_at).to.be.null;",
+                  "  pm.environment.set('t01_revised_departure', departure.expected_departure_at);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Revised schedule",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/shipments/{{shipment_id}}/tracking",
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Edit departure and arrival on the same open manifest, then run this request."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 40,\n      \"event_name\": \"Consignment Booked (REGULAR, 3 legs planned)\",\n      \"current_status\": \"BOOKED\",\n      \"event_timestamp\": \"2026-12-01T02:00:00.000000Z\",\n      \"latitude\": null,\n      \"longitude\": null,\n      \"event_type\": \"booking_created\",\n      \"source\": \"booking\",\n      \"recorded_at\": \"2026-12-01T02:00:00.000000Z\",\n      \"location_source\": null,\n      \"location_hub_id\": null,\n      \"location_name\": null,\n      \"actor_role\": \"operator\"\n    }\n  ],\n  \"pickup\": {\n    \"ready_for_pickup_at\": null,\n    \"actual_pickup_at\": null,\n    \"pickup_dispatched_at\": null\n  },\n  \"departure\": {\n    \"local_only\": false,\n    \"original_expected_departure_at\": \"2026-12-02T03:00:00.000000Z\",\n    \"expected_departure_at\": \"2026-12-03T03:00:00.000000Z\",\n    \"departure_schedule_source\": \"manifest\",\n    \"scheduled_linehaul_arrival_at\": \"2026-12-04T03:00:00.000000Z\",\n    \"actual_departure_at\": null\n  },\n  \"arrival\": {\n    \"original_eta_at\": \"2026-12-03T09:00:00.000000Z\",\n    \"current_eta_at\": \"2026-12-04T09:00:00.000000Z\",\n    \"eta_status\": \"ESTIMATED\",\n    \"delay_seconds\": 86400,\n    \"delayed\": true,\n    \"delay_severity\": \"MEDIUM\",\n    \"eta_reason\": \"Manifest schedule updated\",\n    \"actual_arrival_at\": null\n  },\n  \"carrier_id\": null,\n  \"carrier_name\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "Actual departure",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{shipment_id}}/tracking",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Finish any upstream handovers, seal the manifest and record its departure in the Operator portal."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Actual departure', () => {",
+                  "  const departure = pm.response.json().departure;",
+                  "  pm.expect(departure.local_only).to.equal(false);",
+                  "  pm.expect(departure.departure_schedule_source).to.equal('manifest');",
+                  "  pm.expect(departure.original_expected_departure_at).to.equal(pm.environment.get('t01_original_departure'));",
+                  "  pm.expect(departure.expected_departure_at).to.equal(pm.environment.get('t01_revised_departure'));",
+                  "  pm.expect(departure.actual_departure_at).to.be.a('string');",
+                  "  pm.expect(Number.isNaN(Date.parse(departure.actual_departure_at))).to.be.false;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Actual departure",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/shipments/{{shipment_id}}/tracking",
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Finish any upstream handovers, seal the manifest and record its departure in the Operator portal."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 42,\n      \"event_name\": \"Leg #2 (INTERNATIONAL_LINEHAUL / SEA) manifest-departed from origin hub\",\n      \"current_status\": \"SAILING\",\n      \"event_timestamp\": \"2026-12-03T03:25:00.000000Z\",\n      \"latitude\": \"-6.1050000\",\n      \"longitude\": \"106.8847000\",\n      \"event_type\": \"leg_dispatched\",\n      \"source\": \"operator\",\n      \"recorded_at\": \"2026-12-03T03:25:00.000000Z\",\n      \"location_source\": \"hub\",\n      \"location_hub_id\": \"IDJKT\",\n      \"location_name\": \"Tanjung Priok Port\",\n      \"actor_role\": \"operator\"\n    },\n    {\n      \"id\": 41,\n      \"event_name\": \"Leg #1 (FIRST_MILE / TRUCK) dispatched from Origin Pickup\",\n      \"current_status\": \"BOOKED\",\n      \"event_timestamp\": \"2026-12-01T03:00:00.000000Z\",\n      \"latitude\": null,\n      \"longitude\": null,\n      \"event_type\": \"leg_dispatched\",\n      \"source\": \"operator\",\n      \"recorded_at\": \"2026-12-01T03:00:00.000000Z\",\n      \"location_source\": \"declared_origin\",\n      \"location_hub_id\": null,\n      \"location_name\": \"Planned origin\",\n      \"actor_role\": \"operator\"\n    },\n    {\n      \"id\": 40,\n      \"event_name\": \"Consignment Booked (REGULAR, 3 legs planned)\",\n      \"current_status\": \"BOOKED\",\n      \"event_timestamp\": \"2026-12-01T02:00:00.000000Z\",\n      \"latitude\": null,\n      \"longitude\": null,\n      \"event_type\": \"booking_created\",\n      \"source\": \"booking\",\n      \"recorded_at\": \"2026-12-01T02:00:00.000000Z\",\n      \"location_source\": null,\n      \"location_hub_id\": null,\n      \"location_name\": null,\n      \"actor_role\": \"operator\"\n    }\n  ],\n  \"pickup\": {\n    \"ready_for_pickup_at\": null,\n    \"actual_pickup_at\": null,\n    \"pickup_dispatched_at\": \"2026-12-01T03:00:00.000000Z\"\n  },\n  \"departure\": {\n    \"local_only\": false,\n    \"original_expected_departure_at\": \"2026-12-02T03:00:00.000000Z\",\n    \"expected_departure_at\": \"2026-12-03T03:00:00.000000Z\",\n    \"departure_schedule_source\": \"manifest\",\n    \"scheduled_linehaul_arrival_at\": \"2026-12-04T03:00:00.000000Z\",\n    \"actual_departure_at\": \"2026-12-03T03:25:00.000000Z\"\n  },\n  \"arrival\": {\n    \"original_eta_at\": \"2026-12-03T09:00:00.000000Z\",\n    \"current_eta_at\": \"2026-12-04T09:00:00.000000Z\",\n    \"eta_status\": \"ESTIMATED\",\n    \"delay_seconds\": 86400,\n    \"delayed\": true,\n    \"delay_severity\": \"MEDIUM\",\n    \"eta_reason\": \"Manifest schedule updated\",\n    \"actual_arrival_at\": null\n  },\n  \"carrier_id\": null,\n  \"carrier_name\": null\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Tracking timeline",
+      "description": "Refund decisions remain administrative events. An external transfer recorded by Finance appears as refund_transfer_recorded with source administrative and actor_role finance, without coordinates, transfer reference or nominal amount.",
+      "description": "Run on a paid synthetic shipment after Authentication. Use a separate authorized pre-T02 booking for the legacy read. The legacy response fixture demonstrates a missing occurrence timestamp.",
+      "item": [
+        {
+          "name": "Record the later occurrence first",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{shipment_id}}/tracking",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_name\": \"Inspection recorded by Demo Operator\",\n  \"event_timestamp\": \"2026-11-30T13:00:00+07:00\",\n  \"location_name\": \"Inspection staging area\",\n  \"latitude\": -6.1,\n  \"longitude\": 106.9\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const event = pm.response.json().data;",
+                  "pm.test('Staff actor and operational source', () => {",
+                  "  pm.expect(event.actor_user_id).to.be.a('string');",
+                  "  pm.expect(event.source).to.equal('operator');",
+                  "  pm.expect(event.location_source).to.equal('operator_report');",
+                  "});",
+                  "if (pm.response.code === 201) pm.environment.set('timeline_later_event', event.id);"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Record the later occurrence first",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/shipments/{{shipment_id}}/tracking",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_name\": \"Inspection recorded by Demo Operator\",\n  \"event_timestamp\": \"2026-11-30T13:00:00+07:00\",\n  \"location_name\": \"Inspection staging area\",\n  \"latitude\": -6.1,\n  \"longitude\": 106.9\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"id\": 91,\n    \"event_name\": \"Inspection recorded by Demo Operator\",\n    \"current_status\": \"BOOKED\",\n    \"event_timestamp\": \"2026-11-30T06:00:00.000000Z\",\n    \"latitude\": \"-6.1000000\",\n    \"longitude\": \"106.9000000\",\n    \"event_type\": \"manual_milestone\",\n    \"source\": \"operator\",\n    \"recorded_at\": \"2026-11-30T07:00:00.000000Z\",\n    \"location_source\": \"operator_report\",\n    \"location_hub_id\": null,\n    \"location_name\": \"Inspection staging area\",\n    \"actor_role\": \"operator\",\n    \"actor_user_id\": \"10000000-0000-4000-8000-000000000002\",\n    \"actor_name\": \"Demo Operator\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Record the earlier occurrence without a location",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{shipment_id}}/tracking",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_name\": \"Packing documents reviewed\",\n  \"event_timestamp\": \"2026-11-30T05:00:00Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201', () => pm.response.to.have.status(201));",
+                  "const event = pm.response.json().data;",
+                  "pm.test('Location-free event and recording time', () => {",
+                  "  pm.expect(event.latitude).to.equal(null);",
+                  "  pm.expect(event.longitude).to.equal(null);",
+                  "  pm.expect(event.location_source).to.equal(null);",
+                  "  pm.expect(Date.parse(event.recorded_at)).to.be.above(Date.parse(event.event_timestamp));",
+                  "});",
+                  "if (pm.response.code === 201) pm.environment.set('timeline_earlier_event', event.id);"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Record the earlier occurrence without a location",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/shipments/{{shipment_id}}/tracking",
+                "auth": {
+                  "type": "noauth"
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_name\": \"Packing documents reviewed\",\n  \"event_timestamp\": \"2026-11-30T05:00:00Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"id\": 92,\n    \"event_name\": \"Packing documents reviewed\",\n    \"current_status\": \"BOOKED\",\n    \"event_timestamp\": \"2026-11-30T05:00:00.000000Z\",\n    \"latitude\": null,\n    \"longitude\": null,\n    \"event_type\": \"manual_milestone\",\n    \"source\": \"operator\",\n    \"recorded_at\": \"2026-11-30T07:01:00.000000Z\",\n    \"location_source\": null,\n    \"location_hub_id\": null,\n    \"location_name\": null,\n    \"actor_role\": \"operator\",\n    \"actor_user_id\": \"10000000-0000-4000-8000-000000000002\",\n    \"actor_name\": \"Demo Operator\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Read as the shipment owner",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{shipment_id}}/tracking",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const events = pm.response.json().data;",
+                  "const later = events.findIndex(event => event.id === Number(pm.environment.get('timeline_later_event')));",
+                  "const earlier = events.findIndex(event => event.id === Number(pm.environment.get('timeline_earlier_event')));",
+                  "pm.test('Occurrence order and customer privacy', () => {",
+                  "  pm.expect(later).to.be.at.least(0);",
+                  "  pm.expect(earlier).to.be.above(later);",
+                  "  pm.expect(events[later].actor_role).to.equal('operator');",
+                  "  pm.expect(events[later].latitude).to.equal(null);",
+                  "  for (const event of events) {",
+                  "    pm.expect(Object.hasOwn(event, 'actor_user_id')).to.equal(false);",
+                  "    pm.expect(Object.hasOwn(event, 'actor_name')).to.equal(false);",
+                  "  }",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Read as the shipment owner",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/shipments/{{shipment_id}}/tracking",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 91,\n      \"event_name\": \"Milestone recorded by operator\",\n      \"current_status\": \"BOOKED\",\n      \"event_timestamp\": \"2026-11-30T06:00:00.000000Z\",\n      \"latitude\": null,\n      \"longitude\": null,\n      \"event_type\": \"manual_milestone\",\n      \"source\": \"operator\",\n      \"recorded_at\": \"2026-11-30T07:00:00.000000Z\",\n      \"location_source\": \"operator_report\",\n      \"location_hub_id\": null,\n      \"location_name\": null,\n      \"actor_role\": \"operator\"\n    },\n    {\n      \"id\": 92,\n      \"event_name\": \"Milestone recorded by operator\",\n      \"current_status\": \"BOOKED\",\n      \"event_timestamp\": \"2026-11-30T05:00:00.000000Z\",\n      \"latitude\": null,\n      \"longitude\": null,\n      \"event_type\": \"manual_milestone\",\n      \"source\": \"operator\",\n      \"recorded_at\": \"2026-11-30T07:01:00.000000Z\",\n      \"location_source\": null,\n      \"location_hub_id\": null,\n      \"location_name\": null,\n      \"actor_role\": \"operator\"\n    }\n  ],\n  \"pickup\": {\n    \"ready_for_pickup_at\": null,\n    \"actual_pickup_at\": null,\n    \"pickup_dispatched_at\": null\n  },\n  \"departure\": {\n    \"local_only\": false,\n    \"original_expected_departure_at\": null,\n    \"expected_departure_at\": null,\n    \"departure_schedule_source\": null,\n    \"scheduled_linehaul_arrival_at\": null,\n    \"actual_departure_at\": null\n  },\n  \"arrival\": {\n    \"original_eta_at\": \"2026-12-03T09:00:00.000000Z\",\n    \"current_eta_at\": \"2026-12-03T09:00:00.000000Z\",\n    \"eta_status\": \"ESTIMATED\",\n    \"delay_seconds\": 0,\n    \"delayed\": false,\n    \"delay_severity\": null,\n    \"eta_reason\": null,\n    \"actual_arrival_at\": null\n  },\n  \"carrier_id\": null,\n  \"carrier_name\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "Read as in-scope Operator",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{shipment_id}}/tracking",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const event = pm.response.json().data.find(event => event.id === Number(pm.environment.get('timeline_later_event')));",
+                  "pm.test('Staff sees the original entry and actor', () => {",
+                  "  pm.expect(event.actor_name).to.be.a('string');",
+                  "  pm.expect(event.actor_user_id).to.be.a('string');",
+                  "  pm.expect(event.location_name).to.equal('Inspection staging area');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Read as in-scope Operator",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/shipments/{{shipment_id}}/tracking",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 91,\n      \"event_name\": \"Inspection recorded by Demo Operator\",\n      \"current_status\": \"BOOKED\",\n      \"event_timestamp\": \"2026-11-30T06:00:00.000000Z\",\n      \"latitude\": \"-6.1000000\",\n      \"longitude\": \"106.9000000\",\n      \"event_type\": \"manual_milestone\",\n      \"source\": \"operator\",\n      \"recorded_at\": \"2026-11-30T07:00:00.000000Z\",\n      \"location_source\": \"operator_report\",\n      \"location_hub_id\": null,\n      \"location_name\": \"Inspection staging area\",\n      \"actor_role\": \"operator\",\n      \"actor_user_id\": \"10000000-0000-4000-8000-000000000002\",\n      \"actor_name\": \"Demo Operator\"\n    },\n    {\n      \"id\": 92,\n      \"event_name\": \"Packing documents reviewed\",\n      \"current_status\": \"BOOKED\",\n      \"event_timestamp\": \"2026-11-30T05:00:00.000000Z\",\n      \"latitude\": null,\n      \"longitude\": null,\n      \"event_type\": \"manual_milestone\",\n      \"source\": \"operator\",\n      \"recorded_at\": \"2026-11-30T07:01:00.000000Z\",\n      \"location_source\": null,\n      \"location_hub_id\": null,\n      \"location_name\": null,\n      \"actor_role\": \"operator\",\n      \"actor_user_id\": \"10000000-0000-4000-8000-000000000002\",\n      \"actor_name\": \"Demo Operator\"\n    }\n  ],\n  \"pickup\": {\n    \"ready_for_pickup_at\": null,\n    \"actual_pickup_at\": null,\n    \"pickup_dispatched_at\": null\n  },\n  \"departure\": {\n    \"local_only\": false,\n    \"original_expected_departure_at\": null,\n    \"expected_departure_at\": null,\n    \"departure_schedule_source\": null,\n    \"scheduled_linehaul_arrival_at\": null,\n    \"actual_departure_at\": null\n  },\n  \"arrival\": {\n    \"original_eta_at\": \"2026-12-03T09:00:00.000000Z\",\n    \"current_eta_at\": \"2026-12-03T09:00:00.000000Z\",\n    \"eta_status\": \"ESTIMATED\",\n    \"delay_seconds\": 0,\n    \"delayed\": false,\n    \"delay_severity\": null,\n    \"eta_reason\": null,\n    \"actual_arrival_at\": null\n  },\n  \"carrier_id\": null,\n  \"carrier_name\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "Read as Admin",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{shipment_id}}/tracking",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const event = pm.response.json().data.find(event => event.id === Number(pm.environment.get('timeline_later_event')));",
+                  "pm.test('Staff sees the original entry and actor', () => {",
+                  "  pm.expect(event.actor_name).to.be.a('string');",
+                  "  pm.expect(event.actor_user_id).to.be.a('string');",
+                  "  pm.expect(event.location_name).to.equal('Inspection staging area');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Read as Admin",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/shipments/{{shipment_id}}/tracking",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 91,\n      \"event_name\": \"Inspection recorded by Demo Operator\",\n      \"current_status\": \"BOOKED\",\n      \"event_timestamp\": \"2026-11-30T06:00:00.000000Z\",\n      \"latitude\": \"-6.1000000\",\n      \"longitude\": \"106.9000000\",\n      \"event_type\": \"manual_milestone\",\n      \"source\": \"operator\",\n      \"recorded_at\": \"2026-11-30T07:00:00.000000Z\",\n      \"location_source\": \"operator_report\",\n      \"location_hub_id\": null,\n      \"location_name\": \"Inspection staging area\",\n      \"actor_role\": \"operator\",\n      \"actor_user_id\": \"10000000-0000-4000-8000-000000000002\",\n      \"actor_name\": \"Demo Operator\"\n    },\n    {\n      \"id\": 92,\n      \"event_name\": \"Packing documents reviewed\",\n      \"current_status\": \"BOOKED\",\n      \"event_timestamp\": \"2026-11-30T05:00:00.000000Z\",\n      \"latitude\": null,\n      \"longitude\": null,\n      \"event_type\": \"manual_milestone\",\n      \"source\": \"operator\",\n      \"recorded_at\": \"2026-11-30T07:01:00.000000Z\",\n      \"location_source\": null,\n      \"location_hub_id\": null,\n      \"location_name\": null,\n      \"actor_role\": \"operator\",\n      \"actor_user_id\": \"10000000-0000-4000-8000-000000000002\",\n      \"actor_name\": \"Demo Operator\"\n    }\n  ],\n  \"pickup\": {\n    \"ready_for_pickup_at\": null,\n    \"actual_pickup_at\": null,\n    \"pickup_dispatched_at\": null\n  },\n  \"departure\": {\n    \"local_only\": false,\n    \"original_expected_departure_at\": null,\n    \"expected_departure_at\": null,\n    \"departure_schedule_source\": null,\n    \"scheduled_linehaul_arrival_at\": null,\n    \"actual_departure_at\": null\n  },\n  \"arrival\": {\n    \"original_eta_at\": \"2026-12-03T09:00:00.000000Z\",\n    \"current_eta_at\": \"2026-12-03T09:00:00.000000Z\",\n    \"eta_status\": \"ESTIMATED\",\n    \"delay_seconds\": 0,\n    \"delayed\": false,\n    \"delay_severity\": null,\n    \"eta_reason\": null,\n    \"actual_arrival_at\": null\n  },\n  \"carrier_id\": null,\n  \"carrier_name\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "Hide timeline from Customer B",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{shipment_id}}/tracking",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{other_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Hide timeline from Customer B",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/shipments/{{shipment_id}}/tracking",
+                "auth": {
+                  "type": "noauth"
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"message\": \"Resource not found.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Read a legacy event",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{legacy_shipment_id}}/tracking",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Set legacy_shipment_id to an owned fixture written before T02."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));",
+                  "const legacy = pm.response.json().data.find(event => event.event_type === null && event.source === null);",
+                  "pm.test('Unclassified legacy coordinates stay hidden', () => {",
+                  "  pm.expect(legacy).to.be.an('object');",
+                  "  pm.expect(legacy.latitude).to.equal(null);",
+                  "  pm.expect(legacy.longitude).to.equal(null);",
+                  "  pm.expect(legacy.recorded_at).to.be.a('string');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "Read a legacy event",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{base_url}}/api/shipments/{{legacy_shipment_id}}/tracking",
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "Set legacy_shipment_id to an owned fixture written before T02."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 42,\n      \"event_name\": \"Historical tracking event\",\n      \"current_status\": \"BOOKED\",\n      \"event_timestamp\": null,\n      \"latitude\": null,\n      \"longitude\": null,\n      \"event_type\": null,\n      \"source\": null,\n      \"recorded_at\": \"2026-11-29T05:00:00.000000Z\",\n      \"location_source\": null,\n      \"location_hub_id\": null,\n      \"location_name\": null,\n      \"actor_role\": null\n    }\n  ],\n  \"pickup\": {\n    \"ready_for_pickup_at\": null,\n    \"actual_pickup_at\": null,\n    \"pickup_dispatched_at\": null\n  },\n  \"departure\": {\n    \"local_only\": false,\n    \"original_expected_departure_at\": null,\n    \"expected_departure_at\": null,\n    \"departure_schedule_source\": null,\n    \"scheduled_linehaul_arrival_at\": null,\n    \"actual_departure_at\": null\n  },\n  \"arrival\": {\n    \"original_eta_at\": \"2026-12-03T09:00:00.000000Z\",\n    \"current_eta_at\": \"2026-12-03T09:00:00.000000Z\",\n    \"eta_status\": \"ESTIMATED\",\n    \"delay_seconds\": 0,\n    \"delayed\": false,\n    \"delay_severity\": null,\n    \"eta_reason\": null,\n    \"actual_arrival_at\": null\n  },\n  \"carrier_id\": null,\n  \"carrier_name\": null\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ETA correction",
+      "item": [
+        {
+          "name": "Correct ETA",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{shipment_id}}/eta",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eta\": \"{{corrected_eta}}\",\n  \"reason\": \"Confirmed by dispatch\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter delayed shipments",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments?delayed=1&sort=eta",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "ETA review",
+      "description": "Use an active synthetic shipment with a past first inter-hub schedule, a valid original ETA and a null current ETA. Set corrected_eta later than the original ETA and future at the time of the run.",
+      "item": [
+        {
+          "name": "Read the overdue unknown ETA",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{eta_review_shipment_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "  const result = pm.response.json().data;",
+                  "  pm.test(\"Eligible for review without a delay comparison\", () => {",
+                  "    pm.expect(result.needs_eta_check).to.eql(true);",
+                  "    pm.expect(result.current_eta_at).to.eql(null);",
+                  "    pm.expect(result.delayed).to.eql(null);",
+                  "  });",
+                  "  pm.environment.set(\"eta_review_original\", result.original_eta_at);",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List one Operator queue item",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments?tracking_number={{eta_review_tracking_number}}&needs_eta_check=1",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "  pm.test(\"Expected shipment count\", () => pm.expect(pm.response.json().total).to.eql(1));",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Exclude the unknown ETA from the delayed filter",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments?tracking_number={{eta_review_tracking_number}}&delayed=1",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "  pm.test(\"Expected shipment count\", () => pm.expect(pm.response.json().total).to.eql(0));",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Exclude the unknown ETA from the on-time filter",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments?tracking_number={{eta_review_tracking_number}}&delayed=0",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "  pm.test(\"Expected shipment count\", () => pm.expect(pm.response.json().total).to.eql(0));",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Require an ETA correction reason",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{eta_review_shipment_id}}/eta",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eta\": \"{{corrected_eta}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "  pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Record a reasoned ETA correction",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{eta_review_shipment_id}}/eta",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"eta\": \"{{corrected_eta}}\",\n  \"reason\": \"Hub confirmed the transfer window\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "  const result = pm.response.json().data;",
+                  "  pm.test(\"Provenance, original baseline and queue removal\", () => {",
+                  "    pm.expect(result.eta_source).to.eql(\"operator\");",
+                  "    pm.expect(result.eta_reason).to.eql(\"Hub confirmed the transfer window\");",
+                  "    pm.expect(result.eta_revised_at).to.be.a(\"string\");",
+                  "    pm.expect(result.original_eta_at).to.eql(pm.environment.get(\"eta_review_original\"));",
+                  "    pm.expect(result.needs_eta_check).to.eql(false);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove the corrected shipment from the queue",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments?tracking_number={{eta_review_tracking_number}}&needs_eta_check=1",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "  pm.test(\"Expected shipment count\", () => pm.expect(pm.response.json().total).to.eql(0));",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Count the comparable delayed shipment",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments?tracking_number={{eta_review_tracking_number}}&delayed=1",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(() => {",
+                  "  pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "  pm.test(\"Expected shipment count\", () => pm.expect(pm.response.json().total).to.eql(1));",
+                  "})();"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cancellation",
+      "item": [
+        {
+          "name": "Book a separate unpaid shipment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{operator_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"shipper_id\": \"{{shipper_id}}\",\n  \"carrier_id\": \"{{carrier_id}}\",\n  \"origin_hub\": \"IDJKT\",\n  \"destination_hub\": \"SGSIN\",\n  \"hs_code\": \"6109.10\",\n  \"commodity\": \"Cotton shirts\",\n  \"pickup_instructions\": \"Use loading gate B\",\n  \"cargo_type\": \"GENERAL_CARGO\",\n  \"service_tier\": \"REGULAR\",\n  \"weight_kg\": 20,\n  \"volume_cbm\": 0.5,\n  \"declared_value_idr\": 100000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+                  "if (pm.response.code === 201) pm.environment.set(\"cancel_id\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel unpaid shipment",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/shipments/{{cancel_id}}",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Logout",
+      "item": [
+        {
+          "name": "Sign out",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/logout",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject revoked token",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/api/user",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{customer_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "QRIS callback guard",
+      "description": "Local fixture only. Set payg_fixture_secret in the private environment. The ambiguous notification is rejected before looking up any invoice.",
+      "item": [
+        {
+          "name": "Reject ambiguous QRIS amount",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-PayG-Secret",
+                "value": "{{payg_fixture_secret}}"
+              }
+            ],
+            "url": "{{base_url}}/api/internal/payg/webhook",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"notification_text\":\"Pembayaran Rp150.101 dari saldo Rp200.000\"}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422 for ambiguous amount\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"No settlement\", () => pm.expect(pm.response.json().success).to.equal(false));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

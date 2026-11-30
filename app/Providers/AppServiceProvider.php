@@ -4,11 +4,15 @@ namespace App\Providers;
 
 use App\Modules\Customer\Livewire\BookingWizard;
 use App\Modules\Shared\Livewire\AiChatWidget;
+use App\Modules\Shared\Middleware\ResolveBroadcastGuard;
 use App\Modules\Shared\Services\ActiveServiceCountryService;
 use App\Modules\Shared\Services\MailSettingsService;
+use App\Modules\Shared\Services\PilotAudience;
 use App\Modules\Shared\Services\WebsocketHttpBroadcaster;
 use Illuminate\Foundation\Auth\User;
+use Illuminate\Mail\Events\MessageSending;
 use Illuminate\Support\Facades\Broadcast;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
@@ -31,6 +35,16 @@ class AppServiceProvider extends ServiceProvider
 
         // Apply dynamic SMTP/Mail settings from database.
         MailSettingsService::apply();
+        Event::listen(MessageSending::class, static function ($event): void {
+            if (! config('pilot.enabled')) {
+                return;
+            }
+            foreach (array_merge($event->message->getTo(), $event->message->getCc(), $event->message->getBcc()) as $recipient) {
+                if (! PilotAudience::allowsEmail($recipient->getAddress())) {
+                    throw new \RuntimeException('Email recipient is outside the pilot audience.');
+                }
+            }
+        });
 
         // Provide native HTTP WebSocket broadcast driver when pusher/pusher-php-server is absent.
         if (! class_exists(Pusher::class)) {
@@ -44,6 +58,9 @@ class AppServiceProvider extends ServiceProvider
 
         Livewire::component('booking-wizard', BookingWizard::class);
         Livewire::component('ai-chat-widget', AiChatWidget::class);
+
+        Broadcast::routes(['middleware' => ['web', ResolveBroadcastGuard::class]]);
+        require base_path('routes/channels.php');
 
         if (str_starts_with((string) config('app.url'), 'https://')) {
             URL::forceScheme('https');

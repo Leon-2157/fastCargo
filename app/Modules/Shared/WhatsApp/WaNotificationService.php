@@ -82,7 +82,9 @@ class WaNotificationService
             self::dispatchMessage($shipperPhone, $message, 'booking_delivered_shipper');
         }
 
-        if ($recipientPhone !== null && WaGatewayClient::normalizePhone($recipientPhone) !== WaGatewayClient::normalizePhone((string) $shipperPhone)) {
+        $rawShipperNormalized = WaGatewayClient::normalizePhone((string) ($booking->shipper?->phone ?? ''));
+        $recipientNormalized = $recipientPhone !== null ? WaGatewayClient::normalizePhone($recipientPhone) : '';
+        if ($recipientNormalized !== '' && $recipientNormalized !== $rawShipperNormalized) {
             self::dispatchMessage($recipientPhone, $message, 'booking_delivered_recipient');
         }
     }
@@ -90,7 +92,12 @@ class WaNotificationService
     public static function notifyIncidentUpdate(OpsIncidentEscalation $incident, string $decisionLabel): void
     {
         $incident->loadMissing(['cargoBooking', 'reporter.user']);
-        $operatorPhone = $incident->reporter?->user?->phone;
+        $operatorUser = $incident->reporter?->user;
+        if (! $operatorUser || ! $operatorUser->notificationChannelEnabled('whatsapp')) {
+            return;
+        }
+
+        $operatorPhone = $operatorUser->phone;
         if (! is_string($operatorPhone) || trim($operatorPhone) === '') {
             return;
         }
@@ -109,7 +116,8 @@ class WaNotificationService
         string $refundRef,
         float $refundAmount,
         float $demurrageAmount = 0.0,
-        string $ticketNo = ''
+        string $ticketNo = '',
+        string $state = 'wallet',
     ): void {
         $booking->loadMissing(['shipper']);
         $phone = self::resolveBookingPhone($booking);
@@ -118,7 +126,11 @@ class WaNotificationService
         }
 
         $isPartial = $demurrageAmount > 0.0;
-        $title = $isPartial ? 'Partial Escrow Refund & Hub Demurrage Settlement' : 'Full Escrow Refund Approved';
+        $title = match ($state) {
+            'external' => 'External Refund Approved · Awaiting Disbursement',
+            'recorded' => 'External Refund Transfer Recorded by Finance',
+            default => $isPartial ? 'Partial Escrow Refund & Hub Demurrage Settlement' : 'Credit Wallet Refund Issued',
+        };
         $demurrageLine = $isPartial
             ? "\nHub Demurrage Deduction: IDR ".number_format($demurrageAmount, 0, ',', '.')
             : '';
@@ -176,7 +188,12 @@ class WaNotificationService
             .'Customs Export/Import desk alert: Invoice PAID_SETTLED & Escrow funded.';
 
         foreach ($countryOps as $onProfile) {
-            $phone = $onProfile->user?->phone;
+            $opUser = $onProfile->user;
+            if (! $opUser || ! $opUser->notificationChannelEnabled('whatsapp')) {
+                continue;
+            }
+
+            $phone = $opUser->phone;
             if (is_string($phone) && trim($phone) !== '') {
                 self::dispatchMessage($phone, $message, 'country_pre_alert');
             }
@@ -184,7 +201,7 @@ class WaNotificationService
     }
 
     /**
-     * Report completed route leg automatically to the responsible Hub Officer (PJH) or fallback Country Operator.
+     * Report completed route leg automatically to the responsible Country Operator.
      */
     public static function notifyLegCompletedReport(
         OpsCargoBooking $booking,
@@ -196,16 +213,19 @@ class WaNotificationService
         }
 
         $recipient->loadMissing('user');
-        $phone = $recipient->user?->phone;
+        $opUser = $recipient->user;
+        if (! $opUser || ! $opUser->notificationChannelEnabled('whatsapp')) {
+            return;
+        }
+
+        $phone = $opUser->phone;
         if (! is_string($phone) || trim($phone) === '') {
             return;
         }
 
         $leg->loadMissing(['fromHub', 'toHub']);
         $segment = ($leg->from_hub_id ?? 'PIN').' -> '.($leg->to_hub_id ?? 'PIN');
-        $roleLabel = $recipient->isHubOperator()
-            ? 'PJH Hub Report'
-            : 'Country Fallback Report';
+        $roleLabel = 'Country Operator Report';
 
         $message = "*[FastCargo Route Completion Report]*\n"
             ."To: *{$roleLabel}* ({$recipient->country_code})\n"
@@ -220,7 +240,12 @@ class WaNotificationService
 
     private static function resolveBookingPhone(OpsCargoBooking $booking): ?string
     {
-        $phone = $booking->shipper?->phone;
+        $shipper = $booking->shipper;
+        if ($shipper && ! $shipper->notificationChannelEnabled('whatsapp')) {
+            return null;
+        }
+
+        $phone = $shipper?->phone;
 
         return is_string($phone) && trim($phone) !== '' ? trim($phone) : null;
     }

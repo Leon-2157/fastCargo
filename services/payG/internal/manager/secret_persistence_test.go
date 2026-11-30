@@ -121,6 +121,9 @@ func TestDirectQrisPendingUniqueAmountsSurviveRestart(t *testing.T) {
 		PollIntervalSecond: 10,
 	}
 
+	if err := st1.SetQRISStaticPayload("00020101021126610014COM.GO-JEK.WWW01189360091400001234560210GOPAY123450303UMI51440014ID.CO.QRIS.WWW0215ID10200300400500303UMI5204541153033605802ID5914TOKO MAJU JAYA6015JAKARTA SELATAN6105121906304822D"); err != nil {
+		t.Fatal(err)
+	}
 	mgr1 := NewManager(cfg, st1)
 	res1, err := mgr1.CreateCheckout(context.Background(), core.CheckoutRequest{
 		InvoiceNumber:    "INV-RESTART-01",

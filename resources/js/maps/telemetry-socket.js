@@ -30,17 +30,15 @@ export function connectFleetSocket(options = {}) {
         onStatus(connected, meta);
     };
 
-    if (window.Echo && options.useEcho !== false) {
-        try {
-            const channel = window.Echo.channel('cargo-fleet-telemetry');
-            channel.listen('.fleet.location.updated', onEvent);
-            emitStatus(true, { state: 'online', attempt: 0, online: navigator.onLine });
-            return () => channel.stopListening('.fleet.location.updated', onEvent);
-        } catch {
-            // Fall back to direct Pusher v7 WebSocket when Echo channel binding throws.
-        }
-    }
-
+    const role = document.body.dataset.portalRole;
+    const operatorCountry = document.body.dataset.operatorCountry;
+    const channel = role === 'admin'
+        ? 'private-cargo-fleet.admin'
+        : options.bookingId
+            ? `private-cargo-fleet.booking.${options.bookingId}`
+            : role === 'operator' && operatorCountry
+                ? `private-cargo-fleet.country.${operatorCountry}`
+                : null;
     const key = String(options.pusherKey || '').trim();
     const configuredHost = String(options.pusherHost || '').trim();
     const configuredPort = String(options.pusherPort || '6001').trim();
@@ -70,7 +68,7 @@ export function connectFleetSocket(options = {}) {
         }
     };
 
-    if (!key || typeof WebSocket === 'undefined') {
+    if (!key || !channel || typeof WebSocket === 'undefined') {
         emitStatus(false, { state: 'polling', attempt: 0, online: navigator.onLine });
         startFallbackPolling();
         return () => {
@@ -142,20 +140,36 @@ export function connectFleetSocket(options = {}) {
             connectTimeoutTimer = setTimeout(() => {
                 if (closed || socket !== ws || wsConnected) return;
                 startFallbackPolling();
-                if (ws.readyState === WebSocket.CONNECTING) {
-                    closeSocketQuietly();
-                    emitStatus(false, { state: navigator.onLine === false ? 'offline' : 'reconnecting', attempt, online: navigator.onLine });
-                    scheduleReconnect();
-                }
+                closeSocketQuietly();
+                emitStatus(false, { state: navigator.onLine === false ? 'offline' : 'reconnecting', attempt, online: navigator.onLine });
+                scheduleReconnect();
             }, 8000);
 
-            ws.addEventListener('message', (ev) => {
+            ws.addEventListener('message', async (ev) => {
                 if (socket !== ws || closed) return;
                 if (wsConnected) resetHeartbeat(ws);
                 try {
                     const msg = JSON.parse(ev.data);
                     if (msg?.event === 'pusher:connection_established' && !subscribed) {
                         subscribed = true;
+                        const handshake = typeof msg.data === 'string' ? JSON.parse(msg.data) : msg.data;
+                        const response = await fetch('/broadcasting/auth', {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            headers: {
+                                Accept: 'application/json',
+                                'Content-Type': 'application/json',
+                                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                            },
+                            body: JSON.stringify({ socket_id: handshake.socket_id, channel_name: channel }),
+                        });
+                        if (!response.ok || closed || socket !== ws) return;
+                        const authorization = await response.json();
+                        if (!authorization.auth || ws.readyState !== WebSocket.OPEN) return;
+                        ws.send(JSON.stringify({ event: 'pusher:subscribe', data: { channel, auth: authorization.auth } }));
+                        return;
+                    }
+                    if (msg?.event === 'pusher_internal:subscription_succeeded' && msg.channel === channel) {
                         const wasDisconnected = !wsConnected && attempt > 0;
                         wsConnected = true;
                         attempt = 0;
@@ -163,7 +177,6 @@ export function connectFleetSocket(options = {}) {
                         clearTimeout(connectTimeoutTimer);
                         connectTimeoutTimer = null;
                         stopFallbackPolling();
-                        ws.send(JSON.stringify({ event: 'pusher:subscribe', data: { channel: 'cargo-fleet-telemetry' } }));
                         emitStatus(true, { state: 'online', attempt: 0, online: true });
                         resetHeartbeat(ws);
                         if (wasDisconnected && pollFn) {
@@ -176,7 +189,7 @@ export function connectFleetSocket(options = {}) {
                         ws.send(JSON.stringify({ event: 'pusher:pong', data: {} }));
                         return;
                     }
-                    if (msg?.event === 'fleet.location.updated' && msg.data) {
+                    if (wsConnected && msg?.event === 'fleet.location.updated' && msg.channel === channel && msg.data) {
                         onEvent(typeof msg.data === 'string' ? JSON.parse(msg.data) : msg.data);
                     }
                 } catch { /* ignore malformed frames */ }
@@ -229,6 +242,7 @@ export function connectFleetSocket(options = {}) {
     window.addEventListener('offline', handleOffline);
 
     emitStatus(false, { state: navigator.onLine === false ? 'offline' : 'reconnecting', attempt: 0, online: navigator.onLine });
+    startFallbackPolling();
     openSocket();
 
     return () => {

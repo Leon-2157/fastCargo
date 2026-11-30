@@ -27,18 +27,6 @@ class UserSeeder extends Seeder
                 'timezone' => 'Asia/Jakarta',
             ],
             [
-                'id' => '019445a1-0002-7000-8000-000000000002',
-                'name' => 'Head Operator',
-                'username' => 'operator',
-                'email' => 'operator@fastcargo.com',
-                'phone' => '+62811000002',
-                'password' => $password,
-                'user_type' => 'OPERATOR_USER',
-                'admin_role' => null,
-                'status' => 'ACTIVE',
-                'timezone' => 'Asia/Jakarta',
-            ],
-            [
                 'id' => '019445a1-0003-7000-8000-000000000003',
                 'name' => 'Andi Pratama',
                 'username' => 'customer',

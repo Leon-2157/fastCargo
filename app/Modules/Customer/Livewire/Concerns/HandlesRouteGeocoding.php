@@ -4,6 +4,7 @@ namespace App\Modules\Customer\Livewire\Concerns;
 
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\Port;
+use App\Modules\Shared\Services\Maps\RouteGeometryService;
 use App\Modules\Shared\Services\RoutingEngineService;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -54,7 +55,7 @@ trait HandlesRouteGeocoding
     }
 
     /**
-     * Enforce that both Origin and Destination hubs are approved, active, and serviceable (PJH or ON fallback).
+     * Enforce that both Origin and Destination hubs are approved, active, and covered by an on-duty Country Operator.
      */
     protected function validateActiveHubSelection(): void
     {
@@ -62,7 +63,7 @@ trait HandlesRouteGeocoding
 
         if ($activePortIds === []) {
             throw ValidationException::withMessages([
-                'originPortId' => 'Both Origin and Destination hubs must have active operational coverage before a booking can be placed.',
+                'originPortId' => __('Both Origin and Destination hubs must have active operational coverage before a booking can be placed.'),
             ]);
         }
 
@@ -71,11 +72,11 @@ trait HandlesRouteGeocoding
             'destinationPortId' => ['required', 'string', Rule::in($activePortIds)],
             'serviceTier' => ['required', 'in:EXPRESS,REGULAR'],
         ], [
-            'originPortId.required' => 'Please select a pickup address first.',
-            'originPortId.in' => 'Origin hub must be active and covered by an on-duty Hub Officer or Country Operator.',
-            'destinationPortId.required' => 'Please select a delivery address first.',
-            'destinationPortId.in' => 'Destination hub must be active and covered by an on-duty Hub Officer or Country Operator.',
-            'serviceTier.required' => 'Please select a Service Priority Tier (REGULAR or EXPRESS).',
+            'originPortId.required' => __('Please select a pickup address first.'),
+            'originPortId.in' => __('Origin hub must be active and covered by an on-duty Country Operator.'),
+            'destinationPortId.required' => __('Please select a delivery address first.'),
+            'destinationPortId.in' => __('Destination hub must be active and covered by an on-duty Country Operator.'),
+            'serviceTier.required' => __('Please select a Service Priority Tier (REGULAR or EXPRESS).'),
         ]);
 
         // Allow Same-Hub door-to-door deliveries whenever distinct pickup and delivery pins are placed.
@@ -86,14 +87,28 @@ trait HandlesRouteGeocoding
 
         if ($this->originPortId === $this->destinationPortId && ! $sameHubAllowed) {
             throw ValidationException::withMessages([
-                'destinationPortId' => 'Destination hub must differ from Origin hub unless distinct pickup and delivery pins are selected.',
+                'destinationPortId' => __('Destination hub must differ from Origin hub unless distinct pickup and delivery pins are selected.'),
             ]);
         }
 
         if ($this->hasDangerousGoods() && $this->serviceTier === OpsCargoBooking::SERVICE_TIER_EXPRESS) {
             throw ValidationException::withMessages([
-                'serviceTier' => 'EXPRESS air service is blocked for DANGEROUS_GOODS consignments. Switch to REGULAR freight.',
+                'serviceTier' => __('EXPRESS air service is blocked for DANGEROUS_GOODS consignments. Switch to REGULAR freight.'),
             ]);
+        }
+
+        $originHub = Port::find($this->originPortId);
+        $destHub = Port::find($this->destinationPortId);
+        if ($originHub && $destHub) {
+            app(RoutingEngineService::class)->planRoute(
+                $originHub,
+                $destHub,
+                $this->serviceTier,
+                $this->cargoType ?: 'GENERAL_CARGO',
+                1.0,
+                0.01,
+                baseRouteOnly: true
+            );
         }
     }
 
@@ -124,12 +139,15 @@ trait HandlesRouteGeocoding
 
     public function clearRouteAddress(string $target): void
     {
+        if ($target === 'origin') {
+            $this->pickupInstructions = '';
+        }
         match ($target) {
             'origin' => [$this->originPortId, $this->originLat, $this->originLng, $this->originCountry,
                 $this->originAddress, $this->originHubDistanceKm, $this->originExceedsRadius] = [null, null, null, null, '', 0.0, false],
             'dest' => [$this->destinationPortId, $this->destinationLat, $this->destinationLng, $this->destinationCountry,
                 $this->destinationAddress, $this->destinationHubDistanceKm, $this->destinationExceedsRadius] = [null, null, null, null, '', 0.0, false],
-            default => throw ValidationException::withMessages(['serviceTier' => 'Invalid address target.']),
+            default => throw ValidationException::withMessages(['serviceTier' => __('Invalid address target.')]),
         };
 
         $this->resetRouteSelection();
@@ -158,9 +176,36 @@ trait HandlesRouteGeocoding
             return;
         }
         $routing = app(RoutingEngineService::class);
+        $geometry = app(RouteGeometryService::class);
+        $origPinKm = (float) ($this->originHubDistanceKm ?? 0.0);
+        $destPinKm = (float) ($this->destinationHubDistanceKm ?? 0.0);
+
         foreach (['REGULAR', 'EXPRESS'] as $tier) {
             try {
-                $routing->planRoute($ports[$this->originPortId], $ports[$this->destinationPortId], $tier, $this->cargoType, 10, 0.1);
+                $plan = $routing->planRoute(
+                    $ports[$this->originPortId],
+                    $ports[$this->destinationPortId],
+                    $tier,
+                    $this->cargoType,
+                    10,
+                    0.1,
+                    $origPinKm,
+                    $destPinKm
+                );
+
+                $effOrigId = (string) ($plan['effective_origin_hub'] ?? '');
+                if ($this->originLat !== null && $this->originLng !== null && $effOrigId !== '' && $effOrigId !== $this->originPortId) {
+                    if ($effOrig = Port::find($effOrigId)) {
+                        $geometry->resolveSegment('TRUCK', $this->originLat, $this->originLng, (float) $effOrig->latitude, (float) $effOrig->longitude);
+                    }
+                }
+
+                $effDestId = (string) ($plan['effective_destination_hub'] ?? '');
+                if ($this->destinationLat !== null && $this->destinationLng !== null && $effDestId !== '' && $effDestId !== $this->destinationPortId) {
+                    if ($effDest = Port::find($effDestId)) {
+                        $geometry->resolveSegment('TRUCK', (float) $effDest->latitude, (float) $effDest->longitude, $this->destinationLat, $this->destinationLng);
+                    }
+                }
             } catch (ValidationException) {
                 // Tier availability is validated again against actual cargo when selected.
             }

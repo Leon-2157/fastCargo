@@ -3,6 +3,7 @@ import { createGeoJsonCircle, createGlobeMap } from './globe-core.js';
 
 import { reverseGeocode } from './geocoder.js';
 import { openCountryStatusPopup } from './country-geofence-layer.js';
+import { t } from '../ui/i18n.js';
 
 const RADIUS_SOURCE_ID = 'fc-picker-radius-src';
 const RADIUS_FILL_LAYER = 'fc-picker-radius-fill';
@@ -117,11 +118,10 @@ export function initCoordinatePicker(container) {
                 updatePosition(lat, lng, true, panMap);
                 return;
             }
-            message = result?.message || (document.documentElement.lang.startsWith('id')
-                ? 'Pilih lokasi darat di negara yang ditetapkan.' : 'Choose a land location in the assigned country.');
+            message = result?.message || t('maps.picker.choose_land', 'Choose a land location in the assigned country.');
         } catch {
             if (signal.aborted) return;
-            message = document.documentElement.lang.startsWith('id') ? 'Pencarian alamat tidak tersedia.' : 'Address lookup unavailable.';
+            message = t('maps.picker.lookup_unavailable', 'Address lookup unavailable.');
         }
         syncInputs(currentCoords[1], currentCoords[0]);
         openCountryStatusPopup(map, [lng, lat], { message });

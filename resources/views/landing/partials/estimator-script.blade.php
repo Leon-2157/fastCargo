@@ -43,7 +43,7 @@
           const data = await resp.json();
           if (!resp.ok || !data.success) {
             if (errorMsg) {
-              errorMsg.textContent = data.message || 'Unable to estimate route tariff.';
+              errorMsg.textContent = data.message || @js(__('Unable to estimate route tariff.'));
               errorMsg.classList.remove('hidden');
             }
             resultCard?.classList.add('hidden');
@@ -51,15 +51,16 @@
           }
 
           document.getElementById('estFormattedAmount').textContent = data.formatted_amount;
-          document.getElementById('estIdrReference').textContent = data.display_currency !== 'IDR' ? 'Base IDR: ' + data.idr_formatted : '';
+          document.getElementById('estIdrReference').textContent = data.display_currency !== 'IDR' ? @js(__('Base IDR:')) + ' ' + data.idr_formatted : '';
           document.getElementById('estDistance').textContent = @js(__('booking.distance_label')) + ' · ' + new Intl.NumberFormat(document.documentElement.lang).format(data.total_distance_km) + ' km';
-          document.getElementById('estEtaLabel').textContent = 'ETA ~' + data.eta_days + (data.eta_days === 1 ? ' Day' : ' Days') + ' (' + data.eta_hours + 'h)';
-          document.getElementById('estModeMeta').textContent = data.service_tier + ' · ' + data.linehaul_mode + ' · ' + data.legs_count + ' Legs';
+          const estEtaTemplate = data.eta_days === 1 ? @js(__('ETA ~{days} Day ({hours}h)')) : @js(__('ETA ~{days} Days ({hours}h)'));
+          document.getElementById('estEtaLabel').textContent = estEtaTemplate.replace('{days}', data.eta_days).replace('{hours}', data.eta_hours);
+          document.getElementById('estModeMeta').textContent = data.service_tier + ' · ' + data.linehaul_mode + ' · ' + @js(__('{count} Legs')).replace('{count}', data.legs_count);
           document.getElementById('estBookRouteLink').href = data.book_url;
           resultCard?.classList.remove('hidden');
         } catch (err) {
           if (errorMsg) {
-            errorMsg.textContent = 'Network error while estimating rate.';
+            errorMsg.textContent = @js(__('Network error while estimating rate.'));
             errorMsg.classList.remove('hidden');
           }
         } finally {

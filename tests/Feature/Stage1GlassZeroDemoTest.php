@@ -30,22 +30,30 @@ class Stage1GlassZeroDemoTest extends TestCase
 
     public function test_auth_terminal_renders_starfield_and_orbital_chrome(): void
     {
-        foreach ([
-            'http://customer.fastcargo.local/login',
-            'http://operator.fastcargo.local/login',
-            'http://admin.fastcargo.local/login',
-        ] as $loginUrl) {
-            $response = $this->get($loginUrl);
+        $customerLogin = $this->get('http://customer.fastcargo.local/login');
+        $customerLogin->assertStatus(200);
+        $customerLogin->assertSee('data-portal-role="customer"', false);
+        $customerLogin->assertDontSee('data-global-starfield', false);
+        $customerLogin->assertDontSee('CREW ACCESS // AUTHENTICATION NODE');
+        $customerLogin->assertDontSee('Demo Customer');
 
-            $response->assertStatus(200);
-            $response->assertSee('data-global-starfield', false);
-            $response->assertSee('fc-spacex-frame', false);
-            $response->assertSee('CREW ACCESS // AUTHENTICATION NODE');
-            $response->assertDontSee('Demo Customer');
-        }
+        $operatorLogin = $this->get('http://operator.fastcargo.local/login');
+        $operatorLogin->assertStatus(200);
+        $operatorLogin->assertSee('data-portal-role="operator"', false);
+        $operatorLogin->assertDontSee('data-global-starfield', false);
+        $operatorLogin->assertDontSee('fc-spacex-frame', false);
+        $operatorLogin->assertDontSee('CREW ACCESS // AUTHENTICATION NODE');
+        $operatorLogin->assertDontSee('Demo Customer');
+
+        $adminLogin = $this->get('http://admin.fastcargo.local/login');
+        $adminLogin->assertStatus(200);
+        $adminLogin->assertSee('data-global-starfield', false);
+        $adminLogin->assertSee('fc-spacex-frame', false);
+        $adminLogin->assertSee('CREW ACCESS // AUTHENTICATION NODE');
+        $adminLogin->assertDontSee('Demo Customer');
     }
 
-    public function test_customer_dashboard_renders_starfield_floating_hud_and_real_name(): void
+    public function test_customer_dashboard_renders_executive_hybrid_shell_and_real_name(): void
     {
         $customer = User::where('email', 'customer@example.com')->firstOrFail();
         $this->assertSame('Andi Pratama', $customer->name);
@@ -54,8 +62,9 @@ class Stage1GlassZeroDemoTest extends TestCase
             ->get('http://customer.fastcargo.local/');
 
         $response->assertStatus(200);
-        $response->assertSee('data-global-starfield', false);
-        $response->assertSee('fc-spacex-frame', false);
+        $response->assertSee('data-portal-role="customer"', false);
+        $response->assertSee('data-customer-topnav', false);
+        $response->assertDontSee('data-global-starfield', false);
         $response->assertSee('data-topbar-page-title', false);
         $response->assertSee(__('dashboard.title'));
         $response->assertDontSee('SYS // NOMINAL');

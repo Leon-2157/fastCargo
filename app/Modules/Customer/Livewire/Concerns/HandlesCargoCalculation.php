@@ -24,19 +24,27 @@ trait HandlesCargoCalculation
 
         $hsRow = DB::table('hs_codes')->where('code', $code)->first();
         if ($hsRow) {
+            $this->resetErrorBag('cargoType');
+            $isReefer = Str::contains(
+                strtolower((string) $hsRow->category.' '.(string) $hsRow->description),
+                ['reefer', 'cold-chain', 'dairy', 'seafood', 'perishable', 'frozen']
+            );
+
             if ((bool) $hsRow->is_dangerous) {
                 $this->cargoType = 'DANGEROUS_GOODS';
                 foreach ($this->items as $i => $item) {
                     $this->items[$i]['is_dangerous_good'] = true;
                 }
-            } elseif (
-                Str::contains(
-                    strtolower((string) $hsRow->category.' '.(string) $hsRow->description),
-                    ['reefer', 'cold-chain', 'dairy', 'seafood', 'perishable', 'frozen']
-                )
-                && $this->cargoType !== 'DANGEROUS_GOODS'
-            ) {
-                $this->cargoType = 'REEFER_PERISHABLE';
+            } else {
+                foreach ($this->items as $i => $item) {
+                    $this->items[$i]['is_dangerous_good'] = false;
+                }
+
+                if ($isReefer) {
+                    $this->cargoType = 'REEFER_PERISHABLE';
+                } elseif ($this->cargoType === 'DANGEROUS_GOODS' || $this->cargoType === '') {
+                    $this->cargoType = 'GENERAL_CARGO';
+                }
             }
         }
 
@@ -50,7 +58,7 @@ trait HandlesCargoCalculation
             $isDangerousHs = DB::table('hs_codes')->where('code', $currentHsCode)->value('is_dangerous');
             if ($isDangerousHs && $this->cargoType !== 'DANGEROUS_GOODS') {
                 $this->cargoType = 'DANGEROUS_GOODS';
-                $this->addError('cargoType', 'Selected HS Code ('.$currentHsCode.') is classified as Hazardous Material. Cargo classification is locked to Dangerous Goods.');
+                $this->addError('cargoType', __('Selected HS Code (:code) is classified as Hazardous Material. Cargo classification is locked to Dangerous Goods.', ['code' => $currentHsCode]));
             }
         }
 
@@ -68,8 +76,25 @@ trait HandlesCargoCalculation
         $this->recalculateSummary();
     }
 
-    public function updatedItems(): void
+    public function updatedItems(mixed $value = null, ?string $key = null): void
     {
+        if ($key !== null && str_ends_with($key, '.is_dangerous_good')) {
+            $anyItemDg = collect($this->items)->contains(fn (array $item): bool => ! empty($item['is_dangerous_good']));
+            if ($anyItemDg) {
+                $this->cargoType = 'DANGEROUS_GOODS';
+            } elseif ($this->cargoType === 'DANGEROUS_GOODS') {
+                $code = trim((string) $this->hsCode);
+                $hsRow = $code !== '' ? DB::table('hs_codes')->where('code', $code)->first() : null;
+                if (! $hsRow || ! (bool) $hsRow->is_dangerous) {
+                    $isReefer = $hsRow && Str::contains(
+                        strtolower((string) $hsRow->category.' '.(string) $hsRow->description),
+                        ['reefer', 'cold-chain', 'dairy', 'seafood', 'perishable', 'frozen']
+                    );
+                    $this->cargoType = $isReefer ? 'REEFER_PERISHABLE' : 'GENERAL_CARGO';
+                }
+            }
+        }
+
         $this->recalculateSummary();
     }
 
@@ -113,10 +138,14 @@ trait HandlesCargoCalculation
 
         foreach ($this->items as $i => $item) {
             $qty = max(0, (int) ($item['quantity'] ?? 0));
-            $cbm = ((float) ($item['length_cm'] ?? 0) * (float) ($item['width_cm'] ?? 0) * (float) ($item['height_cm'] ?? 0) * $qty) / 1000000.0;
+            $weight = max(0.0, (float) ($item['weight_kg'] ?? 0));
+            $length = max(0.0, (float) ($item['length_cm'] ?? 0));
+            $width = max(0.0, (float) ($item['width_cm'] ?? 0));
+            $height = max(0.0, (float) ($item['height_cm'] ?? 0));
+            $cbm = ($length * $width * $height * $qty) / 1000000.0;
             $this->items[$i]['volume_cbm'] = round($cbm, 4);
 
-            $totalWeight += ((float) ($item['weight_kg'] ?? 0) * $qty);
+            $totalWeight += ($weight * $qty);
             $totalVolume += $cbm;
 
             if (! empty($item['is_dangerous_good'])) {
@@ -151,9 +180,10 @@ trait HandlesCargoCalculation
             try {
                 $plan = app(RoutingEngineService::class)->planRoute(
                     $originHub, $destHub, $this->serviceTier, $this->cargoType,
-                    $usesSampleCargo ? 10.0 : max(0.1, $this->totalWeight),
-                    $usesSampleCargo ? 0.1 : max(0.01, $this->totalVolume),
-                    $this->originHubDistanceKm, $this->destinationHubDistanceKm, (float) ($this->declaredValue ?: 0)
+                    $usesSampleCargo ? 0.0 : max(0.1, $this->totalWeight),
+                    $usesSampleCargo ? 0.0 : max(0.01, $this->totalVolume),
+                    $this->originHubDistanceKm, $this->destinationHubDistanceKm, (float) ($this->declaredValue ?: 0),
+                    $usesSampleCargo
                 );
 
                 $this->plannedLegs = $plan['legs'];
@@ -186,12 +216,29 @@ trait HandlesCargoCalculation
             'items.*.package_type' => 'required|string|in:CARTON,PALLET,WOODEN_CRATE,DRUM,BUNDLE',
             'items.*.quantity' => 'required|integer|min:1',
             'items.*.weight_kg' => 'required|numeric|min:0.1',
+            'items.*.length_cm' => 'nullable|numeric|min:0|max:2000',
+            'items.*.width_cm' => 'nullable|numeric|min:0|max:2000',
+            'items.*.height_cm' => 'nullable|numeric|min:0|max:2000',
+        ], [
+            'cargoType.required' => __('Please select a cargo category.'),
+            'hsCode.required' => __('Please select a commodity HS code.'),
+            'declaredValue.required' => __('Please enter the declared cargo value.'),
+            'declaredValue.min' => __('Declared cargo value must be at least IDR 1,000.'),
+            'items.*.item_name.required' => __('Commodity description is required.'),
+            'items.*.package_type.required' => __('Package unit is required.'),
+            'items.*.quantity.required' => __('Quantity is required.'),
+            'items.*.quantity.min' => __('Quantity must be at least 1.'),
+            'items.*.weight_kg.required' => __('Weight per unit is required.'),
+            'items.*.weight_kg.min' => __('Weight per unit must be at least 0.1 kg.'),
+            'items.*.length_cm.min' => __('Length must be 0 or greater.'),
+            'items.*.width_cm.min' => __('Width must be 0 or greater.'),
+            'items.*.height_cm.min' => __('Height must be 0 or greater.'),
         ]);
 
         $isDangerousHs = DB::table('hs_codes')->where('code', $this->hsCode)->value('is_dangerous');
         if ($isDangerousHs && $this->cargoType !== 'DANGEROUS_GOODS') {
             throw ValidationException::withMessages([
-                'cargoType' => 'Selected HS Code ('.$this->hsCode.') is classified as Hazardous Material and requires DANGEROUS_GOODS cargo classification.',
+                'cargoType' => __('Selected HS Code (:code) is classified as Hazardous Material and requires DANGEROUS_GOODS cargo classification.', ['code' => $this->hsCode]),
             ]);
         }
     }
@@ -236,11 +283,11 @@ trait HandlesCargoCalculation
         }
 
         if ($this->hasDangerousGoods()) {
-            return 'EXPRESS air priority cannot carry Dangerous Goods. Switch to REGULAR or uncheck Hazardous / DG.';
+            return __('EXPRESS air priority cannot carry Dangerous Goods. Switch to REGULAR or uncheck Hazardous / DG.');
         }
 
         if ($this->totalWeight > RoutingEngineService::EXPRESS_MAX_WEIGHT_KG) {
-            return 'EXPRESS air priority is limited to 2,000 kg total weight. Switch to REGULAR consolidation.';
+            return __('EXPRESS air priority is limited to 2,000 kg total weight. Switch to REGULAR consolidation.');
         }
 
         return null;
@@ -254,6 +301,7 @@ trait HandlesCargoCalculation
         $this->routeScope = $scope;
         $this->estimatedFreight = 0.0;
         $this->estimatedInsurance = 0.0;
+        $this->handlingFee = 0.0;
         $this->grandTotal = 0.0;
     }
 }

@@ -18,15 +18,37 @@ class PromoCheckoutService
         $discount = 0.0;
         if ($code !== '') {
             $promo = PromoCode::where('code', $code)->lockForUpdate()->first();
-            if (! $promo || ! $promo->is_active || $promo->starts_at?->isFuture() || $promo->expires_at?->isPast()
-                || ($promo->usage_limit !== null && $promo->used_count >= $promo->usage_limit)
-                || ($promo->service_tier && $promo->service_tier !== $booking->service_tier)
-                || (float) $promo->min_order_idr > $gross) {
-                throw ValidationException::withMessages(['promoCode' => 'This promo code is unavailable for the shipment.']);
+            if (! $promo) {
+                throw ValidationException::withMessages(['promoCode' => __('Promo code :code is invalid.', ['code' => $code])]);
+            }
+            if (! $promo->is_active) {
+                throw ValidationException::withMessages(['promoCode' => __('This promo code is no longer active.')]);
+            }
+            if ($promo->starts_at?->isFuture()) {
+                throw ValidationException::withMessages(['promoCode' => __('This promo code is not yet active.')]);
+            }
+            if ($promo->expires_at?->isPast()) {
+                throw ValidationException::withMessages(['promoCode' => __('This promo code has expired.')]);
+            }
+            if ($promo->usage_limit !== null && $promo->used_count >= $promo->usage_limit) {
+                throw ValidationException::withMessages(['promoCode' => __('This promo code has reached its usage quota.')]);
+            }
+            if ($promo->service_tier && $promo->service_tier !== $booking->service_tier) {
+                throw ValidationException::withMessages(['promoCode' => __('This promo code is only valid for :tier shipments.', ['tier' => $promo->service_tier])]);
+            }
+            if ((float) $promo->min_order_idr > $gross) {
+                throw ValidationException::withMessages(['promoCode' => __('Minimum order of IDR :amount is required for this promo code.', ['amount' => number_format((float) $promo->min_order_idr, 0, ',', '.')])]);
             }
 
             $value = (float) $promo->discount_value;
-            $discount = round(min($gross, (float) ($promo->max_discount_idr ?? $gross), $promo->discount_type === 'PERCENT' ? $gross * $value / 100 : $value), 2);
+            $rawDiscount = $promo->discount_type === 'PERCENT' ? ($gross * $value / 100) : $value;
+            $maxCap = ($promo->max_discount_idr !== null && (float) $promo->max_discount_idr > 0)
+                ? (float) $promo->max_discount_idr
+                : $gross;
+            $discount = max(0.0, round(min($gross, $maxCap, $rawDiscount), 2));
+            if ($discount <= 0.0) {
+                throw ValidationException::withMessages(['promoCode' => __('This promo code cannot be applied to a zero-amount order.')]);
+            }
             $promo->increment('used_count');
         }
 

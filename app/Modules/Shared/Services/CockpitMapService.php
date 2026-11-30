@@ -21,15 +21,56 @@ class CockpitMapService
 
     public static function activeHubs(): Collection
     {
-        return Cache::remember('cockpit:active_hubs', 60, fn () => Port::activeApproved()->orderBy('id')->get());
+        $rows = Cache::remember(
+            'cockpit:active_hubs',
+            60,
+            fn (): array => Port::activeApproved()->orderBy('id')->get()
+                ->map(fn (Port $p): array => $p->getRawOriginal())
+                ->all()
+        );
+
+        return Port::hydrate(is_array($rows) ? $rows : []);
     }
 
     public static function activeCorridors(): Collection
     {
-        return Cache::remember('cockpit:routes', 60, fn () => Route::where('is_active', true)
-            ->whereHas('originPort', fn ($query) => $query->activeApproved())
-            ->whereHas('destinationPort', fn ($query) => $query->activeApproved())
-            ->with(['originPort', 'destinationPort'])->orderBy('id')->get());
+        $rows = Cache::remember(
+            'cockpit:routes',
+            60,
+            fn (): array => Route::where('is_active', true)
+                ->whereHas('originPort', fn ($query) => $query->activeApproved())
+                ->whereHas('destinationPort', fn ($query) => $query->activeApproved())
+                ->with(['originPort', 'destinationPort'])
+                ->orderBy('id')
+                ->get()
+                ->map(fn (Route $r): array => [
+                    'route' => $r->getRawOriginal(),
+                    'origin' => $r->originPort?->getRawOriginal(),
+                    'destination' => $r->destinationPort?->getRawOriginal(),
+                ])
+                ->all()
+        );
+
+        if (! is_array($rows)) {
+            return new Collection;
+        }
+
+        $routes = new Collection;
+        foreach ($rows as $row) {
+            if (! is_array($row) || ! isset($row['route'])) {
+                continue;
+            }
+            $route = (new Route)->newFromBuilder($row['route']);
+            if (is_array($row['origin'] ?? null)) {
+                $route->setRelation('originPort', (new Port)->newFromBuilder($row['origin']));
+            }
+            if (is_array($row['destination'] ?? null)) {
+                $route->setRelation('destinationPort', (new Port)->newFromBuilder($row['destination']));
+            }
+            $routes->push($route);
+        }
+
+        return $routes;
     }
 
     /**
@@ -45,11 +86,7 @@ class CockpitMapService
      */
     public function buildOperatorPayload(User $user, ?string $focusBookingId = null): array
     {
-        if ($user->operatorProfile?->isCountryOperator()) {
-            return $this->operatorMapService->buildCountryRoutesPayload($user, $focusBookingId);
-        }
-
-        return $this->operatorMapService->buildHubOperatorPayload($user, $focusBookingId);
+        return $this->operatorMapService->buildCountryOverviewPayload($user, $focusBookingId);
     }
 
     /**

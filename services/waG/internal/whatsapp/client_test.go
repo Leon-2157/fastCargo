@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"go.mau.fi/whatsmeow/proto/waAdv"
 	"go.mau.fi/whatsmeow/types"
 
 	"wa-gateway/internal/config"
@@ -176,5 +177,50 @@ func TestResetSessionReplacesDeletedWhatsmeowDevice(t *testing.T) {
 	status := manager.GetStatus()
 	if status.Paired || status.Status != "disconnected" || status.User != nil {
 		t.Fatalf("unexpected status after resetSession: %#v", status)
+	}
+}
+
+func TestWhatsmeowReloadsStoredDeviceWithoutReportingLiveSession(t *testing.T) {
+	dbPath := filepath.Join(t.TempDir(), "session.db")
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("CONFIG_FILE", "")
+	t.Setenv("WHATSAPP_MODE", "whatsmeow")
+	t.Setenv("SESSION_DB_PATH", dbPath)
+	config.Reload()
+
+	first := &Manager{}
+	if err := first.Init(); err != nil {
+		t.Fatal(err)
+	}
+	device := first.client.Store
+	jid := types.NewJID("6281234567890", types.DefaultUserServer)
+	jid.Device = 1
+	device.ID = &jid
+	device.PushName = "Fixture device"
+	device.Account = &waAdv.ADVSignedDeviceIdentity{
+		Details: []byte{1}, AccountSignature: make([]byte, 64),
+		AccountSignatureKey: make([]byte, 32), DeviceSignature: make([]byte, 64),
+	}
+	if err := device.Save(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := first.Shutdown(); err != nil {
+		t.Fatal(err)
+	}
+
+	second := &Manager{}
+	if err := second.Init(); err != nil {
+		t.Fatal(err)
+	}
+	defer second.Shutdown()
+	restored := second.client.Store
+	if restored.ID == nil || *restored.ID != jid || restored.PushName != device.PushName || restored.RegistrationID != device.RegistrationID {
+		t.Fatal("persisted device fixture did not survive restart")
+	}
+
+	second.state = "connected"
+	status := second.GetStatus()
+	if status.Paired || status.Status != "disconnected" {
+		t.Fatal("a stored device and stale state must not imply a live socket")
 	}
 }

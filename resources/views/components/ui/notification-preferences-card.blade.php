@@ -36,9 +36,19 @@
       @endforeach
     </div>
 
-    <div class="mt-auto pt-1">
+    <p class="text-xs leading-relaxed text-ink-muted">
+      @if ($safeRole === 'operator')
+        {{ __('Choose how you receive dispatch, customs, incident, and operational alerts.') }}
+      @elseif ($safeRole === 'admin')
+        {{ __('Choose how you receive incident escalation, governance, and operational alerts.') }}
+      @else
+        {{ __('Choose how you receive shipment milestone, customs, and invoice alerts.') }}
+      @endif
+    </p>
+
+    <div class="pt-2">
       <x-ui.button type="submit" variant="secondary" size="sm" icon="check">
-        Save Preferences
+        {{ __('Save Preferences') }}
       </x-ui.button>
     </div>
   </form>

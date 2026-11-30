@@ -1,4 +1,5 @@
 import { cleanQrisString, parseEmvcoQris } from './emvco-parser.js';
+import { t } from '../ui/i18n.js';
 
 function createCanvasWithSource(source, sx, sy, sw, sh, targetWidth, targetHeight, padding = 0) {
     const canvas = document.createElement('canvas');
@@ -108,7 +109,7 @@ function loadImageElementFromFile(file) {
             };
             img.onerror = () => {
                 URL.revokeObjectURL(url);
-                reject(new Error('Could not load selected image file.'));
+                reject(new Error(t('qris.image_load_failed', 'Could not load selected image file.')));
             };
             img.src = url;
         };
@@ -158,14 +159,14 @@ function buildResult(rawText, method) {
 
 export async function decodeQrFromFile(file) {
     if (!file) {
-        throw new Error('No image file selected.');
+        throw new Error(t('qris.no_image_selected', 'No image file selected.'));
     }
 
     const loaded = await loadImageElementFromFile(file);
     try {
         const { width: natW, height: natH, source } = loaded;
         if (!natW || !natH) {
-            throw new Error('Image dimensions could not be read.');
+            throw new Error(t('qris.image_dimensions_unreadable', 'Image dimensions could not be read.'));
         }
 
         const nativeRaw = await decodeWithBarcodeDetector(source);
@@ -236,7 +237,7 @@ export async function decodeQrFromFile(file) {
         }
 
         throw new Error(
-            'Could not detect a readable QR code in this image. Try cropping closer to the QR square or paste the EMVCo QRIS string directly.'
+            t('qris.unreadable_qr', 'Could not detect a readable QR code in this image. Try cropping closer to the QR square or paste the EMVCo QRIS string directly.')
         );
     } finally {
         if (typeof loaded.cleanup === 'function') {

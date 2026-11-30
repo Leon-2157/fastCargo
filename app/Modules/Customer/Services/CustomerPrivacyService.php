@@ -43,11 +43,13 @@ class CustomerPrivacyService
             $shipments = OpsCargoBooking::where('shipper_id', $locked->id);
             $active = (clone $shipments)->whereNotIn('cargo_status', ['DELIVERED', 'FAILED', 'CANCELLED'])->exists();
             $outstanding = $locked->invoices()->whereIn('payment_status', [
-                AdmInvoice::STATUS_UNPAID, AdmInvoice::STATUS_PARTIALLY_PAID, AdmInvoice::STATUS_OVERDUE,
+                AdmInvoice::STATUS_UNPAID, AdmInvoice::STATUS_PARTIALLY_PAID, AdmInvoice::STATUS_OVERDUE, 'PENDING',
             ])->exists();
 
             if ($active || $outstanding) {
-                throw ValidationException::withMessages(['anonymize' => 'Resolve active shipments and outstanding invoices before closing your account.']);
+                throw ValidationException::withMessages([
+                    'anonymize' => __('Resolve active shipments and outstanding invoices before closing your account.'),
+                ]);
             }
 
             $locked->forceFill([

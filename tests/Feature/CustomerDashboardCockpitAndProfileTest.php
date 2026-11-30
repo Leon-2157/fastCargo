@@ -52,7 +52,7 @@ class CustomerDashboardCockpitAndProfileTest extends TestCase
     {
         $response = $this->get(route('customer.dashboard'))->assertOk()
             ->assertSee('customerCockpitMap')->assertSee(__('dashboard.no_bookings'))
-            ->assertSee(__('dashboard.no_history'))->assertSee('—')->assertSee(__('dashboard.all_clear'))
+            ->assertSee(__('dashboard.no_history'))->assertSee('-')->assertSee(__('dashboard.all_clear'))
             ->assertSee(__('dashboard.no_activity'));
         $data = $response->viewData('dashboard');
         $this->assertNull($data['mode_sla']['sla']['on_time_pct']);
@@ -89,7 +89,7 @@ class CustomerDashboardCockpitAndProfileTest extends TestCase
             'data' => ['title' => 'Invoice ready', 'message' => $unpaid->invoice_number, 'url' => route('customer.invoices.show', $unpaid)]]);
         $response = $this->get(route('customer.dashboard'))->assertOk()->assertSee('Express')->assertSee('Regular')
             ->assertSee('Live consignment deck')->assertSee('Transport &amp; SLA', false)->assertSee('On-Time SLA')
-            ->assertSee('Next action')->assertSee('Recent activity')->assertSee('Invoice ready')->assertSee('Cleared for departure')
+            ->assertSee('Next action')->assertSee('Recent activity')->assertSee('Invoice ready')->assertSee(__('tracking.legacy_milestone'))->assertDontSee('Cleared for departure')
             ->assertSee('+100% vs last month')->assertSee('1 overdue')
             ->assertSee('100%')->assertSee('data-no-matches', false);
         $d = $response->viewData('dashboard');
@@ -145,13 +145,11 @@ class CustomerDashboardCockpitAndProfileTest extends TestCase
         Http::assertSentCount($sent);
     }
 
-    public function test_profiles_render_the_stretched_grid_for_all_four_roles(): void
+    public function test_profiles_render_the_stretched_grid_for_all_three_roles(): void
     {
-        $hub = OpsOperatorProfile::where('scope_level', OpsOperatorProfile::SCOPE_HUB_OPERATOR)->firstOrFail()->user;
         $country = OpsOperatorProfile::where('scope_level', OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR)->firstOrFail()->user;
         $admin = User::where('email', 'admin@fastcargo.internal')->firstOrFail();
-        foreach ([[$this->customer, 'customer', 'customer'], [$hub, 'operator', 'operator'],
-            [$country, 'operator', 'operator.country'], [$admin, 'admin', 'admin']] as [$user, $guard, $prefix]) {
+        foreach ([[$this->customer, 'customer', 'customer'], [$country, 'operator', 'operator'], [$admin, 'admin', 'admin']] as [$user, $guard, $prefix]) {
             $this->actingAs($user, $guard)->get(route($prefix.'.profile.show'))->assertOk()
                 ->assertSee('items-stretch')->assertSee('lg:col-span-7')->assertSee('lg:col-span-5')->assertSee('Update Password');
         }

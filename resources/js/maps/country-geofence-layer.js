@@ -1,4 +1,5 @@
 import maplibregl from 'maplibre-gl';
+import { currentLocale, t } from '../ui/i18n.js';
 
 const countryId = 'fc-service-countries';
 const labelId = 'fc-service-labels';
@@ -9,7 +10,7 @@ let dataPromise;
 function loadCountries() {
     dataPromise ??= fetch('/data/world-countries.geojson')
         .then((response) => {
-            if (!response.ok) throw new Error('Country boundaries unavailable');
+            if (!response.ok) throw new Error(t('maps.geofence.boundaries_unavailable', 'Country boundaries unavailable'));
             return response.json();
         })
         .catch((error) => {
@@ -60,7 +61,7 @@ export function openCountryStatusPopup(map, coordinate, { name, state, message }
     const box = document.createElement('div');
     box.className = 'fc-map-popup';
     const title = document.createElement('strong');
-    title.textContent = name || (document.documentElement.lang.startsWith('id') ? 'Lokasi pengiriman' : 'Shipping location');
+    title.textContent = name || t('maps.geofence.shipping_location', 'Shipping location');
     const text = document.createElement('p');
     text.className = state === 'SUSPENDED' ? 'text-amber-200' : 'text-slate-200';
     text.textContent = message;
@@ -70,9 +71,15 @@ export function openCountryStatusPopup(map, coordinate, { name, state, message }
     return popup;
 }
 
+export function queryBlockedCountryFeature(map, point) {
+    const layers = [symbolId, maskId].filter((id) => map.getLayer(id));
+    if (!layers.length) return null;
+    return map.queryRenderedFeatures(point, { layers }).find((entry) => entry.properties?.state !== 'ACTIVE') || null;
+}
+
 export function attachCountryGeofenceLayer(map) {
     let removed = false;
-    const isIndonesian = document.documentElement.lang.startsWith('id');
+    const isIndonesian = currentLocale() === 'id';
     const states = window.__fcCountryStates || {
         active: ['ID', 'SG', 'MY', 'TH', 'VN', 'PH', 'MM', 'KH', 'LA', 'BN'],
     };
@@ -148,16 +155,15 @@ export function attachCountryGeofenceLayer(map) {
     });
 
     map.on('click', (event) => {
-        const layers = [symbolId, maskId].filter((id) => map.getLayer(id));
-        const feature = layers.length && map.queryRenderedFeatures(event.point, { layers }).find((entry) => entry.properties.state !== 'ACTIVE');
+        const feature = queryBlockedCountryFeature(map, event.point);
         if (!feature) {
             activePopups.get(map)?.remove();
             return;
         }
         const { state, name } = feature.properties;
         const message = state === 'SUSPENDED'
-            ? (isIndonesian ? 'Sedang ditangguhkan sementara' : 'Temporarily suspended')
-            : (isIndonesian ? 'Layanan belum aktif' : 'Service not yet active');
+            ? t('maps.geofence.suspended', 'Temporarily suspended')
+            : t('maps.geofence.not_active', 'Service not yet active');
         openCountryStatusPopup(map, event.lngLat, { name, state, message });
     });
 }

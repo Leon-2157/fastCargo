@@ -43,32 +43,27 @@ class AseanCountryOperatorSeeder extends Seeder
         'BN' => 'BNDWN',
     ];
 
+    public const INDONESIA_PROFILE_ID = '019445a2-0001-7000-9000-000000000001';
+
     public static function buildCountryEmail(string $baseEmail, string $countryCode): string
     {
         $cc = strtolower(trim($countryCode));
-        $trimmed = trim($baseEmail);
-        if (! str_contains($trimmed, '@')) {
-            return "operator+{$cc}@example.com";
-        }
 
-        [$local, $domain] = explode('@', $trimmed, 2);
-        $cleanLocal = explode('+', $local)[0];
-
-        return "{$cleanLocal}+{$cc}@{$domain}";
+        return "operator.{$cc}@fastcargo.com";
     }
 
-    public static function buildHubEmail(string $baseEmail, string $countryCode): string
+    public static function resolveRecoveryEmail(string $baseEmail): ?string
     {
-        $cc = strtolower(trim($countryCode));
         $trimmed = trim($baseEmail);
-        if (! str_contains($trimmed, '@')) {
-            return "operator+pjh-{$cc}@example.com";
+        if (! filter_var($trimmed, FILTER_VALIDATE_EMAIL)) {
+            return null;
+        }
+        $lower = strtolower($trimmed);
+        if (str_ends_with($lower, '@example.com') || str_ends_with($lower, '@fastcargo.com')) {
+            return null;
         }
 
-        [$local, $domain] = explode('@', $trimmed, 2);
-        $cleanLocal = explode('+', $local)[0];
-
-        return "{$cleanLocal}+pjh-{$cc}@{$domain}";
+        return $trimmed;
     }
 
     public static function normalizeE164Phone(string $rawPhone): string
@@ -81,18 +76,18 @@ class AseanCountryOperatorSeeder extends Seeder
     public function run(): void
     {
         $baseEmail = (string) config('app.operator_seeder.base_email', 'operator@example.com');
+        $recoveryEmail = self::resolveRecoveryEmail($baseEmail);
         $rawPhone = (string) config('app.operator_seeder.phone', '080000000000');
         $passwordHash = Hash::make((string) config('app.operator_seeder.default_password', 'password'));
         $normalizedPhone = self::normalizeE164Phone($rawPhone);
 
         $roleInternational = Role::firstOrCreate(['name' => 'operator_international', 'guard_name' => 'operator']);
-        $roleDomestic = Role::firstOrCreate(['name' => 'operator_domestic', 'guard_name' => 'operator']);
 
         $seq = 1;
         foreach (self::COUNTRIES as $countryCode => $meta) {
             $ccLower = strtolower($countryCode);
 
-            // 1. Country Operator (ON) — Create-Only Credentials & Mutable State
+            // Country Operator (ON): strictly 1 account per country.
             $emailOn = self::buildCountryEmail($baseEmail, $countryCode);
             $userOn = User::where('username', 'on_'.$ccLower)
                 ->orWhere('email', $emailOn)
@@ -105,6 +100,7 @@ class AseanCountryOperatorSeeder extends Seeder
                     'name' => $meta['name'],
                     'username' => 'on_'.$ccLower,
                     'email' => $emailOn,
+                    'recovery_email' => $recoveryEmail,
                     'phone' => $normalizedPhone,
                     'password' => $passwordHash,
                     'user_type' => 'OPERATOR_USER',
@@ -117,6 +113,7 @@ class AseanCountryOperatorSeeder extends Seeder
                 $userOn->fill([
                     'name' => $meta['name'],
                     'timezone' => $meta['timezone'],
+                    'recovery_email' => $userOn->recovery_email ?: $recoveryEmail,
                 ]);
                 $userOn->save();
             }
@@ -125,7 +122,9 @@ class AseanCountryOperatorSeeder extends Seeder
                 $userOn->assignRole($roleInternational);
             }
 
-            $profileOn = OpsOperatorProfile::where('user_id', $userOn->id)->first();
+            $profileOn = OpsOperatorProfile::where('user_id', $userOn->id)
+                ->orWhere('country_code', $countryCode)
+                ->first();
             if (! $profileOn) {
                 $profileOn = new OpsOperatorProfile;
                 $profileOn->id = sprintf('019445a2-00%02d-7000-9000-0000000000%02d', $seq, $seq);
@@ -145,70 +144,10 @@ class AseanCountryOperatorSeeder extends Seeder
                     'employee_id' => 'ON-'.$countryCode.'-001',
                     'scope_level' => OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR,
                     'country_code' => $countryCode,
+                    'assigned_hub_id' => null,
                     'role_tier' => 'OPERATOR_INTERNATIONAL',
                 ]);
                 $profileOn->save();
-            }
-
-            // 2. Primary Gateway Hub Officer (PJH) — Create-Only Credentials & Mutable State
-            $emailPjh = self::buildHubEmail($baseEmail, $countryCode);
-            $userPjh = User::where('username', 'pjh_'.$ccLower)
-                ->orWhere('email', $emailPjh)
-                ->first();
-
-            $primaryGatewayId = self::PRIMARY_GATEWAYS[$countryCode] ?? null;
-
-            if (! $userPjh) {
-                $userPjh = new User;
-                $userPjh->id = sprintf('019445a2-00%02d-7000-8100-0000000000%02d', $seq, $seq);
-                $userPjh->fill([
-                    'name' => "{$countryCode} Gateway Hub Officer",
-                    'username' => 'pjh_'.$ccLower,
-                    'email' => $emailPjh,
-                    'phone' => $normalizedPhone,
-                    'password' => $passwordHash,
-                    'user_type' => 'OPERATOR_USER',
-                    'status' => 'ACTIVE',
-                    'email_verified_at' => now(),
-                    'timezone' => $meta['timezone'],
-                ]);
-                $userPjh->save();
-            } else {
-                $userPjh->fill([
-                    'name' => "{$countryCode} Gateway Hub Officer",
-                    'timezone' => $meta['timezone'],
-                ]);
-                $userPjh->save();
-            }
-
-            if (! $userPjh->hasRole($roleDomestic)) {
-                $userPjh->assignRole($roleDomestic);
-            }
-
-            $profilePjh = OpsOperatorProfile::where('user_id', $userPjh->id)->first();
-            if (! $profilePjh) {
-                $profilePjh = new OpsOperatorProfile;
-                $profilePjh->id = sprintf('019445a2-00%02d-7000-9100-0000000000%02d', $seq, $seq);
-                $profilePjh->user_id = $userPjh->id;
-                $profilePjh->fill([
-                    'employee_id' => 'PJH-'.$countryCode.'-001',
-                    'scope_level' => OpsOperatorProfile::SCOPE_HUB_OPERATOR,
-                    'country_code' => $countryCode,
-                    'assigned_hub_id' => $primaryGatewayId,
-                    'role_tier' => 'OPERATOR_DOMESTIC',
-                    'kpi_rating' => 5.00,
-                    'is_on_duty' => true,
-                ]);
-                $profilePjh->save();
-            } else {
-                $profilePjh->fill([
-                    'employee_id' => 'PJH-'.$countryCode.'-001',
-                    'scope_level' => OpsOperatorProfile::SCOPE_HUB_OPERATOR,
-                    'country_code' => $countryCode,
-                    'assigned_hub_id' => $primaryGatewayId,
-                    'role_tier' => 'OPERATOR_DOMESTIC',
-                ]);
-                $profilePjh->save();
             }
 
             $seq++;

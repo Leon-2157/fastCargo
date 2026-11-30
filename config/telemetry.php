@@ -1,19 +1,16 @@
 <?php
 
 return [
-    'mode_duration_ms' => [
-        'AIR' => 5000,
-        'TRUCK' => 7500,
-        'SEA' => 10000,
+    'gps_stale_seconds' => (int) env('TELEMETRY_GPS_STALE_SECONDS', 120),
+    'uas_arrivals' => env('TELEMETRY_UAS_ARRIVALS', false),
+    'mode_speeds_kmh' => [
+        'AIR' => 800.0,
+        'TRUCK' => 60.0,
+        'SEA' => 32.0,
     ],
-    'mode_steps' => [
-        'AIR' => 5,
-        'TRUCK' => 6,
-        'SEA' => 10,
-    ],
-    'mode_step_delay_ms' => [
-        'AIR' => 1000,
-        'TRUCK' => 1250,
-        'SEA' => 1000,
+    'mode_acceleration' => [
+        'TRUCK' => 350.0,
+        'SEA' => 300.0,
+        'AIR' => 150.0,
     ],
 ];

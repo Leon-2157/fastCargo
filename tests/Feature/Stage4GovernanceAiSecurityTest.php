@@ -39,27 +39,34 @@ class Stage4GovernanceAiSecurityTest extends TestCase
 
     public function test_corridor_updates_feed_tariffs_invalidate_caches_and_leave_an_audit_trail(): void
     {
+        if (config('cache.default') === 'array') {
+            config(['cache.stores.array.serialize' => true]);
+            Cache::forgetDriver('array');
+        }
+
         $this->seed();
         $this->asAdmin();
         $host = 'http://admin.fastcargo.local';
         $this->get("$host/corridors")->assertOk();
         Cache::put('landing:corridors', 'stale');
         Cache::put('cockpit:routes', 'stale');
-        $data = ['origin_port_id' => 'SGSIN', 'destination_port_id' => 'IDJKT', 'transport_mode' => 'AIR',
+        $data = ['origin_port_id' => 'APSIN', 'destination_port_id' => 'APSUB', 'transport_mode' => 'AIR',
             'base_rate_per_kg' => 2200, 'estimated_transit_hours' => 18, 'is_active' => true];
         $this->post("$host/corridors", $data)->assertSessionHasNoErrors();
         $this->assertNull(Cache::get('landing:corridors'));
         $this->assertNull(Cache::get('cockpit:routes'));
         $route = Route::where($data)->firstOrFail();
         $this->post("$host/corridors", $data)->assertSessionHasErrors('destination_port_id');
+        $tariffs = app(RouteTariffCalculator::class);
+        $this->assertEquals(2200.0, $tariffs->corridor('APSIN', 'APSUB', 'AIR')?->base_rate_per_kg);
+        $this->assertEquals(2200.0, $tariffs->corridor('APSIN', 'APSUB', 'AIR')?->base_rate_per_kg);
         $this->put("$host/corridors/$route->id", array_replace($data, ['base_rate_per_kg' => 2400]))->assertSessionHasNoErrors();
         $this->put("$host/corridors/surcharges", [
             'regular_multiplier' => 1.25, 'express_multiplier' => 1.8, 'reefer_perishable_premium' => 0.2, 'hazmat_premium' => 0.4,
         ])->assertSessionHasNoErrors();
-        $tariffs = app(RouteTariffCalculator::class);
-        $this->assertEquals(3600.0, $tariffs->linehaulFee($route->originPort, $route->destinationPort, 1, $tariffs->resolveMultiplier('REGULAR', 'PERISHABLE'), true, 'AIR'));
+        $this->assertEquals(183600.0, $tariffs->linehaulFee($route->originPort, $route->destinationPort, 1, $tariffs->resolveMultiplier('REGULAR', 'PERISHABLE'), true, 'AIR', 100));
         $this->post("$host/corridors/$route->id/toggle")->assertSessionHasNoErrors();
-        $this->assertNull($tariffs->corridor('SGSIN', 'IDJKT', 'AIR'));
+        $this->assertNull($tariffs->corridor('APSIN', 'APSUB', 'AIR'));
         $this->assertDatabaseHas('adm_immutable_audit_trails', ['action' => 'CORRIDOR_TOGGLED', 'target_id' => $route->id]);
     }
 
@@ -70,7 +77,7 @@ class Stage4GovernanceAiSecurityTest extends TestCase
         Notification::fake();
         $customer = User::factory()->create();
         $booking = $this->booking($customer);
-        $operator = User::where('email', 'operator@fastcargo.com')->firstOrFail();
+        $operator = User::where('email', 'operator.id@fastcargo.com')->firstOrFail();
         $booking->update(['assigned_operator_id' => $operator->operatorProfile->id]);
         $url = "http://customer.fastcargo.local/bookings/$booking->id";
         $input = ['category' => 'DAMAGED', 'description' => 'Carton arrived with a broken seal.'];
@@ -78,7 +85,7 @@ class Stage4GovernanceAiSecurityTest extends TestCase
             ->post("$url/claims", $input)->assertNotFound();
         $this->flushSession()->actingAs($customer, 'customer')->post("$url/claims", $input + [
             'photo' => UploadedFile::fake()->image('evidence.png', 50, 50),
-        ])->assertRedirect($url);
+        ])->assertRedirect("$url#epod");
         $claim = OpsIncidentEscalation::where('cargo_booking_id', $booking->id)->sole();
         $this->assertSame('CUSTOMER', $claim->reported_by_role);
         Storage::disk('local')->assertExists(CargoInspectionPhoto::where('incident_escalation_id', $claim->id)->sole()->storage_path);
@@ -90,7 +97,10 @@ class Stage4GovernanceAiSecurityTest extends TestCase
     {
         $this->seed();
         $admin = $this->asAdmin();
-        $operator = User::where('email', 'operator@fastcargo.com')->firstOrFail();
+        $operator = User::where('email', 'operator.id@fastcargo.com')->firstOrFail();
+        $operator->operatorProfile->update([
+            'payout_account' => 'BCA - 1234567890 (Operator ID)',
+        ]);
         $booking = $this->booking(User::factory()->create());
         $leg = $booking->shipmentLegs()->create([
             'sequence_order' => 1, 'leg_type' => 'FIRST_MILE', 'transport_mode' => 'TRUCK',
@@ -138,9 +148,9 @@ class Stage4GovernanceAiSecurityTest extends TestCase
 
         $livewire = Livewire::actingAs($owner, 'customer');
         $livewire->test(AiChatWidget::class)
-            ->set('userMessage', $ownBooking->tracking_number)->call('sendMessage')->assertSee('Your shipment is moving.');
+            ->set('userMessage', $ownBooking->tracking_number)->call('sendMessage')->assertSee(str_replace('_', ' ', $ownBooking->cargo_status))->assertDontSee('Your shipment is moving.');
         $this->assertDatabaseCount('ai_chat_messages', 2);
-        $livewire->test(AiChatWidget::class)->call('toggleChat')->assertSee('Your shipment is moving.')->call('clearChat');
+        $livewire->test(AiChatWidget::class)->call('toggleChat')->assertSee(str_replace('_', ' ', $ownBooking->cargo_status))->assertDontSee('Your shipment is moving.')->call('clearChat');
         $this->assertDatabaseCount('ai_chat_messages', 0);
     }
 
@@ -166,6 +176,16 @@ class Stage4GovernanceAiSecurityTest extends TestCase
         $this->seed();
         $user = $this->asAdmin();
         $booking = $this->booking(User::factory()->create());
+        $booking->invoices()->create([
+            'invoice_number' => 'INV-PAID-REROUTE',
+            'base_freight_amount' => 500000,
+            'insurance_amount' => 0,
+            'handling_fee_amount' => 0,
+            'tax_amount' => 0,
+            'total_invoice_amount' => 500000,
+            'payment_status' => 'PAID_SETTLED',
+            'due_date' => now()->addDay(),
+        ]);
         $direct = Route::where('origin_port_id', 'IDJKT')->where('destination_port_id', 'SGSIN')->where('transport_mode', 'SEA')->firstOrFail();
         $first = Route::create(['origin_port_id' => 'IDJKT', 'destination_port_id' => 'IDMED', 'transport_mode' => 'SEA', 'estimated_transit_hours' => 12]);
         $second = Route::where('origin_port_id', 'IDMED')->where('destination_port_id', 'SGSIN')->where('transport_mode', 'SEA')->firstOrFail();
@@ -198,7 +218,8 @@ class Stage4GovernanceAiSecurityTest extends TestCase
         $host = 'http://admin.fastcargo.local';
         config(['app.domains.operator' => 'operator.fastcargo.local']);
         $this->get("$host/settings")->assertOk()->assertDontSee('operator.fastcargo.local')->assertSee('Check Connection');
-        $this->get("$host/system-health")->assertOk()->assertSee('Failed Jobs');
+        $this->get("$host/system-health")->assertRedirect("$host/settings?tab=health");
+        $this->get("$host/settings?tab=health")->assertOk()->assertSee('Failed Jobs');
         $this->getJson("$host/system-health/json")->assertJsonPath('checks.mysql.status', 'UP')
             ->assertJsonStructure(['checks' => ['redis', 'queue_worker', 'scheduler', 'soketi', 'payg', 'wag', 'ai']]);
         for ($attempt = 0; $attempt < 20; $attempt++) {

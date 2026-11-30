@@ -1,3 +1,5 @@
+import { t } from '../ui/i18n.js';
+
 const textEncoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
 const textDecoder = typeof TextDecoder !== 'undefined' ? new TextDecoder('utf-8') : null;
 
@@ -71,17 +73,17 @@ export function parseEmvcoTlv(raw) {
         const lenStr = String.fromCharCode(bytes[offset + 2], bytes[offset + 3]);
 
         if (!/^\d{2}$/.test(tag)) {
-            return { tags: {}, order: [], validStructure: false, error: `Malformed TLV tag at byte ${offset}` };
+            return { tags: {}, order: [], validStructure: false, error: t('qris.malformed_tag', 'Malformed TLV tag at byte :offset', { offset }) };
         }
         if (!/^\d{2}$/.test(lenStr)) {
-            return { tags: {}, order: [], validStructure: false, error: `Malformed TLV length at byte ${offset}` };
+            return { tags: {}, order: [], validStructure: false, error: t('qris.malformed_length', 'Malformed TLV length at byte :offset', { offset }) };
         }
 
         const len = parseInt(lenStr, 10);
         offset += 4;
 
         if (offset + len > bytes.length) {
-            return { tags: {}, order: [], validStructure: false, error: `Truncated TLV value for tag ${tag}` };
+            return { tags: {}, order: [], validStructure: false, error: t('qris.truncated_value', 'Truncated TLV value for tag :tag', { tag }) };
         }
 
         tags[tag] = decodeUtf8(bytes.subarray(offset, offset + len));
@@ -90,7 +92,7 @@ export function parseEmvcoTlv(raw) {
     }
 
     if (offset !== bytes.length) {
-        return { tags: {}, order: [], validStructure: false, error: 'Trailing bytes in EMVCo TLV payload' };
+        return { tags: {}, order: [], validStructure: false, error: t('qris.trailing_bytes', 'Trailing bytes in EMVCo TLV payload') };
     }
 
     return { tags, order, validStructure: order.length > 0, error: null };
@@ -138,17 +140,17 @@ export function parseEmvcoQris(rawInput) {
     };
 
     if (!raw) {
-        result.error = 'QRIS string is empty.';
+        result.error = t('qris.empty_string', 'QRIS string is empty.');
         return result;
     }
     if (!raw.startsWith('000201')) {
-        result.error = 'Must start with EMVCo QRIS header (000201).';
+        result.error = t('qris.missing_header', 'Must start with EMVCo QRIS header (000201).');
         return result;
     }
 
     const tlv = parseEmvcoTlv(raw);
     if (!tlv.validStructure) {
-        result.error = tlv.error || 'Malformed EMVCo TLV format.';
+        result.error = tlv.error || t('qris.malformed_format', 'Malformed EMVCo TLV format.');
         return result;
     }
 
@@ -156,9 +158,9 @@ export function parseEmvcoQris(rawInput) {
     result.payloadFormat = tags['00'] || null;
     result.poiMethod = tags['01'] || null;
     if (result.poiMethod === '11') {
-        result.poiLabel = 'Static QRIS (11)';
+        result.poiLabel = t('qris.static_poi', 'Static QRIS (11)');
     } else if (result.poiMethod === '12') {
-        result.poiLabel = 'Dynamic QRIS (12)';
+        result.poiLabel = t('qris.dynamic_poi', 'Dynamic QRIS (12)');
     }
 
     result.mcc = tags['52'] || null;
@@ -223,15 +225,15 @@ export function parseEmvcoQris(rawInput) {
     }
 
     if (result.accounts.length === 0) {
-        result.error = 'Missing Merchant Account Information tags (26-51).';
+        result.error = t('qris.missing_merchant_account', 'Missing Merchant Account Information tags (26-51).');
         return result;
     }
     if (!result.merchantName) {
-        result.error = 'Missing Merchant Name tag (59).';
+        result.error = t('qris.missing_merchant_name', 'Missing Merchant Name tag (59).');
         return result;
     }
     if (!result.crcValid) {
-        result.error = 'Invalid CRC-16 checksum (Tag 63).';
+        result.error = t('qris.invalid_crc', 'Invalid CRC-16 checksum (Tag 63).');
         return result;
     }
 

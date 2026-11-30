@@ -25,7 +25,7 @@ class SettledShipmentDocumentsMail extends Mailable
         $tracking = $this->invoice->booking?->tracking_number ?? $this->invoice->invoice_number;
 
         return new Envelope(
-            subject: "FastCargo Shipment Documents & A6 QR Label — {$tracking}",
+            subject: __('FastCargo Shipment Documents & A6 QR Label - :tracking', ['tracking' => $tracking]),
         );
     }
 

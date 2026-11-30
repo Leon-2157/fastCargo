@@ -27,11 +27,6 @@ class RoleSeeder extends Seeder
             $admin->assignRole(Role::findByName('super_admin', 'admin'));
         }
 
-        $operator = User::where('email', 'operator@fastcargo.com')->first();
-        if ($operator) {
-            $operator->assignRole(Role::findByName('operator_domestic', 'operator'));
-        }
-
         $customer = User::where('email', 'customer@example.com')->first();
         if ($customer) {
             $customer->assignRole(Role::findByName('retail_customer', 'customer'));

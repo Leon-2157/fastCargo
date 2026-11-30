@@ -33,6 +33,7 @@ class PayGEscrowAndEpodTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->configureTestMerchant();
 
         Storage::fake('public');
 
@@ -64,13 +65,16 @@ class PayGEscrowAndEpodTest extends TestCase
             ['name' => 'Tanjung Priok', 'city' => 'Jakarta', 'country_code' => 'ID', 'port_type' => 'SEA', 'latitude' => -6.1025, 'longitude' => 106.8825]
         );
 
-        $profile = OpsOperatorProfile::create([
-            'id' => Str::uuid()->toString(),
-            'user_id' => $this->operator->id,
-            'employee_id' => 'EMP-PAYG-01',
-            'assigned_hub_id' => $dest->id,
-            'is_on_duty' => true,
-        ]);
+        OpsOperatorProfile::updateOrCreate(
+            ['country_code' => 'ID'],
+            [
+                'user_id' => $this->operator->id,
+                'employee_id' => 'EMP-PAYG-01',
+                'scope_level' => OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR,
+                'assigned_hub_id' => null,
+                'is_on_duty' => true,
+            ]
+        );
 
         $route = Route::firstOrCreate(
             ['origin_port_id' => $origin->id, 'destination_port_id' => $dest->id],
@@ -206,7 +210,7 @@ class PayGEscrowAndEpodTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('Direct QRIS Gateway');
-        $response->assertSee('FASTCARGO ASEAN LOGISTICS');
+        $response->assertSee('TOKO MAJU JAYA');
         $response->assertSee('3-Stage Escrow Protection');
         $response->assertDontSee('SociaBuzz');
         $response->assertDontSee('Simulate Instant Pay');
@@ -222,20 +226,35 @@ class PayGEscrowAndEpodTest extends TestCase
 
     public function test_operator_epod_submission_finalizes_delivery_and_releases_escrow(): void
     {
+        Storage::fake('local');
         // First fund escrow
         $service = app(PayGPaymentGatewayService::class);
         $qris = $service->generateCheckout($this->invoice, $this->customer);
         $service->processSettlement($qris['transaction_ref']);
 
-        // Post ePOD
+        $this->booking->shipmentLegs()->create([
+            'sequence_order' => 1, 'leg_type' => 'LAST_MILE', 'transport_mode' => 'TRUCK',
+            'from_hub_id' => 'IDTPP', 'to_hub_id' => 'IDTPP', 'status' => 'ARRIVED_HUB',
+            'departed_at' => now()->subHour(), 'arrived_at' => now(),
+        ]);
+        $this->assertNull($this->booking->fresh()->actual_pickup_at);
+
+        $signature = imagecreatetruecolor(24, 12);
+        imagefill($signature, 0, 0, imagecolorallocate($signature, 255, 255, 255));
+        imageline($signature, 2, 7, 21, 3, imagecolorallocate($signature, 15, 23, 42));
+        ob_start();
+        imagepng($signature);
+        $signatureData = 'data:image/png;base64,'.base64_encode(ob_get_clean());
+
         $response = $this->actingAs($this->operator, 'operator')
             ->withHeader('Sec-Fetch-Site', 'same-origin')
             ->post("http://operator.fastcargo.local/epod/{$this->booking->id}", [
                 'recipient_name' => 'Ahmad Suhendra',
+                'recipient_relation' => 'WAREHOUSE',
                 'recipient_phone' => '6281987654321',
                 'latitude' => -6.1025,
                 'longitude' => 106.8825,
-                'signature_data' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+                'signature_data' => $signatureData,
             ]);
 
         $response->assertRedirect("http://operator.fastcargo.local/bookings/{$this->booking->id}");
@@ -243,13 +262,29 @@ class PayGEscrowAndEpodTest extends TestCase
         $this->booking->refresh();
         $this->assertEquals('DELIVERED', $this->booking->cargo_status);
 
+        $event = $this->booking->trackingEvents()->where('event_type', 'epod_signed')->sole();
+        $this->assertSame('epod', $event->location_source);
+        $this->assertSame($this->operator->id, $event->actor_user_id);
+        $this->assertTrue($event->hasPositionEvidence());
+        $this->assertStringNotContainsString('Ahmad Suhendra', $event->description());
+
         $this->assertDatabaseHas('ops_epods', [
             'cargo_booking_id' => $this->booking->id,
             'recipient_name' => 'Ahmad Suhendra',
+            'recipient_relation' => 'WAREHOUSE',
             'recipient_phone' => '6281987654321',
         ]);
 
         $escrow = AdmEscrowLedger::where('cargo_booking_id', $this->booking->id)->first();
         $this->assertEquals(AdmEscrowLedger::STATUS_FULLY_SETTLED, $escrow->escrow_status);
+
+        $signatureUrl = route('customer.bookings.epod.signature', $this->booking);
+        $bookingUrl = route('customer.bookings.show', $this->booking);
+        $this->actingAs($this->customer, 'customer')->withSession(['locale' => 'en']);
+        $this->get($signatureUrl)->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->get($bookingUrl)->assertOk()->assertSee($signatureUrl, false);
+
+        Storage::disk('local')->delete($this->booking->epod()->sole()->signature_image_path);
+        $this->get($bookingUrl)->assertOk()->assertDontSee($signatureUrl, false)->assertSee('No signature image attached.');
     }
 }

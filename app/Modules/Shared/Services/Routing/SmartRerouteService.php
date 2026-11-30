@@ -6,6 +6,7 @@ use App\Modules\Shared\AI\AiManager;
 use App\Modules\Shared\AI\AiQuotaGuard;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsManifestItem;
+use App\Modules\Shared\Models\OpsOperatorProfile;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\OpsTrackingEvent;
 use App\Modules\Shared\Models\Port;
@@ -13,6 +14,9 @@ use App\Modules\Shared\Models\Route;
 use App\Modules\Shared\Services\AuditLogService;
 use App\Modules\Shared\Services\LiveTelemetryCacheService;
 use App\Modules\Shared\Services\RoutingEngineService;
+use App\Modules\Shared\Services\ShipmentEta;
+use App\Modules\Shared\WhatsApp\WaNotificationService;
+use App\Notifications\ShipmentStatusNotification;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -49,20 +53,20 @@ class SmartRerouteService
 
     public function apply(OpsCargoBooking $booking, ?string $hub, ?string $route, string $choice, Request $request, string $scope): void
     {
-        DB::transaction(function () use ($booking, $hub, $route, $choice, $request, $scope): void {
-            $locked = OpsCargoBooking::lockForUpdate()->findOrFail($booking->id);
+        $result = DB::transaction(function () use ($booking, $hub, $route, $choice, $request, $scope): array {
+            $locked = OpsCargoBooking::with('escrowLedger')->lockForUpdate()->findOrFail($booking->id);
             $user = $request->user($scope);
             if ($scope === 'operator') {
-                abort_unless($user?->operatorProfile?->isCountryOperator()
-                    && $locked->assigned_operator_id === $user->operatorProfile->id
-                    && OpsCargoBooking::paidSettled()->whereKey($locked->id)->exists(), 403);
+                $profile = $user?->operatorProfile;
+                abort_unless($profile?->isCountryOperator()
+                    && OpsCargoBooking::forOperatorCountry($profile)->paidSettled()->whereKey($locked->id)->exists(), 403);
             }
 
             $legs = $locked->shipmentLegs()->lockForUpdate()->get();
             [$options, $replace] = $this->options($locked, $legs, $hub, $route);
             $option = collect($options)->firstWhere('choice', $choice);
             if ($option === null) {
-                throw ValidationException::withMessages(['choice' => 'Route availability changed. Request fresh alternatives before applying.']);
+                throw ValidationException::withMessages(['choice' => __('Route availability changed. Request fresh alternatives before applying.')]);
             }
 
             $start = $replace->first()->sequence_order;
@@ -70,26 +74,100 @@ class SmartRerouteService
             $replacement = collect($option['legs'])->values()->map(fn (array $spec, int $index) => $spec + ['sequence_order' => $start + $index]);
             $shift = $replacement->count() - $replace->count();
             if ($legs->max('sequence_order') + $shift > 255) {
-                throw ValidationException::withMessages(['choice' => 'This route exceeds the supported leg count.']);
+                throw ValidationException::withMessages(['choice' => __('This route exceeds the supported leg count.')]);
             }
 
+            $previousRouteId = $locked->route_id;
+            $previousStatus = (string) $locked->cargo_status;
+            $previousDistance = $locked->total_distance_km;
+
             OpsShipmentLeg::whereKey($replace->modelKeys())->delete();
-            foreach ($legs->where('sequence_order', '>', $end) as $leg) {
-                $leg->update(['sequence_order' => $leg->sequence_order + $shift]);
+            if ($shift !== 0) {
+                $trailing = $legs->where('sequence_order', '>', $end);
+                $trailing = $shift > 0
+                    ? $trailing->sortByDesc('sequence_order')
+                    : $trailing->sortBy('sequence_order');
+                foreach ($trailing as $leg) {
+                    $leg->update(['sequence_order' => $leg->sequence_order + $shift]);
+                }
             }
             $new = $this->routing->persistLegsForBooking($locked, $replacement->all());
-            $point = Port::findOrFail($replacement->first()['from_hub_id']);
-            OpsTrackingEvent::create([
-                'cargo_booking_id' => $locked->id, 'event_name' => 'Alternate route applied',
-                'current_status' => $locked->cargo_status, 'operator_id' => $scope === 'operator' ? $user->operatorProfile->id : null,
-                'latitude' => $point->latitude, 'longitude' => $point->longitude, 'event_timestamp' => now(),
+            $freshLegs = $locked->shipmentLegs()->orderBy('sequence_order')->get();
+            $totalDistanceKm = round((float) $freshLegs->sum('distance_km'), 2);
+            $newRouteId = $option['route_ids'][0] ?? $previousRouteId;
+
+            $wasHeld = in_array($previousStatus, [OpsCargoBooking::STATUS_WEATHER_HOLD, OpsCargoBooking::STATUS_CLAIM_HOLD], true);
+            $nextStatus = $previousStatus;
+            if ($wasHeld && ! $locked->escrowLedger?->isFrozenOrRefunded()) {
+                $nextStatus = $this->resolveResumedStatus($locked, $freshLegs, $start);
+                $locked->shipmentLegs()
+                    ->whereNotIn('status', [
+                        OpsShipmentLeg::STATUS_COMPLETED,
+                        OpsShipmentLeg::STATUS_FAILED,
+                        OpsShipmentLeg::STATUS_CANCELLED,
+                    ])
+                    ->whereNotNull('sla_paused_at')
+                    ->update(['sla_paused_at' => null]);
+            }
+
+            $locked->update([
+                'route_id' => $newRouteId,
+                'total_distance_km' => $totalDistanceKm,
+                'cargo_status' => $nextStatus,
             ]);
-            AuditLogService::record('SHIPMENT_REROUTED', 'ops_cargo_bookings', $locked->id,
-                ['legs' => $replace->modelKeys()], ['legs' => $new->pluck('id')->all(), 'route_ids' => $option['route_ids'],
-                    'delta_hours' => $option['delta_hours'], 'delta_tariff' => $option['delta_tariff']],
-                $request, $user, strtoupper($scope));
+
+            if ($locked->original_eta_at || $locked->current_eta_at) {
+                app(ShipmentEta::class)->recalculate($locked->id, 'Alternate route applied', 'reroute');
+            }
+
+            OpsTrackingEvent::create([
+                'cargo_booking_id' => $locked->id,
+                'event_type' => 'shipment_rerouted',
+                'source' => 'administrative',
+                'actor_role' => $scope === 'operator' ? 'operator' : 'admin',
+                'actor_user_id' => $user->id,
+                'event_name' => ($wasHeld && $nextStatus !== $previousStatus)
+                    ? __('Alternate route applied and shipment hold resumed')
+                    : __('Alternate route applied'),
+                'current_status' => $nextStatus,
+                'operator_id' => $scope === 'operator' ? $user->operatorProfile->id : null,
+                'event_timestamp' => now(),
+            ]);
+
+            AuditLogService::record(
+                'SHIPMENT_REROUTED',
+                'ops_cargo_bookings',
+                $locked->id,
+                [
+                    'legs' => $replace->modelKeys(),
+                    'route_id' => $previousRouteId,
+                    'cargo_status' => $previousStatus,
+                    'total_distance_km' => $previousDistance,
+                ],
+                [
+                    'legs' => $new->pluck('id')->all(),
+                    'route_id' => $newRouteId,
+                    'route_ids' => $option['route_ids'],
+                    'cargo_status' => $nextStatus,
+                    'total_distance_km' => $totalDistanceKm,
+                    'delta_hours' => $option['delta_hours'],
+                    'delta_tariff' => $option['delta_tariff'],
+                ],
+                $request,
+                $user,
+                strtoupper($scope)
+            );
             DB::afterCommit(fn () => app(LiveTelemetryCacheService::class)->forgetBooking($locked->id));
+
+            return [
+                'booking' => $locked->fresh(['shipper']),
+                'option' => $option,
+                'replaced' => $replace,
+                'status' => $nextStatus,
+            ];
         });
+
+        $this->notifyStakeholders($result['booking'], $result['option'], $result['replaced'], $result['status']);
     }
 
     private function options(OpsCargoBooking $booking, Collection $legs, ?string $excludedHub, ?string $excludedRoute): array
@@ -160,14 +238,131 @@ class SmartRerouteService
         $destination = $route->destinationPort;
         $crossBorder = $origin->country_code !== $destination->country_code;
         $mode = $route->transport_mode === 'LAND' ? 'TRUCK' : $route->transport_mode;
+        $km = max(0, round($this->tariffs->segmentDistance($origin, $destination, $mode), 2));
+        $configuredDistRate = match ($mode) {
+            OpsShipmentLeg::MODE_AIR => 1200,
+            OpsShipmentLeg::MODE_TRUCK => 1800,
+            default => 450,
+        };
 
         return [
             'leg_type' => $crossBorder ? OpsShipmentLeg::TYPE_INTERNATIONAL_LINEHAUL : OpsShipmentLeg::TYPE_DOMESTIC_LINEHAUL,
-            'from_hub_id' => $origin->id, 'to_hub_id' => $destination->id, 'transport_mode' => $mode,
+            'from_hub_id' => $origin->id,
+            'to_hub_id' => $destination->id,
+            'transport_mode' => $mode,
+            'distance_km' => $km,
+            'estimated_duration_seconds' => CorridorGraphResolver::corridorHours($route) * 3600,
             'customs_type' => $crossBorder ? 'EXPORT' : null,
             'leg_fee_idr' => $route->base_rate_per_kg !== null
-                ? round((float) $route->base_rate_per_kg * $weight * $multiplier, 2)
-                : $this->tariffs->linehaulFee($origin, $destination, $weight, $multiplier, $crossBorder),
+                ? round(((float) $route->base_rate_per_kg * $weight + $km * $configuredDistRate) * $multiplier, 2)
+                : $this->tariffs->linehaulFee($origin, $destination, $weight, $multiplier, $crossBorder, $mode, $km),
         ];
+    }
+
+    private function resolveResumedStatus(OpsCargoBooking $booking, Collection $legs, int $replacedStart): string
+    {
+        $activeLeg = $legs->firstWhere('status', OpsShipmentLeg::STATUS_IN_TRANSIT);
+        if ($activeLeg instanceof OpsShipmentLeg) {
+            return match ($activeLeg->leg_type) {
+                OpsShipmentLeg::TYPE_FIRST_MILE => $booking->actual_pickup_at
+                    ? OpsCargoBooking::STATUS_PICKED_UP : OpsCargoBooking::STATUS_BOOKED,
+                OpsShipmentLeg::TYPE_INTERNATIONAL_LINEHAUL => OpsCargoBooking::STATUS_SAILING,
+                OpsShipmentLeg::TYPE_LAST_MILE => 'OUT_FOR_DELIVERY',
+                default => OpsCargoBooking::STATUS_IN_TRANSIT,
+            };
+        }
+
+        $arrivedLeg = $legs->firstWhere('status', OpsShipmentLeg::STATUS_ARRIVED_HUB);
+        if ($arrivedLeg instanceof OpsShipmentLeg) {
+            return $arrivedLeg->leg_type === OpsShipmentLeg::TYPE_FIRST_MILE
+                ? OpsCargoBooking::STATUS_GATE_IN
+                : OpsCargoBooking::STATUS_IN_TRANSIT;
+        }
+
+        $completedPrior = $legs->where('sequence_order', '<', $replacedStart)
+            ->whereIn('status', [OpsShipmentLeg::STATUS_COMPLETED, OpsShipmentLeg::STATUS_HANDED_OVER]);
+        if ($completedPrior->isEmpty()) {
+            return $booking->actual_pickup_at ? OpsCargoBooking::STATUS_PICKED_UP : OpsCargoBooking::STATUS_BOOKED;
+        }
+
+        if ($completedPrior->count() === 1 && $completedPrior->first()?->leg_type === OpsShipmentLeg::TYPE_FIRST_MILE) {
+            return OpsCargoBooking::STATUS_GATE_IN;
+        }
+
+        return OpsCargoBooking::STATUS_IN_TRANSIT;
+    }
+
+    private function notifyStakeholders(OpsCargoBooking $booking, array $option, Collection $replaced, string $status): void
+    {
+        $hubsLabel = implode(' -> ', $option['hubs']);
+
+        try {
+            if ($booking->shipper) {
+                $booking->shipper->notify(new ShipmentStatusNotification(
+                    $booking->tracking_number,
+                    $status,
+                    __('Shipment Route Updated'),
+                    __('Shipment :tracking has been rerouted via :hubs.', [
+                        'tracking' => $booking->tracking_number,
+                        'hubs' => $hubsLabel,
+                    ]),
+                    route('customer.bookings.show', $booking->id, false)
+                ));
+            }
+            WaNotificationService::notifyBookingStatusUpdated($booking, __('Alternate route applied'), $hubsLabel);
+        } catch (Throwable) {
+        }
+
+        $oldHubIds = $replaced->flatMap(fn (OpsShipmentLeg $leg): array => [$leg->from_hub_id, $leg->to_hub_id])
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+        $newHubIds = collect($option['hubs'])->filter()->unique()->values()->all();
+        $targetHubIds = array_values(array_diff($newHubIds, $oldHubIds));
+        if ($targetHubIds === []) {
+            $targetHubIds = $newHubIds;
+        }
+
+        $countryCodes = Port::whereKey($targetHubIds)
+            ->pluck('country_code')
+            ->map(fn ($cc): string => strtoupper(trim((string) $cc)))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($countryCodes === []) {
+            return;
+        }
+
+        $operators = OpsOperatorProfile::query()
+            ->with('user')
+            ->whereIn('country_code', $countryCodes)
+            ->whereHas('user', fn ($q) => $q->where('status', 'ACTIVE'))
+            ->get();
+
+        $notifiedUserIds = [];
+        foreach ($operators as $profile) {
+            $opUser = $profile->user;
+            if (! $opUser || isset($notifiedUserIds[$opUser->id])) {
+                continue;
+            }
+            $notifiedUserIds[$opUser->id] = true;
+
+            try {
+                $opUser->notify(new ShipmentStatusNotification(
+                    $booking->tracking_number,
+                    $status,
+                    __('Rerouted Shipment Assigned to Corridor'),
+                    __('Shipment :tracking was rerouted through :hubs.', [
+                        'tracking' => $booking->tracking_number,
+                        'hubs' => $hubsLabel,
+                    ]),
+                    route('operator.bookings.show', $booking->id, false)
+                ));
+            } catch (Throwable) {
+            }
+        }
     }
 }

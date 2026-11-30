@@ -64,6 +64,38 @@ class Port extends Model
         return $this->belongsTo(Port::class, 'parent_hub_id');
     }
 
+    public function deactivationBlockReason(): ?string
+    {
+        $activeShipmentExists = OpsCargoBooking::query()
+            ->whereNotIn('cargo_status', ['DELIVERED', 'CANCELLED', 'FAILED'])
+            ->where(fn (Builder $query) => $query
+                ->where('origin_hub_id', $this->id)
+                ->orWhere('destination_hub_id', $this->id)
+                ->orWhereHas('shipmentLegs', fn (Builder $leg) => $leg
+                    ->whereNotIn('status', ['COMPLETED', 'HANDED_OVER', 'CANCELLED', 'FAILED'])
+                    ->where(fn (Builder $endpoint) => $endpoint->where('from_hub_id', $this->id)->orWhere('to_hub_id', $this->id))))
+            ->exists();
+        if ($activeShipmentExists) {
+            return 'Move or complete active shipments before deactivating this hub.';
+        }
+
+        $openManifestExists = OpsManifest::whereIn('status', [...OpsManifest::LOADING_STATUSES, OpsManifest::STATUS_LOCKED_SEALED, OpsManifest::STATUS_SAILING])
+            ->where(fn (Builder $query) => $query->where('origin_port_id', $this->id)->orWhere('destination_port_id', $this->id))
+            ->exists();
+        if ($openManifestExists) {
+            return 'Close or move open manifests before deactivating this hub.';
+        }
+
+        if ($this->hub_tier === self::TIER_GATEWAY
+            && self::activeApproved()->where('country_code', $this->country_code)
+                ->where('hub_tier', self::TIER_GATEWAY)->where('port_type', $this->port_type)
+                ->whereKeyNot($this->id)->doesntExist()) {
+            return 'Keep at least one active gateway for this transport mode in the country.';
+        }
+
+        return null;
+    }
+
     public function childHubs(): HasMany
     {
         return $this->hasMany(Port::class, 'parent_hub_id');
@@ -115,37 +147,22 @@ class Port extends Model
             ->where('approval_status', self::APPROVAL_APPROVED);
     }
 
-    // Restrict selectable hubs to active approved ports staffed by an active on-duty PJH.
+    // Restrict selectable hubs to active approved ports covered by an active Country Operator.
     public function scopeWithActiveOperator(Builder $query): Builder
     {
-        return $query->activeApproved()
-            ->whereHas('operatorProfiles', function (Builder $opQuery): void {
-                $opQuery->where('scope_level', OpsOperatorProfile::SCOPE_HUB_OPERATOR)
-                    ->where('is_on_duty', true)
-                    ->whereHas('user', function (Builder $userQuery): void {
-                        $userQuery->where('status', 'ACTIVE');
-                    });
-            });
+        return $query->serviceable();
     }
 
-    // Hubs are serviceable if active+approved and covered by a PJH or a country ON fallback.
+    // Hubs stay serviceable even when the Country Operator is off-duty so bookings queue for the next shift.
     public function scopeServiceable(Builder $query): Builder
     {
         return $query->activeApproved()
-            ->where(function (Builder $q): void {
-                $q->whereHas('operatorProfiles', function (Builder $opQuery): void {
-                    $opQuery->where('scope_level', OpsOperatorProfile::SCOPE_HUB_OPERATOR)
-                        ->where('is_on_duty', true)
-                        ->whereHas('user', fn (Builder $u) => $u->where('status', 'ACTIVE'));
-                })->orWhereExists(function ($sub): void {
-                    $sub->select(DB::raw(1))
-                        ->from('ops_operator_profiles as on_op')
-                        ->join('users as on_u', 'on_u.id', '=', 'on_op.user_id')
-                        ->whereColumn('on_op.country_code', 'ports.country_code')
-                        ->where('on_op.scope_level', OpsOperatorProfile::SCOPE_COUNTRY_OPERATOR)
-                        ->where('on_op.is_on_duty', true)
-                        ->where('on_u.status', 'ACTIVE');
-                });
+            ->whereExists(function ($sub): void {
+                $sub->select(DB::raw(1))
+                    ->from('ops_operator_profiles as on_op')
+                    ->join('users as on_u', 'on_u.id', '=', 'on_op.user_id')
+                    ->whereColumn('on_op.country_code', 'ports.country_code')
+                    ->where('on_u.status', 'ACTIVE');
             });
     }
 

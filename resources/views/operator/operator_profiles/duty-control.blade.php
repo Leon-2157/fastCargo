@@ -1,27 +1,28 @@
-@if ($profile?->is_on_duty && $profile?->assigned_hub_id)
-    <x-ui.button type="button" variant="secondary" size="sm" data-bs-toggle="modal" data-bs-target="#hubShiftHandoverModal">Go Off Duty</x-ui.button>
-    <x-ui.modal id="hubShiftHandoverModal" title="Shift Handover" :subtitle="$profile->assigned_hub_id">
-        <form method="POST" action="{{ route('operator.profile.duty') }}" class="grid gap-4">
-            @csrf
-            <input type="hidden" name="duty_target" value="off">
-            <dl class="grid grid-cols-3 gap-2 text-sm">
-                @foreach (['pending_legs_count' => 'Pending legs', 'open_manifests_count' => 'Open manifests', 'customs_hold_count' => 'Customs holds'] as $key => $label)
-                    <div class="rounded-lg border border-border-subtle px-2 py-3">
-                        <dt class="text-xs text-ink-secondary">{{ $label }}</dt>
-                        <dd class="mt-1 font-mono text-cyan-glow">{{ $dutyMetrics[$key] }}</dd>
-                    </div>
-                @endforeach
-            </dl>
-            <label class="grid gap-1 text-sm">Handover notes
-                <textarea name="handover_notes" class="fc-input" maxlength="3000" rows="4"></textarea>
-            </label>
-            <x-ui.button type="submit" variant="danger">Confirm Off Duty</x-ui.button>
-        </form>
-    </x-ui.modal>
+@php
+  $dutyCountryCode = strtoupper((string) ($countryCode ?? $profile?->country_code ?? 'ID'));
+@endphp
+
+@if ($profile?->is_on_duty && $dutyCountryCode !== '')
+  <div class="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-[#13161B] border border-white/[0.08] p-3 min-w-0">
+    <div class="flex items-center gap-2 text-xs font-medium text-[#A1A7B3] min-w-0">
+      <span class="h-2 w-2 rounded-full bg-[#22C55E] shrink-0" aria-hidden="true"></span>
+      <span class="truncate">{{ __('On Duty') }} &middot; <span class="font-mono text-[#F3F4F6]">{{ $dutyCountryCode }}</span></span>
+    </div>
+    <x-ui.button type="button" variant="secondary" size="sm" data-bs-toggle="modal" data-bs-target="#hubShiftHandoverModal" class="rounded-full min-h-[44px]">
+      {{ __('Go Off Duty') }}
+    </x-ui.button>
+  </div>
+
 @else
-    <form method="POST" action="{{ route('operator.profile.duty') }}">
-        @csrf
-        <input type="hidden" name="duty_target" value="{{ $profile?->is_on_duty ? 'off' : 'on' }}">
-        <x-ui.button type="submit" variant="secondary" size="sm">{{ $profile?->is_on_duty ? 'Go Off Duty' : 'Go On Duty' }}</x-ui.button>
-    </form>
+  <form method="POST" action="{{ route('operator.profile.duty') }}" class="flex flex-wrap items-center justify-between gap-2.5 rounded-xl bg-[#13161B] border border-white/[0.08] p-3 min-w-0">
+    @csrf
+    <input type="hidden" name="duty_target" value="{{ $profile?->is_on_duty ? 'off' : 'on' }}">
+    <div class="flex items-center gap-2 text-xs font-medium text-[#A1A7B3] min-w-0">
+      <span class="h-2 w-2 rounded-full shrink-0 {{ $profile?->is_on_duty ? 'bg-[#22C55E]' : 'bg-[#7C8494]' }}" aria-hidden="true"></span>
+      <span class="truncate">{{ $profile?->is_on_duty ? __('On Duty') : __('Off Duty') }}</span>
+    </div>
+    <x-ui.button type="submit" :variant="$profile?->is_on_duty ? 'secondary' : 'primary'" size="sm" class="rounded-full min-h-[44px]">
+      {{ $profile?->is_on_duty ? __('Go Off Duty') : __('Go On Duty') }}
+    </x-ui.button>
+  </form>
 @endif

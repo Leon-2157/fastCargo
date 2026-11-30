@@ -35,10 +35,8 @@ class ForgotPasswordController extends Controller
             PasswordResetService::sendResetLink($user, 'customer', $request->ip(), $request->userAgent(), $channel);
         }
 
-        $message = $channel === 'WHATSAPP'
+        return back()->with('status', __($channel === 'WHATSAPP'
             ? 'If your account is eligible and has a WhatsApp number, a reset link will be sent there. If it does not arrive, try Email.'
-            : 'If your account is eligible, a reset link will be sent to your registered email address.';
-
-        return back()->with('status', $message)->withInput($validated);
+            : 'If your account is eligible, a reset link will be sent to your registered email address.'))->withInput($validated);
     }
 }

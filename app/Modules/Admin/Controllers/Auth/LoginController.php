@@ -33,7 +33,7 @@ class LoginController extends Controller
         if (! $guard->attempt([$fieldType => $identifier, 'password' => $credentials['password']], $request->boolean('remember'))) {
             $loginGuard->recordFailedAttempt($key);
 
-            return back()->withErrors(['login' => 'Invalid administrative credentials.'])->onlyInput('login');
+            return back()->withErrors(['login' => __('Invalid administrative credentials.')])->onlyInput('login');
         }
 
         $user = $guard->user();
@@ -42,7 +42,7 @@ class LoginController extends Controller
             $guard->logout();
             $request->session()->regenerateToken();
 
-            return back()->withErrors(['login' => 'Access denied: administrative account is inactive or unauthorized.']);
+            return back()->withErrors(['login' => __('Access denied: administrative account is inactive or unauthorized.')]);
         }
 
         $loginGuard->clearAttempts($key);

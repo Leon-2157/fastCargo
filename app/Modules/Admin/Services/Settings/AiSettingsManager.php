@@ -9,6 +9,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class AiSettingsManager
@@ -110,6 +111,12 @@ class AiSettingsManager
 
     public function switchProvider(string $provider, Request $request): void
     {
+        if (! AiManager::providerIsConfigured($provider)) {
+            throw ValidationException::withMessages([
+                'ai_provider' => __('Save the required credentials and model before switching engines.'),
+            ]);
+        }
+
         $previous = AdmSystemSetting::where('key', 'ai_provider')->value('value');
         AdmSystemSetting::updateOrCreate(['key' => 'ai_provider'], ['value' => $provider, 'type' => 'string', 'description' => 'Active AI provider: custom or rest_llm']);
         AiManager::reset();
@@ -133,27 +140,27 @@ class AiSettingsManager
                     ? $rawKey
                     : AiManager::settingValue('rest_llm_api_key', AiManager::settingValue('gemini_api_key', (string) config('ai.providers.rest_llm.api_key', config('ai.providers.gemini.api_key', ''))));
                 if ($apiKey === '') {
-                    return ['success' => false, 'message' => 'Primary REST LLM API Key is required to perform connection test.'];
+                    return ['success' => false, 'message' => __('Primary REST LLM API Key is required to perform connection test.')];
                 }
                 $baseUrl = rtrim(AiManager::settingValue('rest_llm_base_url', AiManager::settingValue('gemini_base_url', (string) config('ai.providers.rest_llm.base_url', config('ai.providers.gemini.base_url', '')))), '/');
                 if ($baseUrl === '') {
-                    return ['success' => false, 'message' => 'Primary REST LLM base URL is not configured.'];
+                    return ['success' => false, 'message' => __('Primary REST LLM base URL is not configured.')];
                 }
                 $model = trim((string) (($validated['rest_llm_model'] ?? '') ?: ($validated['gemini_model'] ?? '')))
                     ?: AiManager::settingValue('rest_llm_model', AiManager::settingValue('gemini_model', (string) config('ai.providers.rest_llm.model', config('ai.providers.gemini.model', 'default-model'))));
-                $response = Http::timeout(8)->post("{$baseUrl}/models/{$model}:generateContent?key={$apiKey}", [
+                $response = Http::timeout(8)->withHeaders(['x-goog-api-key' => $apiKey])->post("{$baseUrl}/models/{$model}:generateContent", [
                     'contents' => [['parts' => [['text' => 'FastCargo health ping. Reply with only: OK']]]],
                 ]);
 
-                return $this->formatPingResponse($response, 'Primary REST LLM API rejected request', 'Primary REST LLM', $model, $startTime);
+                return $this->formatPingResponse($response, __('Primary REST LLM API rejected request'), 'Gemini API', $model, $startTime, 'candidates.0.content.parts.0.text');
             }
 
             $baseUrl = rtrim(trim((string) ($validated['custom_ai_base_url'] ?? '')) ?: AiManager::settingValue('custom_ai_base_url', (string) config('ai.providers.custom.base_url', '')), '/');
             $apiKey = $this->resolveInputOrSetting($validated['custom_ai_api_key'] ?? '', 'custom_ai_api_key', 'ai.providers.custom.api_key');
             $model = trim((string) ($validated['custom_ai_model'] ?? '')) ?: AiManager::settingValue('custom_ai_model', (string) config('ai.providers.custom.model', 'default-model'));
             $providerName = trim((string) ($validated['custom_ai_provider_name'] ?? '')) ?: AiManager::settingValue('custom_ai_provider_name', (string) config('ai.providers.custom.name', 'Custom AI'));
-            if ($baseUrl === '') {
-                return ['success' => false, 'message' => 'Base URL is required to test Custom AI.'];
+            if ($baseUrl === '' || ($apiKey === '' && app()->isProduction())) {
+                return ['success' => false, 'message' => __('Base URL and credentials must be configured to test Custom AI.')];
             }
             $client = $apiKey !== '' ? Http::timeout(8)->withToken($apiKey) : Http::timeout(8);
             $response = $client->post(AiManager::resolveNetworkUrl($baseUrl).'/chat/completions', [
@@ -162,14 +169,14 @@ class AiSettingsManager
                 'stream' => false,
             ]);
 
-            return $this->formatPingResponse($response, 'Custom AI request rejected', $providerName, $model, $startTime);
+            return $this->formatPingResponse($response, __('Custom AI request rejected'), $providerName, $model, $startTime, 'choices.0.message.content');
         } catch (Throwable $e) {
             Log::warning('AI connection test failed', [
                 'provider' => $provider,
                 'error' => $apiKey !== '' ? str_replace($apiKey, '[REDACTED]', $e->getMessage()) : $e->getMessage(),
             ]);
 
-            return ['success' => false, 'message' => 'Connection test failed. Check the endpoint, API key, and network access, then try again.'];
+            return ['success' => false, 'message' => __('Connection test failed. Check the endpoint, API key, and network access, then try again.')];
         }
     }
 
@@ -182,7 +189,7 @@ class AiSettingsManager
 
         foreach ($registry[$engine] ?? [] as $existing) {
             if (strcasecmp($existing['model'] ?? '', $modelName) === 0) {
-                return ['status' => 422, 'body' => ['success' => false, 'message' => "Model '{$modelName}' is already registered for this engine."]];
+                return ['status' => 422, 'body' => ['success' => false, 'message' => __("Model ':model' is already registered for this engine.", ['model' => $modelName])]];
             }
         }
 
@@ -191,7 +198,7 @@ class AiSettingsManager
         AiManager::saveAiModelsRegistry($registry);
         AuditLogService::record('AI_MODEL_ADDED', 'adm_system_settings', 'ai_models_registry', null, ['engine' => $engine, 'model' => $modelName], $request);
 
-        return ['status' => 200, 'body' => ['success' => true, 'message' => "Model '{$modelName}' added to registry.", 'registry' => $registry, 'model' => $newEntry]];
+        return ['status' => 200, 'body' => ['success' => true, 'message' => __("Model ':model' added to registry.", ['model' => $modelName]), 'registry' => $registry, 'model' => $newEntry]];
     }
 
     /** @return array{status: int, body: array<string, mixed>} */
@@ -203,12 +210,12 @@ class AiSettingsManager
         $models = $registry[$engine] ?? [];
 
         if (count($models) <= 1) {
-            return ['status' => 422, 'body' => ['success' => false, 'message' => 'Cannot delete the last remaining model for this engine.']];
+            return ['status' => 422, 'body' => ['success' => false, 'message' => __('Cannot delete the last remaining model for this engine.')]];
         }
 
         $filtered = array_values(array_filter($models, fn (array $m): bool => ($m['model'] ?? '') !== $modelName));
         if (count($filtered) === count($models)) {
-            return ['status' => 404, 'body' => ['success' => false, 'message' => "Model '{$modelName}' not found in registry."]];
+            return ['status' => 404, 'body' => ['success' => false, 'message' => __("Model ':model' not found in registry.", ['model' => $modelName])]];
         }
 
         $registry[$engine] = $filtered;
@@ -238,7 +245,7 @@ class AiSettingsManager
         AiManager::reset();
         AuditLogService::record('AI_MODEL_DELETED', 'adm_system_settings', 'ai_models_registry', ['engine' => $engine, 'model' => $modelName], ['fallback_model' => $fallback['model']], $request);
 
-        return ['status' => 200, 'body' => ['success' => true, 'message' => "Model '{$modelName}' removed from registry.", 'registry' => $registry, 'fallback_model' => $fallback['model']]];
+        return ['status' => 200, 'body' => ['success' => true, 'message' => __("Model ':model' removed from registry.", ['model' => $modelName]), 'registry' => $registry, 'fallback_model' => $fallback['model']]];
     }
 
     private function resolveInputOrSetting(mixed $rawInput, string $settingKey, string $configPath): string
@@ -249,13 +256,21 @@ class AiSettingsManager
     }
 
     /** @return array<string, mixed> */
-    private function formatPingResponse(Response $response, string $errPrefix, string $label, string $model, float $startTime): array
+    private function formatPingResponse(Response $response, string $errPrefix, string $label, string $model, float $startTime, string $textPath): array
     {
-        if ($response->failed()) {
-            return ['success' => false, 'message' => "{$errPrefix}: ".($response->json('error.message') ?? "HTTP {$response->status()} {$response->reason()}")];
+        if (! $response->successful()) {
+            return ['success' => false, 'message' => "{$errPrefix}: "."HTTP {$response->status()}"];
+        }
+        $answer = $response->json($textPath);
+        if (! is_string($answer) || trim($answer) === '') {
+            return ['success' => false, 'message' => __('The provider returned no model answer.')];
         }
         $latency = round((microtime(true) - $startTime) * 1000);
 
-        return ['success' => true, 'message' => "Verified successfully with {$label} ({$model}). Latency: {$latency}ms.", 'latency_ms' => $latency];
+        return ['success' => true, 'message' => __('Verified successfully with :label (:model). Latency: :latency ms.', [
+            'label' => $label,
+            'model' => $model,
+            'latency' => $latency,
+        ]), 'latency_ms' => $latency];
     }
 }

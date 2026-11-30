@@ -1,15 +1,15 @@
 @extends('layouts.dashboard')
 
-@section('title', 'Invoice ' . $invoice->invoice_number)
+@section('title', __('Invoice') . ' ' . $invoice->invoice_number)
 @section('align-dashboard-content', '1')
 @section('cockpit-viewport', 'lg:h-dvh lg:overflow-hidden')
 
 @section('content')
   <div class="flex min-h-0 flex-1 flex-col gap-3">
     <div class="shrink-0">
-      <x-layout.page-header :title="'Invoice ' . $invoice->invoice_number">
+      <x-layout.page-header :title="__('Invoice') . ' ' . $invoice->invoice_number">
         <x-slot:breadcrumbs>
-          <a href="{{ route('customer.invoices.index') }}" class="inline-flex min-h-[36px] sm:min-h-0 items-center text-cyan-glow hover:underline">
+          <a href="{{ route('customer.invoices.index') }}" class="inline-flex min-h-[36px] sm:min-h-0 items-center text-blue-700 hover:underline">
             {{ __('nav.invoices_pay') }}
           </a>
           <span aria-hidden="true">/</span>
@@ -18,7 +18,7 @@
 
         <x-slot:actions>
           <x-ui.button :href="route('customer.invoices.pdf', $invoice->id)" variant="secondary" size="sm" icon="file">
-            Download PDF
+            {{ __('Download PDF') }}
           </x-ui.button>
         </x-slot:actions>
       </x-layout.page-header>

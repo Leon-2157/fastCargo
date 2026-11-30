@@ -18,7 +18,7 @@ class CustomerTrafficSeries
         $volume = (clone $valid)->where('created_at', '>=', $start)->where('created_at', '<', $end)
             ->selectRaw('DATE(created_at) AS day, COUNT(*) AS volume')->groupBy('day')->pluck('volume', 'day');
         $spend = (clone $paid)->whereRaw('COALESCE(paid_at, updated_at) >= ? AND COALESCE(paid_at, updated_at) < ?', [$start, $end])
-            ->selectRaw('DATE(COALESCE(paid_at, updated_at)) AS day, SUM(total_invoice_amount) AS spend')->groupBy('day')->pluck('spend', 'day');
+            ->selectRaw('DATE(COALESCE(paid_at, updated_at)) AS day, SUM(total_invoice_amount + COALESCE(credit_used_idr, 0)) AS spend')->groupBy('day')->pluck('spend', 'day');
         $rate = $this->fx->rateToIdr($currency);
         $ranges = [];
         foreach (['7d' => [7, 1], '30d' => [30, 5], '6m' => [6, 1]] as $key => [$length, $stride]) {

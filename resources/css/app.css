@@ -6,6 +6,12 @@
 @import './components/customer-dashboard.css' layer(components);
 @import './maps/globe-hud.css' layer(components);
 @import './maps/route-maps.css';
+@import './themes/customer-portal.css';
+@import './themes/customer-components.css';
+@import './themes/operator-portal.css';
+@import './themes/operator-components.css';
+@import './themes/admin-portal.css';
+@import './themes/admin-components.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -14,4 +20,12 @@
 /* Preserved for JS visibility toggles across Blade views and live telemetry HUDs. */
 .d-none {
     display: none !important;
+}
+
+.collapse {
+    visibility: visible;
+}
+
+.collapse:not(.show) {
+    display: none;
 }

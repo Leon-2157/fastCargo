@@ -1,6 +1,6 @@
 @props([
     'icon' => 'radar',
-    'title' => 'No records found',
+    'title' => __('No records found'),
     'description' => null,
 ])
 

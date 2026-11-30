@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"strconv"
+	"strings"
 )
 
 type Config struct {
@@ -16,6 +17,10 @@ type Config struct {
 	DefaultEngineMode  string
 	QRISStaticPayload  string
 	PollIntervalSecond int
+}
+
+func (c *Config) EnvironmentManaged() bool {
+	return strings.EqualFold(c.AppEnv, "production")
 }
 
 func Load() *Config {

@@ -38,7 +38,7 @@ return [
     'on_time' => 'On-Time SLA',
     'no_history' => 'No completed shipments yet',
     'actions' => 'Next action',
-    'all_clear' => 'All clear — no pending actions',
+    'all_clear' => 'All clear - no pending actions',
     'activity' => 'Recent activity',
     'mark_read' => 'Mark all as read',
     'read_error' => 'Could not mark notifications as read. Try again.',
