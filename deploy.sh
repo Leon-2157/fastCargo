@@ -42,7 +42,7 @@ cleanup() {
         printf 'Release %s failed after draining traffic. Previous revision was %s. Use uas/RELEASE.md before reopening ingress.\n' "$revision" "$previous" >&2
     fi
     if [[ -f "$stage/compose.yaml" ]]; then
-        "${stage_compose[@]}" down --rmi local >/dev/null 2>&1 || true
+        "${stage_compose[@]}" down --volumes --rmi local >/dev/null 2>&1 || true
     fi
     rm -rf -- "$stage"
 }

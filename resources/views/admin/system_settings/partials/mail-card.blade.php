@@ -37,7 +37,7 @@
         @csrf
         @method('PUT')
 
-        @unless(app()->isProduction())
+        @unless(\App\Modules\Shared\Services\SettingsMode::locked())
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
             <div class="min-w-0">
                 <label class="fc-label" for="mail_mailer">

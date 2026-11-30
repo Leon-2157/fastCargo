@@ -132,6 +132,8 @@ return [
 
     'internal_secret' => env('APP_INTERNAL_SECRET'),
 
+    'admin_settings_editable' => (bool) env('ADMIN_SETTINGS_EDITABLE', false),
+
     'operator_ip_whitelist_enabled' => (bool) env('OPERATOR_IP_WHITELIST_ENABLED', true),
 
     'cli_payment_helper_enabled' => (bool) env('CLI_PAYMENT_HELPER_ENABLED', false),

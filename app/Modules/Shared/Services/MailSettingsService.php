@@ -14,24 +14,23 @@ class MailSettingsService
      */
     public static function apply(): void
     {
-        if (app()->isProduction()) {
+        if (SettingsMode::locked()) {
             return;
         }
 
         try {
-            $settings = Cache::remember('adm_mail_settings', 3600, function () {
-                return AdmSystemSetting::whereIn('key', [
-                    'mail_mailer',
-                    'mail_host',
-                    'mail_port',
-                    'mail_username',
-                    'mail_password',
-                    'mail_resend_key',
-                    'mail_encryption',
-                    'mail_from_address',
-                    'mail_from_name',
-                ])->pluck('value', 'key')->toArray();
-            });
+            $read = static fn (): array => AdmSystemSetting::values([
+                'mail_mailer',
+                'mail_host',
+                'mail_port',
+                'mail_username',
+                'mail_password',
+                'mail_resend_key',
+                'mail_encryption',
+                'mail_from_address',
+                'mail_from_name',
+            ])->all();
+            $settings = SettingsMode::productionOverrides() ? $read() : Cache::remember('adm_mail_settings', 3600, $read);
 
             if (empty($settings)) {
                 return;
@@ -91,7 +90,7 @@ class MailSettingsService
      */
     public static function getAdminSummary(): array
     {
-        $settings = app()->isProduction() ? collect() : AdmSystemSetting::whereIn('key', [
+        $settings = SettingsMode::locked() ? collect() : AdmSystemSetting::values([
             'mail_mailer',
             'mail_host',
             'mail_port',
@@ -101,7 +100,7 @@ class MailSettingsService
             'mail_encryption',
             'mail_from_address',
             'mail_from_name',
-        ])->pluck('value', 'key');
+        ]);
 
         $password = $settings->get('mail_password', (string) config('mail.mailers.smtp.password', ''));
         $resendKey = $settings->get('mail_resend_key', (string) config('services.resend.key', ''));

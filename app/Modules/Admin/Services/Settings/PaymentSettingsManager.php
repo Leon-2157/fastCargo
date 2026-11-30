@@ -6,6 +6,7 @@ use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Services\EmvcoQrisService;
 use App\Modules\Shared\Services\PayG\PaymentWebhookMatcher;
 use App\Modules\Shared\Services\PayGPaymentGatewayService;
+use App\Modules\Shared\Services\SettingsMode;
 use Illuminate\Validation\ValidationException;
 
 class PaymentSettingsManager
@@ -27,7 +28,7 @@ class PaymentSettingsManager
         $paygSecret = PayGPaymentGatewayService::configuredSharedSecret();
         $metadata = $this->paygService->parseEmvcoMetadata($paygStaticQr);
         $isMerchantConfigured = app(EmvcoQrisService::class)->isPilotMerchantQr($metadata);
-        if (app()->isProduction()) {
+        if (SettingsMode::locked()) {
             $paygStaticQr = '';
         }
         $merchantPreview = $paygStaticQr !== '' ? $metadata : null;
@@ -95,6 +96,10 @@ class PaymentSettingsManager
      */
     public function syncDaemonSettings(array $validated): void
     {
+        if (SettingsMode::productionOverrides()) {
+            return;
+        }
+
         $daemonConfig = [];
         if (isset($validated['payg_active_mode'])) {
             $daemonConfig['active_mode'] = (string) $validated['payg_active_mode'];
