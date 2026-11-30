@@ -62,7 +62,9 @@ if [[ "${FASTCARGO_TUNNEL:-false}" == true ]]; then
     options+=(--tunnel)
     compose+=(--profile tunnel)
 fi
-service_names="$(php "$stage/scripts/release-preflight.php" production "$env_file" "${options[@]}" --services)"
+service_names="$("${stage_compose[@]}" run -T --rm --no-deps --user "$(id -u):$(id -g)" \
+    -v "$env_file:/tmp/fastcargo-release.env:ro" php \
+    php /var/www/html/scripts/release-preflight.php production /tmp/fastcargo-release.env "${options[@]}" --services)"
 mapfile -t selected_services <<< "$service_names"
 services=()
 for service in "${selected_services[@]}"; do
