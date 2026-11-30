@@ -112,7 +112,7 @@ mv "$stage/vendor" vendor
 mv "$stage/public/build" public/build
 # umask 077 keeps backups private, but the www-data containers must read the code.
 chmod -R go+rX -- public/build vendor
-git ls-files -z | xargs -0 -r chmod go+r --
+git ls-files -z -- . ':(exclude)storage/**' | xargs -0 -r chmod go+r --
 git ls-files -z | xargs -0 -r dirname -z | sort -zu | grep -zEv '^storage(/|$)' | xargs -0 -r chmod go+rx --
 
 rm -f bootstrap/cache/{config.php,events.php,packages.php,services.php,routes-v*.php}
