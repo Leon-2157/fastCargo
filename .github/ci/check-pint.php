@@ -1,10 +1,28 @@
 <?php
 
-$lines = [];
-exec('vendor/bin/pint --test --format=json', $lines, $status);
-$report = json_decode(implode("\n", $lines), true);
+$reportPath = tempnam(sys_get_temp_dir(), 'fastcargo-pint-');
+if ($reportPath === false) {
+    fwrite(STDERR, "Unable to create a temporary Pint report.\n");
+    exit(1);
+}
 
-if ($status === 0 && ($report['result'] ?? null) === 'pass') {
+try {
+    $command = 'vendor/bin/pint --test --no-ansi --format=agent --output-format=agent --output-to-file='.escapeshellarg($reportPath);
+    exec($command, $lines, $status);
+    $report = json_decode(file_get_contents($reportPath), true);
+} finally {
+    unlink($reportPath);
+}
+
+if (($report['tool'] ?? null) !== 'pint' || ! empty($report['errors'])) {
+    fwrite(STDERR, "Pint failed to analyze the source or write a valid report (exit $status).\n");
+    foreach ($report['errors'] ?? [] as $error) {
+        fwrite(STDERR, $error['path'].': '.$error['message']."\n");
+    }
+    exit(1);
+}
+
+if ($status === 0 && ($report['result'] ?? null) === 'passed') {
     fwrite(STDOUT, "Pint passed.\n");
     exit(0);
 }
