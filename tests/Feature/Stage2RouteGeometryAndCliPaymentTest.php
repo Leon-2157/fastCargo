@@ -14,8 +14,10 @@ use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\PaymentTransaction;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\User;
+use App\Modules\Shared\Services\AuditLogService;
 use App\Modules\Shared\Services\EmvcoQrisService;
 use App\Modules\Shared\Services\Maps\RouteGeometryService;
+use App\Modules\Shared\Services\PayG\DiscardedQrisCheckouts;
 use App\Modules\Shared\Services\PayGPaymentGatewayService;
 use App\Modules\Shared\Services\RoutingEngineService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -64,7 +66,7 @@ class Stage2RouteGeometryAndCliPaymentTest extends TestCase
 
     public function test_telemetry_durations_strict_manual_handover_and_3_role_detail_levels(): void
     {
-        config(['telemetry.uas_arrivals' => true]);
+        config(['telemetry.simulation_arrivals' => true]);
         Queue::fake();
         $this->assertSame(['AIR' => 800.0, 'TRUCK' => 60.0, 'SEA' => 32.0], config('telemetry.mode_speeds_kmh'));
         $this->assertSame(['TRUCK' => 350.0, 'SEA' => 300.0, 'AIR' => 150.0], config('telemetry.mode_acceleration'));
@@ -130,20 +132,26 @@ class Stage2RouteGeometryAndCliPaymentTest extends TestCase
 
         $this->assertSame(0, Artisan::call('cli:pay1rp '.$tx->transaction_ref));
         $tx->refresh();
-        $this->assertSame('1.00', (string) $tx->payable_override_amount);
+        $amount = (int) $tx->payable_override_amount;
+        $this->assertGreaterThanOrEqual(1, $amount);
+        $this->assertLessThanOrEqual(999, $amount);
         $this->assertSame('4500000.00', (string) $invoice->fresh()->total_invoice_amount);
 
         $qrString = (string) ($tx->raw_gateway_payload['qr_string'] ?? '');
         $meta = app(EmvcoQrisService::class)->parseEmvcoMetadata($qrString);
         $this->assertTrue($meta['valid']);
         $this->assertTrue($meta['crc_valid']);
-        $this->assertSame('1', $meta['amount']);
+        $this->assertSame((string) $amount, $meta['amount']);
 
         $this->actingAs($invoice->user, 'customer')
             ->getJson("http://customer.fastcargo.local/invoices/{$invoice->id}/status")
             ->assertStatus(200)
-            ->assertJsonPath('payable_amount', 1)
+            ->assertJsonPath('payable_amount', $amount)
             ->assertJsonPath('is_paid', false);
+
+        $this->assertSame(0, Artisan::call('cli:pay1rp '.$tx->transaction_ref));
+        $this->assertNotSame($amount, (int) $tx->fresh()->payable_override_amount);
+        $this->assertContains($tx->transaction_ref, app(DiscardedQrisCheckouts::class)->referencesByAmount($amount));
 
         $newer = $tx->replicate()->forceFill([
             'transaction_ref' => 'QRIS-CLI-NEWER',
@@ -198,8 +206,23 @@ class Stage2RouteGeometryAndCliPaymentTest extends TestCase
 
         $legacy->update(['payment_status' => PaymentTransaction::STATUS_PENDING]);
         $this->assertSame(0, Artisan::call('cli:pay1rp '.$legacy->transaction_ref));
-        $this->assertSame('1.00', (string) $legacy->fresh()->payable_override_amount);
+        $this->assertGreaterThanOrEqual(1, (int) $legacy->fresh()->payable_override_amount);
+        $this->assertLessThanOrEqual(999, (int) $legacy->fresh()->payable_override_amount);
         $this->assertNull($active->fresh()->payable_override_amount);
+    }
+
+    public function test_cli_pay1rp_excludes_reserved_amounts_and_fails_when_exhausted(): void
+    {
+        $tx = $this->createQrisCheckout();
+        AuditLogService::record('PAYG_CHECKOUT_DISCARDED', 'PaymentTransaction', 'reserved-test', null, [
+            'transaction_ref' => 'RESERVED-TEST',
+            'amounts' => range(1, 998),
+            'reserved_until' => now()->addHours(24)->timestamp,
+        ], actorType: 'SYSTEM');
+        $this->assertSame(0, Artisan::call('cli:pay1rp '.$tx->transaction_ref));
+        $this->assertSame(999, (int) $tx->fresh()->payable_override_amount);
+        $this->assertSame(1, Artisan::call('cli:pay1rp '.$tx->transaction_ref));
+        $this->assertSame(999, (int) $tx->fresh()->payable_override_amount);
     }
 
     public function test_cli_payment_helpers_reject_pending_qr_after_the_invoice_deadline(): void
