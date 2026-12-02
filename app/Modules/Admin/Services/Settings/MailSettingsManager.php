@@ -5,6 +5,7 @@ namespace App\Modules\Admin\Services\Settings;
 use App\Modules\Shared\AI\AiManager;
 use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Services\MailSettingsService;
+use App\Modules\Shared\Services\SettingsMode;
 use Illuminate\Support\Facades\Cache;
 
 class MailSettingsManager
@@ -52,7 +53,8 @@ class MailSettingsManager
     public function persistValidatedSettings(array $validated, array $secretKeys): array
     {
         $auditChanges = ['before' => [], 'after' => []];
-        $current = AdmSystemSetting::whereIn('key', array_keys($validated))->lockForUpdate()->get()->keyBy('key');
+        $storageKeys = array_map(SettingsMode::storageKey(...), array_keys($validated));
+        $current = AdmSystemSetting::whereIn('key', $storageKeys)->lockForUpdate()->get()->keyBy('key');
 
         foreach ($validated as $key => $value) {
             $stringValue = trim((string) $value);
@@ -61,18 +63,13 @@ class MailSettingsManager
                 continue;
             }
 
-            $previous = $current->get($key)?->value;
+            $existing = $current->get(SettingsMode::storageKey($key));
+            $previous = $existing?->value;
             $type = str_ends_with($key, '_percent') ? 'float' : ($key === 'operator_vpn_whitelist' ? 'json' : 'string');
-            if ($previous === $stringValue && $current->get($key)?->type === $type) {
+            if ($previous === $stringValue && $existing?->type === $type) {
                 continue;
             }
-            AdmSystemSetting::updateOrCreate(
-                ['key' => $key],
-                [
-                    'value' => $stringValue,
-                    'type' => $type,
-                ]
-            );
+            AdmSystemSetting::set($key, $stringValue, $type);
 
             $auditChanges['before'][$key] = $secret && $previous !== null ? '[REDACTED]' : $previous;
             $auditChanges['after'][$key] = $secret ? '[REDACTED]' : $stringValue;
@@ -96,6 +93,9 @@ class MailSettingsManager
         foreach (array_keys($validated) as $key) {
             if (str_starts_with((string) $key, 'mail_')) {
                 MailSettingsService::apply();
+                if (SettingsMode::productionOverrides()) {
+                    Cache::forever('illuminate:queue:restart', now()->getTimestamp());
+                }
                 break;
             }
         }

@@ -8,9 +8,9 @@ class TelemetrySimulation
     {
         $connection = config('database.default');
 
-        return config('telemetry.uas_arrivals') === true
-            && app()->environment('uas', 'testing')
-            && in_array(config("database.connections.{$connection}.database"), ['FastCargo_uas', 'FastCargo_test'], true)
+        return config('telemetry.simulation_arrivals') === true
+            && app()->environment('simulation', 'testing')
+            && in_array(config("database.connections.{$connection}.database"), ['FastCargo_simulation', 'FastCargo_test'], true)
             && in_array(config('queue.default'), ['sync', 'database'], true);
     }
 }

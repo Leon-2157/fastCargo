@@ -11,6 +11,6 @@ Remove an exception when its file or legacy support is cleaned up. Review any pr
 Run from the repo root:
 
 ```sh
-bash scripts/ci-guardrails.sh origin/main HEAD
+bash scripts/ci/ci-guardrails.sh origin/main HEAD
 php .github/ci/check-pint.php
 ```

@@ -3,8 +3,8 @@
 namespace App\Modules\Shared\AI;
 
 use App\Modules\Shared\Models\AdmSystemSetting;
+use App\Modules\Shared\Services\SettingsMode;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\DB;
 use Throwable;
 
 // Runtime AI settings, model registry persistence, container URL resolution, and chat history helpers.
@@ -39,7 +39,7 @@ class AiModelRegistry
     // Prefer database settings over static config to allow runtime changes without restart.
     public static function settingValue(string $key, string $default = ''): string
     {
-        if (app()->isProduction() && in_array($key, [
+        if (SettingsMode::locked() && in_array($key, [
             'custom_ai_api_key', 'custom_ai_base_url', 'rest_llm_api_key', 'rest_llm_base_url',
             'gemini_api_key', 'gemini_base_url',
         ], true)) {
@@ -167,31 +167,28 @@ class AiModelRegistry
     public static function runtimeSettings(): array
     {
         try {
-            return Cache::remember('ai_runtime_settings', 60, function (): array {
-                return DB::table('adm_system_settings')
-                    ->whereIn('key', [
-                        'ai_provider',
-                        'wa_ai_provider',
-                        'mail_ai_provider',
-                        'custom_ai_provider_name',
-                        'custom_ai_base_url',
-                        'custom_ai_api_key',
-                        'custom_ai_model',
-                        'custom_ai_max_completion_tokens',
-                        'custom_ai_max_output_tokens',
-                        'custom_ai_max_tokens',
-                        'rest_llm_provider_name',
-                        'rest_llm_base_url',
-                        'rest_llm_api_key',
-                        'rest_llm_model',
-                        'gemini_provider_name',
-                        'gemini_base_url',
-                        'gemini_api_key',
-                        'gemini_model',
-                    ])
-                    ->pluck('value', 'key')
-                    ->all();
-            });
+            $read = static fn (): array => AdmSystemSetting::values([
+                'ai_provider',
+                'wa_ai_provider',
+                'mail_ai_provider',
+                'custom_ai_provider_name',
+                'custom_ai_base_url',
+                'custom_ai_api_key',
+                'custom_ai_model',
+                'custom_ai_max_completion_tokens',
+                'custom_ai_max_output_tokens',
+                'custom_ai_max_tokens',
+                'rest_llm_provider_name',
+                'rest_llm_base_url',
+                'rest_llm_api_key',
+                'rest_llm_model',
+                'gemini_provider_name',
+                'gemini_base_url',
+                'gemini_api_key',
+                'gemini_model',
+            ])->all();
+
+            return SettingsMode::productionOverrides() ? $read() : Cache::remember('ai_runtime_settings', 60, $read);
         } catch (Throwable) {
             return [];
         }

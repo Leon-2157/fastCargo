@@ -64,7 +64,7 @@ class PayGPaymentGatewayService
             return '';
         }
 
-        if (app()->isProduction()) {
+        if (SettingsMode::locked()) {
             return (string) config('payg.static_qris', '');
         }
 
@@ -79,7 +79,7 @@ class PayGPaymentGatewayService
         }
 
         $secret = trim((string) config('payg.secret', ''));
-        if (app()->isProduction()) {
+        if (SettingsMode::locked()) {
             return $secret;
         }
 

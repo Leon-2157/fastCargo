@@ -64,7 +64,7 @@ class Stage2RouteGeometryAndCliPaymentTest extends TestCase
 
     public function test_telemetry_durations_strict_manual_handover_and_3_role_detail_levels(): void
     {
-        config(['telemetry.uas_arrivals' => true]);
+        config(['telemetry.simulation_arrivals' => true]);
         Queue::fake();
         $this->assertSame(['AIR' => 800.0, 'TRUCK' => 60.0, 'SEA' => 32.0], config('telemetry.mode_speeds_kmh'));
         $this->assertSame(['TRUCK' => 350.0, 'SEA' => 300.0, 'AIR' => 150.0], config('telemetry.mode_acceleration'));

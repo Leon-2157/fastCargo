@@ -5,6 +5,7 @@ namespace App\Modules\Admin\Services\Settings;
 use App\Modules\Shared\AI\AiManager;
 use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Services\AuditLogService;
+use App\Modules\Shared\Services\SettingsMode;
 use Illuminate\Http\Client\Response;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -117,8 +118,8 @@ class AiSettingsManager
             ]);
         }
 
-        $previous = AdmSystemSetting::where('key', 'ai_provider')->value('value');
-        AdmSystemSetting::updateOrCreate(['key' => 'ai_provider'], ['value' => $provider, 'type' => 'string', 'description' => 'Active AI provider: custom or rest_llm']);
+        $previous = AdmSystemSetting::get('ai_provider');
+        AdmSystemSetting::set('ai_provider', $provider, description: 'Active AI provider: custom or rest_llm');
         AiManager::reset();
         AuditLogService::record('AI_PROVIDER_SWITCHED', 'adm_system_settings', 'ai_provider', ['ai_provider' => $previous], ['ai_provider' => $provider], $request);
     }
@@ -159,7 +160,7 @@ class AiSettingsManager
             $apiKey = $this->resolveInputOrSetting($validated['custom_ai_api_key'] ?? '', 'custom_ai_api_key', 'ai.providers.custom.api_key');
             $model = trim((string) ($validated['custom_ai_model'] ?? '')) ?: AiManager::settingValue('custom_ai_model', (string) config('ai.providers.custom.model', 'default-model'));
             $providerName = trim((string) ($validated['custom_ai_provider_name'] ?? '')) ?: AiManager::settingValue('custom_ai_provider_name', (string) config('ai.providers.custom.name', 'Custom AI'));
-            if ($baseUrl === '' || ($apiKey === '' && app()->isProduction())) {
+            if ($baseUrl === '' || ($apiKey === '' && SettingsMode::locked())) {
                 return ['success' => false, 'message' => __('Base URL and credentials must be configured to test Custom AI.')];
             }
             $client = $apiKey !== '' ? Http::timeout(8)->withToken($apiKey) : Http::timeout(8);

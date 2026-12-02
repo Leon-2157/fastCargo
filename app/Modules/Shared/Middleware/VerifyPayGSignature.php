@@ -3,6 +3,7 @@
 namespace App\Modules\Shared\Middleware;
 
 use App\Modules\Shared\Services\PayGPaymentGatewayService;
+use App\Modules\Shared\Services\SettingsMode;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -32,6 +33,10 @@ class VerifyPayGSignature
         $providedPaygSecret = trim((string) $request->header('X-PayG-Secret', ''));
         if ($sharedSecret !== '' && $providedPaygSecret !== '' && hash_equals($sharedSecret, $providedPaygSecret)) {
             return $this->replay->handle($request, $next, 'payg');
+        }
+
+        if (SettingsMode::productionOverrides()) {
+            $sharedSecret = trim((string) config('payg.secret', ''));
         }
 
         $signatureV2 = (string) $request->header('X-PayG-Signature-V2', '');
