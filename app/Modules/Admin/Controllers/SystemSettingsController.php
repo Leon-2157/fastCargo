@@ -9,6 +9,7 @@ use App\Modules\Shared\AI\AiQuotaGuard;
 use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Services\AuditLogService;
 use App\Modules\Shared\Services\Escrow\EscrowPolicy;
+use App\Modules\Shared\Services\SettingsMode;
 use App\Modules\Shared\WhatsApp\WaGatewayClient;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -35,7 +36,16 @@ class SystemSettingsController extends Controller
         private readonly AiSettingsManager $aiSettings,
         private readonly PaymentSettingsManager $paymentSettings,
         private readonly MailSettingsManager $mailSettings,
-    ) {}
+    ) {
+        $this->middleware(function (Request $request, \Closure $next) {
+            if (SettingsMode::productionOverrides()) {
+                $admin = $request->user('admin');
+                abort_unless($admin?->isActive() && $admin->admin_role === 'SUPER_ADMIN', 403);
+            }
+
+            return $next($request);
+        });
+    }
 
     public function index(AiQuotaGuard $quota): View
     {
@@ -76,7 +86,7 @@ class SystemSettingsController extends Controller
 
     public function update(Request $request): RedirectResponse|JsonResponse
     {
-        if (app()->isProduction()) {
+        if (SettingsMode::locked()) {
             $managed = array_merge(self::SECRET_KEYS, self::ENVIRONMENT_SETTINGS);
             abort_if(array_intersect(array_keys($request->all()), $managed) !== [], 403, __('Configure integrations through the server environment.'));
         }
@@ -120,6 +130,11 @@ class SystemSettingsController extends Controller
             'payg_secret' => ['nullable', 'string', 'max:255'],
         ]);
 
+        $paygSecret = trim((string) ($validated['payg_secret'] ?? ''));
+        if (SettingsMode::productionOverrides() && $paygSecret !== '' && ! str_starts_with($paygSecret, '••••') && strlen($paygSecret) < 32) {
+            throw ValidationException::withMessages(['payg_secret' => __('The PayG secret must contain at least 32 bytes.')]);
+        }
+
         if (array_key_exists('operator_vpn_whitelist', $validated)) {
             $normalizedWhitelist = $this->mailSettings->normalizeVpnWhitelist($validated['operator_vpn_whitelist'] ?? '[]');
             if ($normalizedWhitelist === null) {
@@ -151,7 +166,7 @@ class SystemSettingsController extends Controller
 
     public function revealPaymentSecret(Request $request): JsonResponse
     {
-        abort_if(app()->isProduction(), 403);
+        abort_if(SettingsMode::locked(), 403);
 
         $request->validate(['password' => ['required', 'string', 'current_password:admin']], [
             'password.current_password' => __('The admin password is incorrect.'),
@@ -179,7 +194,7 @@ class SystemSettingsController extends Controller
 
     public function switchAiProvider(Request $request): RedirectResponse
     {
-        abort_if(app()->isProduction(), 403);
+        abort_if(SettingsMode::locked(), 403);
 
         $validated = $request->validate(['ai_provider' => ['required', 'in:custom,rest_llm,gemini']]);
         $this->aiSettings->switchProvider($validated['ai_provider'], $request);
@@ -189,7 +204,7 @@ class SystemSettingsController extends Controller
 
     public function testAiConnection(Request $request): JsonResponse|RedirectResponse
     {
-        if (app()->isProduction()) {
+        if (SettingsMode::locked()) {
             $validated = $request->validate(['provider' => ['required', 'in:rest_llm,gemini,custom']]);
             $result = $this->aiSettings->testConnection($validated);
 

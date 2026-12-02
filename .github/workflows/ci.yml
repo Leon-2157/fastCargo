@@ -3,6 +3,7 @@ name: FastCargo Quality Gate
 on:
   push:
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -52,7 +53,6 @@ jobs:
       - name: Prepare isolated test environment
         run: |
           echo "127.0.0.1 mysql" | sudo tee -a /etc/hosts
-          php -r 'echo "APP_KEY=base64:".base64_encode(random_bytes(32)).PHP_EOL;' >> "$GITHUB_ENV"
           composer install --no-interaction --prefer-dist --no-progress
       - name: Run repository guardrails
         env:
@@ -62,7 +62,7 @@ jobs:
           if ! git cat-file -e "$DIFF_BASE^{commit}" 2>/dev/null; then
             DIFF_BASE="$(git merge-base HEAD "origin/$DEFAULT_BRANCH")"
           fi
-          ./scripts/ci-guardrails.sh "$DIFF_BASE"
+          ./scripts/ci/ci-guardrails.sh "$DIFF_BASE"
       - name: Check for retired authentication code
         run: |
           if grep -rnE 'Google2FA|EnsureTwoFactorVerified|TwoFactorController|two_factor_secret|user_active_sessions|dev_reset_url' app/ bootstrap/ routes/ resources/ tests/; then
@@ -70,11 +70,12 @@ jobs:
           else
             test "$?" -eq 1
           fi
-      - name: Build Vite and check JavaScript syntax
+      - name: Build Vite and verify JavaScript
         run: |
           npm ci
           npm run build
-          node scripts/verify-vite-build.mjs
+          node scripts/ci/verify-vite-build.mjs
+          node --test tests/Unit/*.mjs
           git ls-files -z -- resources/js public/assets/dashboard/js |
             while IFS= read -r -d '' path; do
               if [[ "$path" == *.js ]]; then node --check "$path"; fi

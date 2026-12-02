@@ -5,6 +5,7 @@ namespace App\Modules\Shared\AI;
 use App\Modules\Shared\AI\Contracts\AiProviderInterface;
 use App\Modules\Shared\AI\Providers\NativeRestLlmProvider;
 use App\Modules\Shared\AI\Providers\OpenAiCompatibleProvider;
+use App\Modules\Shared\Services\SettingsMode;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -138,7 +139,7 @@ class AiManager
     public static function activeProviderKey(): string
     {
         $default = (string) config('ai.default', 'custom');
-        $key = strtolower(trim(app()->isProduction() ? $default : static::settingValue('ai_provider', $default)));
+        $key = strtolower(trim(SettingsMode::locked() ? $default : static::settingValue('ai_provider', $default)));
 
         if (in_array($key, ['rest_llm', 'native_rest_llm', 'gemini', 'google_gemini_api'], true)) {
             return 'rest_llm';

@@ -3,12 +3,12 @@
 use App\Modules\Shared\Services\EmvcoQrisService;
 use Dotenv\Dotenv;
 
-require dirname(__DIR__).'/vendor/autoload.php';
+require dirname(__DIR__, 2).'/vendor/autoload.php';
 
 $mode = $argv[1] ?? '';
 $path = $argv[2] ?? '';
-if (! in_array($mode, ['production', 'uas'], true) || ! is_readable($path)) {
-    fwrite(STDERR, "Usage: php scripts/release-preflight.php production|uas ENV_FILE [--tunnel] [--services]\n");
+if (! in_array($mode, ['production', 'simulation'], true) || ! is_readable($path)) {
+    fwrite(STDERR, "Usage: php scripts/release/release-preflight.php production|simulation ENV_FILE [--tunnel] [--services]\n");
     exit(2);
 }
 
@@ -39,20 +39,20 @@ foreach (['DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD', 'DB_ROOT_PASSWORD'] as $n
     $check($value($name) !== '', "$name is required.");
 }
 
-if ($mode === 'uas') {
-    $check($value('DB_DATABASE') === 'FastCargo_uas', 'DB_DATABASE must be FastCargo_uas.');
-    $check(in_array($value('QUEUE_CONNECTION'), ['sync', 'database'], true), 'QUEUE_CONNECTION must use sync or the isolated UAS database.');
-    $check(in_array($value('MAIL_MAILER', 'log'), ['log', 'array'], true), 'UAS mail must use log or array.');
+if ($mode === 'simulation') {
+    $check($value('DB_DATABASE') === 'FastCargo_simulation', 'DB_DATABASE must be FastCargo_simulation.');
+    $check(in_array($value('QUEUE_CONNECTION'), ['sync', 'database'], true), 'QUEUE_CONNECTION must use sync or the isolated simulation database.');
+    $check(in_array($value('MAIL_MAILER', 'log'), ['log', 'array'], true), 'Simulation mail must use log or array.');
     foreach (['WAG_ENABLED', 'PAYG_ENABLED', 'AI_ENABLED', 'CLI_PAYMENT_HELPER_ENABLED'] as $name) {
-        $check(in_array(strtolower($value($name)), ['false', '(false)', '0'], true), "$name must be explicitly disabled in the isolated UAS profile.");
+        $check(in_array(strtolower($value($name)), ['false', '(false)', '0'], true), "$name must be explicitly disabled in the isolated simulation profile.");
     }
-    $check(! in_array('--tunnel', $argv, true), 'The isolated UAS profile cannot start a tunnel.');
+    $check(! in_array('--tunnel', $argv, true), 'The isolated simulation profile cannot start a tunnel.');
 } else {
-    $check(! in_array($value('DB_DATABASE'), ['FastCargo_test', 'FastCargo_uas'], true), 'DB_DATABASE cannot point at a test or UAS database.');
+    $check(! in_array($value('DB_DATABASE'), ['FastCargo_test', 'FastCargo_simulation', 'FastCargo_uas'], true), 'DB_DATABASE cannot point at a test or simulation database.');
     $check(in_array(strtolower($value('APP_DEBUG', 'false')), ['false', '(false)', '0'], true), 'APP_DEBUG must be false.');
     $check($enabled('SESSION_SECURE_COOKIE'), 'SESSION_SECURE_COOKIE must be true.');
     $check(in_array(strtolower($value('SESSION_DOMAIN')), ['', 'null', '(null)'], true), 'SESSION_DOMAIN must be null for host-only cookies.');
-    $check(! $enabled('TELEMETRY_UAS_ARRIVALS') && ! $enabled('CLI_PAYMENT_HELPER_ENABLED'), 'Disable UAS arrivals and CLI payment helpers in production.');
+    $check(! $enabled('TELEMETRY_SIMULATION_ARRIVALS') && ! $enabled('CLI_PAYMENT_HELPER_ENABLED'), 'Disable simulation arrivals and CLI payment helpers in production.');
     foreach (['APP_URL', 'CUSTOMER_URL', 'OPERATOR_URL', 'ADMIN_URL'] as $name) {
         $check($url($name, ['https']), "$name must be HTTPS.");
     }
@@ -60,11 +60,12 @@ if ($mode === 'uas') {
         $check(strlen($value($name)) >= 16, "$name must contain at least 16 bytes.");
     }
     $check($value('QUEUE_CONNECTION') === 'redis', 'QUEUE_CONNECTION must be redis for the production workers.');
+    $secret = $value('PUSHER_APP_SECRET');
+    $check(strlen($secret) >= 16 && $secret !== 'fastcargo-secret', 'Set a private PUSHER_APP_SECRET of at least 16 bytes for Soketi.');
     if ($value('BROADCAST_CONNECTION', 'null') === 'pusher') {
         foreach (['PUSHER_APP_ID', 'PUSHER_APP_KEY', 'PUSHER_HOST'] as $name) {
             $check($value($name) !== '', "$name is required for Pusher broadcasting.");
         }
-        $check(strlen($value('PUSHER_APP_SECRET')) >= 16, 'PUSHER_APP_SECRET must contain at least 16 bytes.');
     }
 
     $mailer = $value('MAIL_MAILER', 'log');

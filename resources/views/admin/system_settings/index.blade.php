@@ -104,7 +104,7 @@
             class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start min-w-0{{ $initialTab !== 'ai' ? ' hidden' : '' }}"
         >
             <div class="xl:col-span-7 min-w-0">
-                @production
+                @if (\App\Modules\Shared\Services\SettingsMode::locked())
                     <x-ui.card :title="__('AI provider status')" padding="p-5">
                         <p>{{ __('Active engine') }} · {{ $aiConfig['active_label'] }}</p>
                         <form method="POST" action="{{ route('admin.settings.ai.test', [], false) }}" class="mt-3 flex flex-wrap gap-2">
@@ -119,7 +119,7 @@
                     </x-ui.card>
                 @else
                     @include('admin.system_settings.partials.llm-card')
-                @endproduction
+                @endif
             </div>
             <div class="xl:col-span-5 min-w-0">
                 @include('admin.system_settings.partials.ai-quota')
@@ -143,7 +143,7 @@
             data-settings-panel="payment"
             class="min-w-0{{ $initialTab !== 'payment' ? ' hidden' : '' }}"
         >
-            @production
+            @if (\App\Modules\Shared\Services\SettingsMode::locked())
                 <x-ui.card :title="__('Payment gateway status')" padding="p-5">
                     <dl class="space-y-2">
                         <div><dt>{{ __('Gateway process') }}</dt><dd>{{ ($paygConfig['status']['reachable'] ?? false) ? __('Reachable') : __('Unavailable') }}</dd></div>
@@ -153,7 +153,7 @@
                 </x-ui.card>
             @else
                 @include('admin.system_settings.partials.payment-card')
-            @endproduction
+            @endif
         </div>
 
         <div
@@ -177,7 +177,7 @@
         </div>
     </div>
 
-    @unless(app()->isProduction())
+    @unless(\App\Modules\Shared\Services\SettingsMode::locked())
         @include('admin.system_settings.partials.modals')
     @endunless
 @endsection
@@ -194,7 +194,7 @@
             qrPreviewUrl: @json(route('admin.settings.payment.qr-preview', [], false)),
             revealSecretUrl: @json(route('admin.settings.payment.reveal-secret', [], false)),
             webhookTestUrl: @json(route('admin.settings.payment.webhook-test', [], false)),
-            @unless(app()->isProduction())
+            @unless(\App\Modules\Shared\Services\SettingsMode::locked())
             mailPreset: {
                 host: @json((string) config('mail.mailers.smtp.host', '')),
                 port: @json((string) config('mail.mailers.smtp.port', '587')),

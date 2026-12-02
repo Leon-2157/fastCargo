@@ -154,7 +154,7 @@ func loadConfig() *Config {
 
 	c := &Config{
 		Port:          getIntEnv("PORT", 3000),
-		AppName:       getStringEnv("APP_NAME", "RideOn Indonesia"),
+		AppName:       getStringEnv("APP_NAME", "FastCargo Logistics"),
 		AppEnv:        getStringEnv("APP_ENV", "production"),
 		GatewaySecret: getStringEnv("GATEWAY_SECRET", ""),
 

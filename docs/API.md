@@ -1,8 +1,16 @@
-# FastCargo API and demo
+# REST API
 
-Import the Postman collection and select a private local environment. Define `base_url` without a trailing slash. Set `customer_login`, `other_login`, `operator_login`, and `admin_login` with the corresponding `*_password` values for synthetic local accounts. Customer accounts must have verified email. Use an Indonesian Country Operator for the Jakarta route. Seeded account identifiers are available from the local user and country-operator seeders. Create Customer B through the local Customer registration page and confirm the email through the configured development mailer. For the collection registration example set a fresh `registration_email` and `registration_password`. Use unique uppercase `carrier_code` and `location_code` values for each run. Keep generated bearer tokens in that environment.
+Base path: `/api` on the application host. Send `Accept: application/json`. For protected requests send `Authorization: Bearer <token>`. Keep tokens and accounts in a private client environment. [Import the Postman collection](../postman/FastCargo.postman_collection.json).
 
-Run Authentication, Master data, and Book before settlement in order. The Customer can open `/bookings/{shipment_id}` in the Customer portal. Use the isolated [UAS settlement fixture](DEMO.md#prepare-the-synthetic-settlement) for the rehearsal. In a separate local QRIS sandbox with the helper explicitly enabled, `php artisan cli:pay-success <reference>` can settle an eligible synthetic reference. Then run After settlement, ETA correction, Cancellation, and Logout. Set `corrected_eta` to a future ISO 8601 timestamp with seconds and an explicit offset. Customer B receives a 404 for Customer A's shipment. Customer A can open `/tracking/{shipment_id}` to see the milestone.
+## Representative requests
+
+1. Authenticate with `POST /api/login` and a JSON object such as `{"portal":"customer","login":"shipper@example.test","password":"<account-password>"}`. A successful response includes `data.token`. Revoke the current token with `POST /api/logout`.
+2. Read a filtered page using `GET /api/shipments?status=IN_TRANSIT&page=1&per_page=20`. Retrieve a specific shipment with `GET /api/shipments/{id}`. A representative detail fragment is `{"data":{"carrier_name":null,"original_eta_at":null,"current_eta_at":null}}`. Missing estimates remain unknown.
+3. Request another customer's shipment using a customer token. Expect HTTP 404. A request to the protected list without a bearer token returns HTTP 401. Use the collection's ownership and permission cases to exercise denial paths.
+
+## Exercising the collection
+
+Use an isolated development database and verified synthetic accounts. Define `base_url` without a trailing slash. Set private customer, second-customer, scoped operator and admin login variables in Postman. Choose unique carrier and location codes. Run Authentication, Master data and Book before settlement first. Supply an eligible paid fixture before running operations that require settlement. Provide the fixture IDs requested by each folder and finish with Logout.
 
 ## Endpoints
 
@@ -49,7 +57,7 @@ Shipment creation accepts optional `pickup_instructions` (500 characters). The p
 
 For a shipment awaiting its first schedule, the portal displays “Schedule not available.” Allocation, schedule edits and removal are recorded with before and after times and the source manifest in the immutable audit trail. Sealing an older manifest also captures the available plan on its linked leg if it has yet to depart.
 
-### Schedule demo
+### Schedule example
 
 Use a paid synthetic inter-hub booking and run the **Shipment schedule** requests individually in Postman. Open the Customer tracking page after each Operator action to compare it with the API. Keep the manifest open through the revision, then confirm pickup, finish the required handovers and seal it before recording departure.
 
@@ -60,7 +68,7 @@ Use a paid synthetic inter-hub booking and run the **Shipment schedule** request
 | Revise the manifest schedule | `2026-12-02T03:00:00Z` | `2026-12-03T03:00:00Z` | null |
 | Record manifest departure | `2026-12-02T03:00:00Z` | `2026-12-03T03:00:00Z` | `2026-12-03T03:25:00Z` |
 
-To demonstrate delay, choose a revised plan that moves estimated delivery past the original date. Inspect the last-mile ETA and a saved historical pin in Customer tracking. Compare `GET /api/shipments?delayed=1` and the Admin shipment KPIs before and after. File a port congestion incident for the booking and advance it through investigation and resolution. The local example uses 6 and 24 hours as severity boundaries.
+To exercise the delay filter, choose a revised plan that moves estimated delivery past the original date. Inspect the last-mile ETA and a saved historical pin in Customer tracking. Compare `GET /api/shipments?delayed=1` and the Admin shipment KPIs before and after. File a port congestion incident for the booking and advance it through investigation and resolution. See [shipment rules](SHIPMENT-LIFECYCLE.md#arrival-estimate-and-delay) for severity boundaries.
 
 ## Arrival estimate and ETA review
 
@@ -117,9 +125,9 @@ Hub checkpoints and ePOD handovers can provide historical positions. GPS samples
 
 When Finance records an external refund transfer in the Admin portal, shipment tracking may contain one `refund_transfer_recorded` event with `source: administrative` and `actor_role: finance`. The event time is the recorded transfer time. It carries no coordinates, hub, bank reference or transfer amount. Approval is separately listed as `refund_approved` or `demurrage_approved`. Finance disbursement remains an authenticated portal action.
 
-### Timeline demo
+### Timeline example
 
-Run **Tracking timeline** after authentication and settlement on a synthetic booking. It records the newer occurrence first and an earlier location-free occurrence second. The folder compares Customer, scoped Operator and Admin responses, checks Customer B receives 404, and reads a separate legacy shipment. Set `legacy_shipment_id` to a pre-T02 fixture visible to the demo Customer. The legacy request includes a saved example where the occurrence is missing and the recording time is available. Use a unique synthetic shipment for each run.
+Run **Tracking timeline** after authentication and settlement on a synthetic booking. It records the newer occurrence first and an earlier location-free occurrence second. The folder compares Customer, scoped Operator and Admin responses, checks Customer B receives 404, and reads a separate legacy shipment. Set `legacy_shipment_id` to a historical fixture visible to the test customer. The legacy request includes a saved example where the occurrence is missing and the recording time is available. Use a unique synthetic shipment for each run.
 
 ## Internal PayG callback verification
 

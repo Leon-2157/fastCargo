@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Example cron entry: 30 2 * * * cd /path/to/FastCargo && ./scripts/backup-db.sh
+# Example cron entry: 30 2 * * * cd /path/to/FastCargo && ./scripts/release/backup-db.sh
 set -euo pipefail
 umask 077
 
-project_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+project_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)"
 backup_dir="${FASTCARGO_BACKUP_DIR:-$project_dir/storage/backups}"
 container="${FASTCARGO_MYSQL_CONTAINER:-fastcargo_mysql_1}"
 engine="${FASTCARGO_CONTAINER_ENGINE:-podman}"

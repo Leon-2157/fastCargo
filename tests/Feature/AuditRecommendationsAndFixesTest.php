@@ -390,7 +390,7 @@ class AuditRecommendationsAndFixesTest extends TestCase
         $finance = $this->financeUser();
         $transferUrl = "http://admin.fastcargo.local/finance/refunds/{$escrow->id}/disburse";
         $transfer = [
-            'refund_transfer_reference' => 'BANK-UAS-01',
+            'refund_transfer_reference' => 'BANK-TEST-01',
             'refund_transfer_amount' => '5000000.00',
             'refund_transferred_at' => now()->toIso8601String(),
         ];
@@ -413,7 +413,7 @@ class AuditRecommendationsAndFixesTest extends TestCase
         $escrow->refresh();
         $invoice->refresh();
         $this->assertSame('recorded', $escrow->refundDisbursementState());
-        $this->assertSame('BANK-UAS-01', $escrow->refund_transfer_reference);
+        $this->assertSame('BANK-TEST-01', $escrow->refund_transfer_reference);
         $this->assertSame($finance->id, $escrow->refund_transfer_recorded_by);
         $this->assertSame('5000000.00', $invoice->refunded_amount);
         $this->assertSame($transfer['refund_transferred_at'], $invoice->refunded_at->toIso8601String());
@@ -427,7 +427,7 @@ class AuditRecommendationsAndFixesTest extends TestCase
             && str_contains($job->message, 'Transfer Recorded by Finance'));
 
         $this->actingAs($customer, 'customer')->get("http://customer.fastcargo.local/invoices/{$invoice->id}")
-            ->assertOk()->assertSee('Transfer recorded by Finance')->assertSee('BANK-UAS-01');
+            ->assertOk()->assertSee('Transfer recorded by Finance')->assertSee('BANK-TEST-01');
         $token = $customer->createToken('refund-provenance')->plainTextToken;
         Auth::forgetGuards();
         $this->getJson("/api/shipments/{$booking->id}/tracking", ['Authorization' => 'Bearer '.$token])
@@ -558,7 +558,7 @@ class AuditRecommendationsAndFixesTest extends TestCase
 
         $this->flushSession()->actingAs($this->financeUser(), 'admin')
             ->post("http://admin.fastcargo.local/finance/refunds/{$escrow->id}/disburse", [
-                'refund_transfer_reference' => 'BANK-UAS-PARTIAL',
+                'refund_transfer_reference' => 'BANK-TEST-PARTIAL',
                 'refund_transfer_amount' => '3000000.00',
                 'refund_transferred_at' => now()->toIso8601String(),
             ])->assertSessionHasNoErrors();
@@ -612,7 +612,7 @@ class AuditRecommendationsAndFixesTest extends TestCase
         $this->assertFalse(AdmEscrowLedger::verifiedRefunds()->whereKey($ledger->id)->exists());
         $this->flushSession()->actingAs($this->financeUser(), 'admin')
             ->postJson("http://admin.fastcargo.local/finance/refunds/{$ledger->id}/disburse", [
-                'refund_transfer_reference' => 'BANK-UAS-LEGACY', 'refund_transfer_amount' => '125000.00',
+                'refund_transfer_reference' => 'BANK-TEST-LEGACY', 'refund_transfer_amount' => '125000.00',
                 'refund_transferred_at' => now()->toIso8601String(),
             ])->assertUnprocessable()->assertJsonValidationErrors('refund_transfer_reference');
         $this->get('http://admin.fastcargo.local/finance?tab=escrow&refund_history=1')
@@ -622,7 +622,7 @@ class AuditRecommendationsAndFixesTest extends TestCase
     private function financeUser(): User
     {
         $user = User::create([
-            'name' => 'Finance UAS', 'email' => 'finance-'.Str::random(10).'@example.test',
+            'name' => 'Finance Operations', 'email' => 'finance-'.Str::random(10).'@example.test',
             'password' => Hash::make('password'), 'user_type' => 'ADMIN_USER', 'status' => 'ACTIVE',
         ]);
         $user->assignRole(Role::findByName('finance_admin', 'admin'));

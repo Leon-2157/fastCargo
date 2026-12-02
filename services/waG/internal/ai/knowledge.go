@@ -50,27 +50,7 @@ func (kb *KnowledgeBase) load() {
 		return
 	}
 	// Create a default file only when the configured file is absent.
-	defaultTemplate := `# Basis Pengetahuan & Panduan Asisten AI
-
-Selamat datang di asisten resmi WhatsApp!
-Gunakan file ini untuk mendefinisikan informasi bisnis Anda agar AI dapat menjawab pelanggan dengan akurat.
-
-## Informasi Umum
-- Nama Layanan: Layanan Resmi WhatsApp
-- Jam Operasional: Setiap hari, 08.00 - 21.00 WIB
-- Respon Cepat: Layanan customer service otomatis aktif 24 jam.
-
-## Layanan Utama
-1. Verifikasi akun & pengiriman kode OTP otomatis.
-2. Informasi produk, pemesanan, dan pertanyaan umum.
-3. Bantuan langsung dengan Admin CS manusia jika diperlukan.
-
-## Kebijakan & FAQ
-- Q: Berapa lama kode OTP berlaku?
-  A: Kode OTP berlaku selama 5 menit sejak dikirim.
-- Q: Apakah saya bisa berbicara langsung dengan staf manusia?
-  A: Ya, ketik "hubungi admin" atau tunggu sebentar, admin kami akan segera merespons chat Anda.
-`
+	defaultTemplate := "# FastCargo\n\nGunakan portal publik untuk melacak nomor resi. Pelanggan dapat melihat rincian pesanan melalui portal Customer.\n"
 	if seedPath := os.Getenv("AI_KNOWLEDGE_BASE_SEED"); seedPath != "" {
 		if seed, seedErr := os.ReadFile(seedPath); seedErr == nil && len(seed) <= maxKnowledgeBytes && utf8.Valid(seed) {
 			defaultTemplate = string(seed)
