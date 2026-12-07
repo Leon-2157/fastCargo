@@ -91,11 +91,31 @@ export class Collapse {
     }
 }
 
+const desktopSidebar = typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)') : null;
+
 function syncSidebarBackdrop(sidebar) {
+    const open = sidebar.classList.contains('toggled');
+    const mobile = !desktopSidebar.matches;
     const backdrop = document.getElementById('sidebarBackdrop');
-    if (!backdrop || !sidebar) return;
-    const showBackdrop = window.innerWidth < 1024 && sidebar.classList.contains('toggled');
-    backdrop.classList.toggle('hidden', !showBackdrop);
+    backdrop?.classList.toggle('hidden', !mobile || !open);
+    sidebar.inert = mobile && !open;
+    const workspace = document.getElementById('content-wrapper');
+    if (workspace) workspace.inert = mobile && open;
+    for (const extra of document.querySelectorAll('body > a[href="#main"], [data-ai-widget-root], #aiChatRoot, [data-ai-launcher]')) {
+        if (!sidebar.contains(extra)) extra.inert = mobile && open;
+    }
+    for (const id of ['sidebarToggle', 'sidebarToggleTop']) {
+        const button = document.getElementById(id);
+        button?.setAttribute('aria-controls', sidebar.id);
+        button?.setAttribute('aria-expanded', String(mobile ? open : !open));
+    }
+}
+
+function closeMobileSidebar(sidebar) {
+    document.body.classList.remove('sidebar-toggled');
+    sidebar.classList.remove('toggled');
+    syncSidebarBackdrop(sidebar);
+    document.getElementById('sidebarToggleTop')?.focus({ preventScroll: true });
 }
 
 function getSidebarStorageKey() {
@@ -127,10 +147,6 @@ function applyDesktopSidebarState(sidebar, collapsed) {
             Collapse.getOrCreateInstance(col, { toggle: false })?.hide();
         });
     }
-    const toggleBtn = document.getElementById('sidebarToggle');
-    if (toggleBtn) {
-        toggleBtn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-    }
     syncSidebarBackdrop(sidebar);
 }
 
@@ -144,11 +160,7 @@ function initSidebarAndScrollLegacyHooks() {
         const backdrop = document.getElementById('sidebarBackdrop');
         if (backdrop && backdrop.dataset.fcBound !== '1') {
             backdrop.dataset.fcBound = '1';
-            backdrop.addEventListener('click', () => {
-                document.body.classList.remove('sidebar-toggled');
-                sidebar.classList.remove('toggled');
-                syncSidebarBackdrop(sidebar);
-            });
+            backdrop.addEventListener('click', () => closeMobileSidebar(sidebar));
         }
 
         document.querySelectorAll('#sidebarToggle, #sidebarToggleTop').forEach((btn) => {
@@ -161,9 +173,11 @@ function initSidebarAndScrollLegacyHooks() {
                 sidebar.classList.toggle('toggled');
                 const isCollapsed = sidebar.classList.contains('toggled');
                 syncSidebarBackdrop(sidebar);
-                if (window.innerWidth >= 1024) {
+                if (!desktopSidebar.matches) {
+                    if (isCollapsed) sidebar.querySelector('#sidebarToggle, a[href]')?.focus();
+                    else document.getElementById('sidebarToggleTop')?.focus();
+                } else {
                     writeSidebarCollapsedPreference(isCollapsed);
-                    btn.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
                     if (isCollapsed) {
                         sidebar.querySelectorAll('.collapse.show').forEach((col) => {
                             Collapse.getOrCreateInstance(col, { toggle: false })?.hide();
@@ -184,7 +198,7 @@ function initSidebarAndScrollLegacyHooks() {
         window.addEventListener('scroll', syncScrollBtn, { passive: true });
         scrollTopBtn.addEventListener('click', (event) => {
             event.preventDefault();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
         });
         syncScrollBtn();
     }
@@ -235,22 +249,24 @@ export function initDropdownCollapse() {
     });
 
     document.addEventListener('keydown', (event) => {
+        if (event.defaultPrevented || event.target.closest('dialog[open]')) return;
+        if (Dropdown.handleKey(event)) return;
         if (event.key === 'Escape') {
-            Dropdown.closeAll();
-            const sidebar = document.querySelector('.sidebar');
-            if (sidebar && window.innerWidth < 1024 && sidebar.classList.contains('toggled')) {
-                document.body.classList.remove('sidebar-toggled');
-                sidebar.classList.remove('toggled');
-                syncSidebarBackdrop(sidebar);
+            if (Dropdown.closeAll()) {
+                event.preventDefault();
+                return;
             }
+            const sidebar = document.querySelector('.sidebar.toggled');
+            if (sidebar && !desktopSidebar.matches) closeMobileSidebar(sidebar);
         }
     });
 
-    window.addEventListener('resize', () => {
+    desktopSidebar.addEventListener('change', () => {
         const sidebar = document.querySelector('.sidebar');
-        if (sidebar) {
-            syncSidebarBackdrop(sidebar);
-        }
+        if (sidebar) applyDesktopSidebarState(sidebar, desktopSidebar.matches && readSidebarCollapsedPreference());
+    });
+    window.addEventListener('resize', () => {
+        Dropdown.closeAll();
         if (window.innerWidth < 768) {
             document.querySelectorAll('.sidebar .collapse.show').forEach((col) => {
                 Collapse.getOrCreateInstance(col, { toggle: false })?.hide();

@@ -103,9 +103,13 @@ export function initBulkLegActions() {
         bar.classList.toggle('hidden', legsPanelHidden || selectedIds.length === 0);
 
         if (hiddenInputs) {
-            hiddenInputs.innerHTML = selectedIds
-                .map((id) => `<input type="hidden" name="leg_ids[]" value="${id}">`)
-                .join('');
+            hiddenInputs.replaceChildren(...selectedIds.map((id) => {
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'leg_ids[]';
+                input.value = id;
+                return input;
+            }));
         }
 
         if (selectAll) {

@@ -21,6 +21,7 @@
     window.__fcLocale = @js(app()->getLocale());
     window.__fcI18n = @js(trans('js'));
   </script>
+  {{ Vite::fonts() }}
   @vite(['resources/css/app.css', 'resources/js/app.js'])
   <link rel="stylesheet" href="/assets/vendor/fontawesome/css/all.min.css">
   @stack('styles')
@@ -136,11 +137,11 @@
   </a>
 
   <div class="pointer-events-none fixed inset-0 z-[1] flex items-center justify-center overflow-hidden" aria-hidden="true">
-    <svg class="fc-orbit-ring h-[540px] w-[540px] sm:h-[680px] sm:w-[680px] opacity-35 animate-[fc-radar-sweep_68s_linear_infinite]" viewBox="0 0 600 600" fill="none">
+    <svg aria-hidden="true" class="fc-orbit-ring h-[540px] w-[540px] sm:h-[680px] sm:w-[680px] opacity-35 animate-[fc-radar-sweep_68s_linear_infinite]" viewBox="0 0 600 600" fill="none">
       <circle cx="300" cy="300" r="260" stroke="rgba(56,189,248,0.28)" stroke-width="1" stroke-dasharray="6 10" />
       <circle cx="300" cy="300" r="205" stroke="rgba(129,140,248,0.24)" stroke-width="1" stroke-dasharray="2 8" />
     </svg>
-    <svg class="fc-orbit-ring absolute h-[380px] w-[380px] sm:h-[480px] sm:w-[480px] opacity-30 animate-[fc-radar-sweep_44s_linear_infinite_reverse]" viewBox="0 0 400 400" fill="none">
+    <svg aria-hidden="true" class="fc-orbit-ring absolute h-[380px] w-[380px] sm:h-[480px] sm:w-[480px] opacity-30 animate-[fc-radar-sweep_44s_linear_infinite_reverse]" viewBox="0 0 400 400" fill="none">
       <circle cx="200" cy="200" r="176" stroke="rgba(56,189,248,0.34)" stroke-width="1" stroke-dasharray="14 14" />
       <circle cx="200" cy="24" r="3" fill="#38BDF8" />
     </svg>

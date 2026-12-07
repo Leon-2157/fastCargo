@@ -6,61 +6,11 @@ import { connectFleetSocket } from './telemetry-socket.js';
 import { applyFocusTrail, createTrailGeoJson, mountTrailLayers, startRouteAnimator, updateTrailLayers } from './route-animator.js';
 import { t, translateStatus } from '../ui/i18n.js';
 import { initLiveGpsPush } from '../operator/live-gps-push.js';
+import { updateStatusBadge } from './status-badge.js';
 
 const sourceId = 'fc-live-corridor-src';
 const terminal = new Set(['DELIVERED', 'CANCELLED', 'FAILED']);
 const toLngLat = ([lat, lng]) => [Number(lng), Number(lat)];
-
-const STATUS_TONE_MAP = {
-    DELIVERED: 'emerald', COMPLETED: 'emerald', PAID_SETTLED: 'emerald', ARRIVED: 'emerald',
-    CUSTOMS_CLEARED: 'emerald', GREEN_CLEARED: 'emerald', GREEN_CHANNEL: 'emerald', GREEN: 'emerald',
-    IN_TRANSIT: 'cyan', DISPATCHED: 'cyan', BOOKED: 'cyan', PICKED_UP: 'cyan', GATE_IN: 'cyan', SAILING: 'cyan',
-    ARRIVED_HUB: 'cyan', OUT_FOR_DELIVERY: 'cyan', HANDED_OVER: 'cyan', ASSIGNED: 'cyan',
-    CUSTOMS: 'indigo', CUSTOMS_INSPECTION: 'indigo', MANIFESTED: 'indigo', SEALED: 'indigo', LOCKED_SEALED: 'indigo',
-    PENDING: 'amber', UNPAID: 'amber', WEATHER_HOLD: 'amber', CUSTOMS_HOLD: 'amber',
-    YELLOW_CHANNEL: 'amber', YELLOW: 'amber', REFUNDED: 'amber', PARTIALLY_PAID: 'amber',
-    CANCELLED: 'crimson', FAILED: 'crimson', REJECTED: 'crimson', CLAIM_HOLD: 'crimson',
-    BREACHED: 'crimson', RED_CHANNEL: 'crimson', RED: 'crimson', OVERDUE: 'crimson',
-};
-const TONE_BADGE_CLASSES = ['fc-badge-cyan', 'fc-badge-emerald', 'fc-badge-indigo', 'fc-badge-amber', 'fc-badge-crimson', 'fc-badge-slate'];
-const TONE_DOT_CLASSES = {
-    cyan: 'bg-cyan-glow',
-    emerald: 'bg-emerald-glow',
-    indigo: 'bg-indigo-glow',
-    amber: 'bg-amber-glow',
-    crimson: 'bg-crimson-glow',
-    slate: 'bg-ink-muted',
-};
-
-function resolveStatusTone(rawStatus) {
-    const key = String(rawStatus || '').trim().toUpperCase().replace(/[\s-]+/g, '_');
-    return STATUS_TONE_MAP[key] || 'slate';
-}
-
-function updateStatusBadge(badge, rawStatus) {
-    if (!badge || !rawStatus) return;
-    const tone = resolveStatusTone(rawStatus);
-    const text = translateStatus(rawStatus);
-    TONE_BADGE_CLASSES.forEach((cls) => badge.classList.remove(cls));
-    badge.classList.add(`fc-badge-${tone}`);
-    const dot = badge.querySelector('.rounded-full');
-    if (dot) {
-        Object.values(TONE_DOT_CLASSES).forEach((cls) => dot.classList.remove(cls));
-        dot.classList.add(TONE_DOT_CLASSES[tone] || 'bg-ink-muted');
-        const labelSpan = dot.nextElementSibling;
-        if (labelSpan) {
-            labelSpan.textContent = text;
-            return;
-        }
-        const span = document.createElement('span');
-        span.textContent = text;
-        badge.appendChild(span);
-        return;
-    }
-    const innerSpan = badge.querySelector('span:last-child');
-    if (innerSpan) innerSpan.textContent = text;
-    else badge.textContent = text;
-}
 
 function pin(map, point, title, address, end = false, color = null) {
     const dot = document.createElement('button');
@@ -123,9 +73,15 @@ export function initLiveCorridorMap(options = {}) {
     const originMarker = pin(map, origin, options.originLabel || t('maps.corridor.pickup', 'Pickup'), masked ? null : options.originAddress);
     const destinationMarker = pin(map, destination, options.destinationLabel || t('maps.corridor.delivery', 'Delivery'), masked ? null : options.destinationAddress, true);
 
-    const eventMarkers = masked ? [] : [...(options.history || [])].reverse().map((event, index, events) => {
+    const formatEventTime = new Intl.DateTimeFormat(document.documentElement.lang || undefined, {
+        timeZone: options.timeZone || undefined,
+        year: 'numeric', month: 'short', day: 'numeric',
+        hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
+    });
+    const eventMarkers = masked ? [] : (options.history || []).toReversed().map((event, index, events) => {
         const latest = index === events.length - 1;
-        const time = event.time ? new Date(event.time).toLocaleString() : '';
+        const date = event.time ? new Date(event.time) : null;
+        const time = date && Number.isFinite(date.getTime()) ? formatEventTime.format(date) : '';
         const title = latest ? `${options.lastEventLabel} · ${event.status}` : event.status;
         const details = [event.event, event.source, time, event.point.map((coordinate) => coordinate.toFixed(5)).reverse().join(', ')].filter(Boolean).join(' · ');
         const marker = pin(map, event.point, title, details, false, event.incident ? '#ea580c' : latest ? '#2563eb' : '#475569');

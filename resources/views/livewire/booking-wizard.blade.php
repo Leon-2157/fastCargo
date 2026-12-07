@@ -6,15 +6,9 @@
         4 => __('booking.stage_3_title'),
     ];
     $displayedStep = $currentStep === 3 ? 4 : (($reviewingCheckout || $reviewingPayment) ? 3 : $currentStep);
-    $progressWidthClass = match ($displayedStep) {
-        1 => 'w-1/4',
-        2 => 'w-1/2',
-        3 => 'w-3/4',
-        default => 'w-full',
-    };
 @endphp
 
-<div id="bookingWizardRoot" class="fc-glass-panel flex min-h-0 flex-1 flex-col rounded-xl border border-slate-200 bg-white shadow-sm min-w-0 overflow-hidden">
+<div id="bookingWizardRoot" wire:loading.attr="aria-busy" wire:target="nextStep,openCustomsReview" class="fc-glass-panel flex min-h-0 flex-1 flex-col rounded-xl border border-slate-200 bg-white shadow-sm min-w-0 overflow-hidden">
     <header class="shrink-0 space-y-2.5 border-b border-slate-200 bg-slate-50/70 px-4 py-3">
         <div class="flex flex-wrap items-center justify-between gap-2.5">
             <div class="grid flex-1 grid-cols-2 gap-2 sm:grid-cols-4">
@@ -35,7 +29,7 @@
                             <span class="truncate text-xs font-semibold text-emerald-800">{{ $stageTitle }}</span>
                         </button>
                     @else
-                        <div class="flex items-center gap-2 rounded-lg border px-2.5 py-1.5 min-w-0 min-h-[44px] transition {{ $isCurrent ? 'border-[#1D4ED8] bg-blue-50/90 shadow-xs' : ($isDone ? 'border-[#047857]/35 bg-emerald-50/80' : 'border-slate-200 bg-white/80') }}">
+                        <div @if($isCurrent) aria-current="step" @endif class="flex items-center gap-2 rounded-lg border px-2.5 py-1.5 min-w-0 min-h-[44px] transition {{ $isCurrent ? 'border-[#1D4ED8] bg-blue-50/90 shadow-xs' : ($isDone ? 'border-[#047857]/35 bg-emerald-50/80' : 'border-slate-200 bg-white/80') }}">
                             <span class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border font-mono text-[10px] font-bold {{ $isCurrent ? 'border-[#1D4ED8] bg-[#1D4ED8] text-white' : ($isDone ? 'border-[#047857] bg-[#047857] text-white' : 'border-slate-300 bg-slate-50 text-slate-500') }}">
                                 @if ($isDone)
                                     <x-icon name="check" :size="11" />
@@ -65,11 +59,8 @@
             </div>
         </div>
 
-        <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80"
-            role="progressbar" aria-valuenow="{{ $displayedStep }}" aria-valuemin="1" aria-valuemax="4"
-            aria-label="{{ __('Booking wizard progress') }}">
-            <div class="h-full rounded-full bg-gradient-to-r from-[#1D4ED8] via-blue-600 to-[#047857] transition-all duration-300 {{ $progressWidthClass }}"></div>
-        </div>
+        <progress class="fc-progress" value="{{ $displayedStep }}" max="4"
+            aria-label="{{ __('Booking wizard progress') }}"></progress>
     </header>
 
     <div class="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5 flex flex-col gap-4 min-w-0 bg-white">

@@ -135,6 +135,7 @@ export function attachGeocoderInput({ inputEl, resultsEl, onSelect, onInput, sco
     });
 
     input.addEventListener('keydown', (event) => {
+        if (event.isComposing) return;
         if (event.key === 'Escape') {
             pending?.abort();
             clearTimeout(timer);

@@ -40,7 +40,7 @@
             <x-slot:breadcrumbs>
                 <a href="{{ route('customer.bookings.index') }}" class="inline-flex min-h-[36px] sm:min-h-0 items-center text-blue-700 hover:underline">{{ __('nav.my_bookings') }}</a>
                 <span aria-hidden="true">/</span>
-                <span class="font-mono text-ink-primary">{{ $booking->tracking_number }}</span>
+                <span aria-current="page" class="font-mono text-ink-primary">{{ $booking->tracking_number }}</span>
             </x-slot:breadcrumbs>
 
             <x-slot:actions>
@@ -183,8 +183,8 @@
                                     <img
                                         src="{{ route('customer.bookings.epod.signature', $booking->id) }}"
                                         alt="{{ __('Recipient electronic signature') }}"
-                                        class="max-h-32 w-auto object-contain"
-                                        loading="lazy"
+                                        class="h-32 w-full object-contain"
+                                        loading="lazy" decoding="async"
                                     >
                                 </div>
                             @else

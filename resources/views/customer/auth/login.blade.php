@@ -52,7 +52,7 @@
           :label="__('Email Address')"
           :value="old('email')"
           :placeholder="__('name@example.com')"
-          autocomplete="email"
+          autocomplete="username"
           required
           autofocus
         />

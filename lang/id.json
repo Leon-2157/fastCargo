@@ -3560,5 +3560,8 @@
     "Booking estimate": "Estimasi booking",
     "Manifest schedule updated": "Jadwal manifest diperbarui",
     "Shipment held pending incident review": "Kiriman ditahan menunggu peninjauan insiden",
-    "Shipment hold resolved": "Penahanan kiriman selesai"
+    "Shipment hold resolved": "Penahanan kiriman selesai",
+    "With a keyboard, use the arrow keys to move and Space to lower or lift the pen.": "Dengan keyboard, gunakan tombol panah untuk bergerak dan Spasi untuk mulai atau berhenti menggambar.",
+    "Pen down": "Pena menyentuh kanvas",
+    "Pen up": "Pena terangkat"
 }

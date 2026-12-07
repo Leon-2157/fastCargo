@@ -11,7 +11,7 @@
             <x-slot:breadcrumbs>
                 <a href="{{ route('customer.bookings.index') }}" class="inline-flex min-h-[36px] sm:min-h-0 items-center font-medium text-[#1D4ED8] hover:underline">{{ __('nav.my_bookings') }}</a>
                 <span aria-hidden="true" class="text-slate-400">/</span>
-                <span class="font-medium text-slate-900">{{ __('New Consignment') }}</span>
+                <span aria-current="page" class="font-medium text-slate-900">{{ __('New Consignment') }}</span>
             </x-slot:breadcrumbs>
         </x-layout.page-header>
     </div>

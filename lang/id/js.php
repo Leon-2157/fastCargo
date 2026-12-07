@@ -174,7 +174,9 @@ return [
     ],
     'clipboard' => [
         'copied' => 'Tersalin',
+        'failed' => 'Gagal menyalin. Pilih nilainya lalu salin secara manual.',
     ],
+    'table' => ['scrollable' => 'Tabel yang bisa digulir'],
     'tour' => [
         'step1_title' => 'Jelajahi ruang kerja Anda',
         'step1_detail' => 'Gunakan bilah navigasi untuk berpindah antara ringkasan, pemesanan, tagihan, dan profil akun Anda.',

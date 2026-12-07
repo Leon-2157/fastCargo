@@ -26,7 +26,10 @@ class DeliveryPreferenceController
                 $locked->forceFill(['delivery_slot_notes' => null, ...$data, 'delivery_slot_confirmed_at' => now()])->save();
             });
 
-            return redirect($request->getRequestUri())->with('success', __('Delivery preference saved.'));
+            return redirect($request->getRequestUri())
+                ->with('success', __('Delivery preference saved.'))
+                ->header('Cache-Control', 'no-store')
+                ->header('Referrer-Policy', 'no-referrer');
         }
 
         return response()->view('landing.delivery-preference', [

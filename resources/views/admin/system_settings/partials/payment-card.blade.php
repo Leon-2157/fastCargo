@@ -13,7 +13,7 @@
     $crcValid = (bool) ($merchantMeta['crc_valid'] ?? false);
 @endphp
 
-<x-ui.card :title="__('Multi Channel Payment')" :subtitle="__('EMVCo static QRIS receiver, HMAC secret, and webhook listener')" icon="shield" padding="p-5">
+<x-ui.card :heading-level="2" :title="__('Multi Channel Payment')" :subtitle="__('EMVCo static QRIS receiver, HMAC secret, and webhook listener')" icon="shield" padding="p-5">
     <x-slot:actions>
         <div class="flex flex-wrap items-center gap-1.5">
             @if ($paygConfig['status']['reachable'] ?? false)

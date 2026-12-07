@@ -16,25 +16,25 @@
     $displayPaidIdr = $settledViaReductions ? ($creditUsed + $promoDiscount) : $payableAmount;
 @endphp
 
-<div id="wizardSuccessModal" role="dialog" aria-modal="true" aria-labelledby="wizardSuccessModalTitle"
-    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-sm p-4 overflow-y-auto">
-    <div class="fc-modal-panel rounded-2xl border border-slate-200 bg-white shadow-xl w-full max-w-xl p-5 sm:p-6 space-y-5">
+<dialog id="wizardSuccessModal" aria-labelledby="wizardSuccessModalTitle" wire:ignore.self
+    class="modal fixed inset-0 z-[1055] overflow-y-auto p-4 sm:p-6 text-slate-900">
+    <div class="fc-modal-panel mx-auto my-8 rounded-2xl border border-slate-200 bg-white shadow-xl w-full max-w-xl p-5 sm:p-6 space-y-5">
         <div class="flex items-start justify-between gap-3">
             <div class="flex items-center gap-3">
                 <span class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-[#047857]">
                     <x-icon name="check" :size="22" />
                 </span>
                 <div>
-                    <h4 id="wizardSuccessModalTitle" class="font-display text-lg font-bold text-slate-900">
+                    <h2 id="wizardSuccessModalTitle" class="font-display text-lg font-bold text-slate-900">
                         {{ __('booking.consignment_created') }}
-                    </h4>
+                    </h2>
                     <p class="text-xs text-slate-600">
                         {{ __('Payment settled and multi-leg dispatch has been queued for your shipment.') }}
                     </p>
                 </div>
             </div>
 
-            <button type="button" wire:click="$set('showSuccessModal', false)" aria-label="{{ __('Close') }}"
+            <button type="button" data-wizard-dismiss autofocus wire:click="$set('showSuccessModal', false)" aria-label="{{ __('Close') }}"
                 class="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4ED8]">
                 <x-icon name="close" :size="18" />
             </button>
@@ -113,4 +113,4 @@
             </x-ui.button>
         </div>
     </div>
-</div>
+</dialog>

@@ -1,3 +1,4 @@
+import 'maplibre-gl/dist/maplibre-gl.css';
 import * as FastCargoMapsCore from './globe-core.js';
 import * as FastCargoVehicleIcons from './vehicle-markers.js';
 import { bindVehiclePopup } from './vehicle-popup.js';

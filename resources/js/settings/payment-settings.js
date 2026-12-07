@@ -1,24 +1,16 @@
 import { copyToClipboard } from '../ui/clipboard.js';
 import * as qrisModule from '../qris/decoder.js';
-import { ALERT_TONES, escapeHtml } from './settings-helpers.js';
+import { ALERT_TONES } from './settings-helpers.js';
 import { t } from '../ui/i18n.js';
 
 function bindCopyButton(btn, getText, copiedLabel = null) {
     if (!btn || btn.dataset.fcBound === '1') return;
     btn.dataset.fcBound = '1';
+    if (copiedLabel) btn.setAttribute('data-copied-text', copiedLabel);
     btn.addEventListener('click', async () => {
         try {
             const text = await getText();
-            if (!text || !(await copyToClipboard(text))) return;
-            const origHtml = btn.innerHTML;
-            const origClass = btn.className;
-            const resolvedLabel = copiedLabel || t('clipboard.copied', 'Copied');
-            btn.className = `${origClass.replace(/fc-btn-(primary|ghost)/g, '').trim()} bg-[#047857] text-white border border-emerald-glow/40`.trim();
-            btn.innerHTML = `<i class="fas fa-check mr-1" aria-hidden="true"></i> ${escapeHtml(resolvedLabel)}`;
-            setTimeout(() => {
-                btn.className = origClass;
-                btn.innerHTML = origHtml;
-            }, 2000);
+            if (text) await copyToClipboard(text, btn);
         } catch (err) {
             console.error(err);
         }
@@ -80,11 +72,13 @@ export function initPaymentSettings(ctx = {}) {
         if (cachedRevealedSecret) return Promise.resolve(cachedRevealedSecret);
         if (!authDialog || !authForm) return Promise.resolve('');
         if (!pendingReveal) {
+            const { promise, resolve } = Promise.withResolvers();
+            pendingReveal = promise;
+            finishReveal = resolve;
             authError?.classList.add('hidden');
             authForm.reset();
             authDialog.showModal();
             authPassword?.focus();
-            pendingReveal = new Promise((resolve) => { finishReveal = resolve; });
         }
         return pendingReveal;
     }

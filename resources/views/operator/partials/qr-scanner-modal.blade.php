@@ -1,11 +1,7 @@
-<div
+<dialog
   id="operatorQrScannerModal"
   class="modal fixed inset-0 z-[1055] overflow-y-auto p-4 sm:p-6"
-  tabindex="-1"
-  role="dialog"
-  aria-modal="true"
   aria-labelledby="operatorQrScannerModal-title"
-  aria-hidden="true"
 >
   <div class="fc-modal-panel mx-auto my-4 sm:my-8 w-full max-w-3xl rounded-2xl bg-[#0B0D10] border border-white/[0.08] shadow-2xl overflow-hidden text-[#F3F4F6]">
     <header class="flex items-start justify-between gap-4 border-b border-white/[0.08] p-4 sm:p-6 min-w-0">
@@ -25,6 +21,7 @@
 
       <button
         type="button"
+        autofocus
         data-bs-dismiss="modal"
         data-fc-dismiss="modal"
         aria-label="{{ __('Close modal') }}"
@@ -63,7 +60,7 @@
                 variant="primary"
                 size="sm"
                 icon="radar"
-                class="rounded-full min-h-[44px] px-4 bg-[#1A73FF] hover:bg-[#1461DB] border-[#1A73FF] text-white font-semibold"
+                class="rounded-full min-h-[44px] px-4 bg-[#1461DB] hover:bg-[#124FB1] border-[#1A73FF] text-white font-semibold"
               >
                 {{ __('Start Camera') }}
               </x-ui.button>
@@ -104,7 +101,7 @@
                     variant="primary"
                     size="sm"
                     icon="search"
-                    class="rounded-full min-h-[44px] shrink-0 px-4 bg-[#1A73FF] hover:bg-[#1461DB] border-[#1A73FF] text-white font-semibold"
+                    class="rounded-full min-h-[44px] shrink-0 px-4 bg-[#1461DB] hover:bg-[#124FB1] border-[#1A73FF] text-white font-semibold"
                   >
                     {{ __('Lookup') }}
                   </x-ui.button>
@@ -140,5 +137,5 @@
       </div>
     </div>
   </div>
-</div>
+</dialog>
 

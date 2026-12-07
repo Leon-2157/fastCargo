@@ -99,7 +99,7 @@
       href="{{ route($homeRoute) }}"
       class="flex items-center gap-3 min-w-0 min-h-[44px] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
     >
-      <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1A73FF] text-white shadow-[0_6px_18px_-6px_rgba(26,115,255,0.6)]">
+      <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1461DB] text-white shadow-[0_6px_18px_-6px_rgba(26,115,255,0.6)]">
         <x-icon name="globe" :size="20" />
       </span>
       <span class="min-w-0 group-[.toggled]:lg:hidden">
@@ -151,7 +151,7 @@
                 href="{{ route($item['route']) }}"
                 title="{{ $item['label'] }}"
                 @if ($isActive) aria-current="page" @endif
-                class="min-h-[44px] flex items-center gap-3 px-3 rounded-xl text-sm transition group-[.toggled]:lg:justify-center group-[.toggled]:lg:px-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF] {{ $isActive ? 'bg-[#1A73FF] text-white shadow-[0_6px_18px_-6px_rgba(26,115,255,0.6)] font-semibold' : 'text-[#A1A7B3] hover:bg-white/[0.06] hover:text-[#F3F4F6] font-medium' }}"
+                class="min-h-[44px] flex items-center gap-3 px-3 rounded-xl text-sm transition group-[.toggled]:lg:justify-center group-[.toggled]:lg:px-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF] {{ $isActive ? 'bg-[#1461DB] text-white shadow-[0_6px_18px_-6px_rgba(26,115,255,0.6)] font-semibold' : 'text-[#A1A7B3] hover:bg-white/[0.06] hover:text-[#F3F4F6] font-medium' }}"
               >
                 <x-icon :name="$item['icon']" :size="18" class="shrink-0" />
                 <span class="truncate group-[.toggled]:lg:hidden">{{ $item['label'] }}</span>

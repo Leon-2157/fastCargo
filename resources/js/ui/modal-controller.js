@@ -1,6 +1,10 @@
+import { Dropdown } from './dropdown-controller.js';
+import { statusRegion } from './announce-status.js';
+
+export { Dropdown };
+
 const modalInstances = new WeakMap();
-const dropdownInstances = new WeakMap();
-let backdropEl = null;
+let backdropPress = null;
 let initialized = false;
 
 function resolveTargetElement(trigger, attrPrefix = 'bs') {
@@ -15,29 +19,20 @@ function resolveTargetElement(trigger, attrPrefix = 'bs') {
     return document.querySelector(selector);
 }
 
-function getOrCreateBackdrop() {
-    if (backdropEl && backdropEl.isConnected) {
-        return backdropEl;
-    }
-    backdropEl = document.createElement('div');
-    backdropEl.className = 'modal-backdrop fade show';
-    backdropEl.setAttribute('data-fc-modal-backdrop', '1');
-    return backdropEl;
-}
-
-function removeBackdropIfIdle() {
-    if (document.querySelector('.modal.show')) {
-        return;
-    }
-    document.body.classList.remove('modal-open');
-    document.body.style.removeProperty('overflow');
-    if (backdropEl && backdropEl.parentNode) {
-        backdropEl.parentNode.removeChild(backdropEl);
-    }
-}
-
 function dispatchModalEvent(el, name, cancelable = false) {
     return el.dispatchEvent(new CustomEvent(name, { bubbles: true, cancelable }));
+}
+
+function isInsideDialogClientArea(dialog, event) {
+    if (event.target !== dialog || !dialog.matches('dialog.modal[open]')) {
+        return false;
+    }
+    const rect = dialog.getBoundingClientRect();
+    // Ignore vertical/horizontal scrollbar interactions on tall full-viewport <dialog> elements.
+    return event.clientX >= rect.left
+        && event.clientX < rect.left + dialog.clientWidth
+        && event.clientY >= rect.top
+        && event.clientY < rect.top + dialog.clientHeight;
 }
 
 export class Modal {
@@ -50,8 +45,17 @@ export class Modal {
             keyboard: element?.getAttribute?.('data-bs-keyboard') !== 'false' && config.keyboard !== false,
         };
         this._isShown = element?.classList.contains('show') || false;
+        this._onCancel = (event) => {
+            event.preventDefault();
+            if (this._config.keyboard) this.hide();
+        };
+        this._onClose = () => {
+            if (!this._element?.open) this._finishClose();
+        };
         if (element) {
             modalInstances.set(element, this);
+            element.addEventListener('cancel', this._onCancel);
+            element.addEventListener('close', this._onClose);
         }
     }
 
@@ -66,66 +70,48 @@ export class Modal {
         return modalInstances.get(element) || new Modal(element, config);
     }
 
-    show() {
-        if (!this._element || this._isShown) {
+    show(trigger = document.activeElement) {
+        if (!this._element?.isConnected || this._isShown || this._element.open) {
             return;
         }
         if (!dispatchModalEvent(this._element, 'show.bs.modal', true)) {
             return;
         }
 
-        document.querySelectorAll('.modal.show').forEach((openModal) => {
-            if (openModal !== this._element) {
-                Modal.getOrCreateInstance(openModal)?.hide();
-            }
-        });
-
-        this._isShown = true;
-        if (this._element.parentElement !== document.body) {
-            document.body.appendChild(this._element);
+        for (const openModal of document.querySelectorAll('dialog.modal[open]')) {
+            Modal.getOrCreateInstance(openModal)?.hide();
+            if (openModal.open) return;
         }
-        if (this._config.backdrop !== false) {
-            const bd = getOrCreateBackdrop();
-            if (!bd.isConnected) {
-                document.body.appendChild(bd);
-            }
-        }
-        document.body.classList.add('modal-open');
-        document.body.style.overflow = 'hidden';
 
-        this._element.style.display = 'block';
-        this._element.setAttribute('aria-modal', 'true');
-        this._element.setAttribute('role', 'dialog');
-        this._element.removeAttribute('aria-hidden');
+        trigger?.focus({ preventScroll: true });
         this._element.classList.add('show');
-
-        const focusTarget = this._element.querySelector('[autofocus], input:not([type="hidden"]), button, [tabindex]');
-        if (focusTarget && typeof focusTarget.focus === 'function') {
-            focusTarget.focus({ preventScroll: true });
+        if (!this._config.keyboard) {
+            this._element.setAttribute('closedby', 'none');
+        } else {
+            this._element.removeAttribute('closedby');
         }
-
+        this._element.classList.toggle('fc-modal-no-backdrop', this._config.backdrop === false);
+        statusRegion(this._element);
+        this._element.showModal();
+        this._isShown = true;
         queueMicrotask(() => {
-            if (this._isShown) {
-                dispatchModalEvent(this._element, 'shown.bs.modal', false);
-            }
+            if (this._element.open) dispatchModalEvent(this._element, 'shown.bs.modal');
         });
     }
 
     hide() {
-        if (!this._element || (!this._isShown && !this._element.classList.contains('show'))) {
+        if (!this._element?.open || !dispatchModalEvent(this._element, 'hide.bs.modal', true)) {
             return;
         }
-        if (!dispatchModalEvent(this._element, 'hide.bs.modal', true)) {
-            return;
-        }
+        this._element.close();
+        this._finishClose();
+    }
 
+    _finishClose() {
+        if (!this._isShown) return;
         this._isShown = false;
         this._element.classList.remove('show');
-        this._element.style.display = 'none';
-        this._element.setAttribute('aria-hidden', 'true');
-        this._element.removeAttribute('aria-modal');
-        removeBackdropIfIdle();
-        dispatchModalEvent(this._element, 'hidden.bs.modal', false);
+        dispatchModalEvent(this._element, 'hidden.bs.modal');
     }
 
     toggle() {
@@ -138,116 +124,40 @@ export class Modal {
 
     dispose() {
         if (this._element) {
+            this._element.removeEventListener('cancel', this._onCancel);
+            this._element.removeEventListener('close', this._onClose);
             modalInstances.delete(this._element);
         }
-    }
-}
-
-export class Dropdown {
-    constructor(element) {
-        this._element = element;
-        this._menu = this._resolveMenu();
-        if (element) {
-            dropdownInstances.set(element, this);
-        }
-    }
-
-    _resolveMenu() {
-        if (!this._element) {
-            return null;
-        }
-        const next = this._element.nextElementSibling;
-        if (next && next.classList.contains('dropdown-menu')) {
-            return next;
-        }
-        const parent = this._element.closest('.dropdown, .btn-group, .nav-item, [data-fc-dropdown]');
-        if (parent) {
-            const menu = parent.querySelector(':scope > .dropdown-menu') || parent.querySelector('.dropdown-menu');
-            if (menu) {
-                return menu;
-            }
-        }
-        return null;
-    }
-
-    static getInstance(element) {
-        return element ? dropdownInstances.get(element) || null : null;
-    }
-
-    static getOrCreateInstance(element) {
-        if (!element) {
-            return null;
-        }
-        return dropdownInstances.get(element) || new Dropdown(element);
-    }
-
-    show() {
-        if (!this._element || !this._menu) {
-            return;
-        }
-        Dropdown.closeAll(this._element);
-        this._element.classList.add('show');
-        this._element.setAttribute('aria-expanded', 'true');
-        this._menu.classList.add('show');
-    }
-
-    hide() {
-        if (!this._element || !this._menu) {
-            return;
-        }
-        this._element.classList.remove('show');
-        this._element.setAttribute('aria-expanded', 'false');
-        this._menu.classList.remove('show');
-    }
-
-    toggle() {
-        if (this._menu?.classList.contains('show')) {
-            this.hide();
-        } else {
-            this.show();
-        }
-    }
-
-    dispose() {
-        if (this._element) {
-            dropdownInstances.delete(this._element);
-        }
-    }
-
-    static closeAll(exceptToggle = null) {
-        document.querySelectorAll('.dropdown-menu.show').forEach((menu) => {
-            if (exceptToggle && menu.contains(exceptToggle)) {
-                return;
-            }
-            const container = menu.closest('.dropdown, .btn-group, .nav-item, [data-fc-dropdown]') || menu.parentElement;
-            const toggle = container?.querySelector(':scope > [data-bs-toggle="dropdown"], :scope > [data-fc-toggle="dropdown"], :scope > .dropdown-toggle')
-                || container?.querySelector('[data-bs-toggle="dropdown"], [data-fc-toggle="dropdown"], .dropdown-toggle');
-            if (toggle && toggle === exceptToggle) {
-                return;
-            }
-            menu.classList.remove('show');
-            if (toggle) {
-                toggle.classList.remove('show');
-                toggle.setAttribute('aria-expanded', 'false');
-            }
-        });
     }
 }
 
 export function initModalController() {
     window.bootstrap = Object.assign(window.bootstrap || {}, { Modal, Dropdown });
 
-    if (initialized) {
-        return;
+    const reopen = document.querySelector('dialog.modal[data-fc-reopen="1"]');
+    if (reopen) {
+        reopen.removeAttribute('data-fc-reopen');
+        Modal.getOrCreateInstance(reopen)?.show();
     }
+
+    if (initialized) return;
     initialized = true;
 
+    document.addEventListener('pointerdown', (event) => {
+        backdropPress = isInsideDialogClientArea(event.target, event) ? event.target : null;
+    });
+    document.addEventListener('pointerup', (event) => {
+        const pressed = backdropPress;
+        backdropPress = null;
+        if (pressed && isInsideDialogClientArea(pressed, event)) {
+            const instance = Modal.getInstance(pressed);
+            if (instance?._config.backdrop === true) instance.hide();
+        }
+    });
+    document.addEventListener('pointercancel', () => { backdropPress = null; });
     document.addEventListener('submit', (event) => {
         if (event.target.matches('.modal form[action="#"]')) event.preventDefault();
     });
-    const reopen = document.querySelector('.modal[data-fc-reopen="1"]');
-    if (reopen) Modal.getOrCreateInstance(reopen)?.show();
-
     document.addEventListener('click', (event) => {
         const dismissBtn = event.target.closest('[data-bs-dismiss="modal"], [data-fc-dismiss="modal"]');
         if (dismissBtn) {
@@ -264,36 +174,8 @@ export function initModalController() {
             const modalEl = resolveTargetElement(openBtn);
             if (modalEl) {
                 event.preventDefault();
-                Modal.getOrCreateInstance(modalEl)?.show();
+                Modal.getOrCreateInstance(modalEl)?.show(openBtn);
             }
-            return;
-        }
-
-        const activeModal = event.target.classList?.contains('modal') && event.target.classList.contains('show')
-            ? event.target
-            : (event.target.classList?.contains('modal-backdrop')
-                ? Array.from(document.querySelectorAll('.modal.show')).pop() || null
-                : null);
-        if (activeModal) {
-            const instance = Modal.getOrCreateInstance(activeModal);
-            if (instance && instance._config.backdrop === true) {
-                instance.hide();
-            }
-        }
-    });
-
-    document.addEventListener('keydown', (event) => {
-        if (event.key !== 'Escape') {
-            return;
-        }
-        const openModals = Array.from(document.querySelectorAll('.modal.show'));
-        const topModal = openModals[openModals.length - 1];
-        if (!topModal) {
-            return;
-        }
-        const instance = Modal.getOrCreateInstance(topModal);
-        if (instance && instance._config.keyboard) {
-            instance.hide();
         }
     });
 }

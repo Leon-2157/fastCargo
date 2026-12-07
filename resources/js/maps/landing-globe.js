@@ -1,3 +1,4 @@
+import 'maplibre-gl/dist/maplibre-gl.css';
 import { createGlobeMap } from './globe-core.js';
 
 const FALLBACK_HUBS = [
@@ -195,30 +196,46 @@ export function initLandingGlobe(options = {}) {
         });
     });
 
-    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
     let spinRaf = null;
-    let lastTs = performance.now();
+    let lastTs = 0;
+    let visible = false;
 
     const spinStep = (now) => {
-        const dt = Math.min(80, now - lastTs);
+        const dt = Math.max(0, Math.min(80, now - lastTs));
         lastTs = now;
-        if (!reducedMotion && document.visibilityState !== 'hidden') {
-            const c = map.getCenter();
-            map.setCenter([c.lng + dt * 0.0045, c.lat]);
-        }
+        const center = map.getCenter();
+        map.setCenter([center.lng + dt * 0.0045, center.lat]);
         spinRaf = requestAnimationFrame(spinStep);
     };
-
-    if (!reducedMotion) {
-        spinRaf = requestAnimationFrame(spinStep);
-    }
+    const syncSpin = () => {
+        if (document.hidden || motionPreference.matches || !visible) {
+            if (spinRaf !== null) cancelAnimationFrame(spinRaf);
+            spinRaf = null;
+        } else if (spinRaf === null) {
+            lastTs = performance.now();
+            spinRaf = requestAnimationFrame(spinStep);
+        }
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        syncSpin();
+    });
+    observer.observe(container);
+    document.addEventListener('visibilitychange', syncSpin);
+    motionPreference.addEventListener('change', syncSpin);
+    map.once('remove', () => {
+        observer.disconnect();
+        document.removeEventListener('visibilitychange', syncSpin);
+        motionPreference.removeEventListener('change', syncSpin);
+        if (spinRaf !== null) cancelAnimationFrame(spinRaf);
+    });
 
     return {
         map,
         hubs,
         corridors,
         destroy() {
-            if (spinRaf) cancelAnimationFrame(spinRaf);
             delete container.dataset.fcGlobeInit;
             map.remove();
         },

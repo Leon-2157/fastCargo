@@ -19,6 +19,7 @@
     window.__fcI18n = @js(trans('js'));
     window.__fcCountryStates = @js(app(\App\Modules\Shared\Services\ActiveServiceCountryService::class)->mapCountryStatesPayload());
   </script>
+  {{ Vite::fonts() }}
   @vite(['resources/css/app.css', 'resources/js/app.js'])
   <link rel="stylesheet" href="/assets/vendor/fontawesome/css/all.min.css">
   @stack('styles')

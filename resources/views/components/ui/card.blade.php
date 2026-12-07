@@ -1,5 +1,6 @@
 @props([
     'title' => null,
+    'headingLevel' => 3,
     'subtitle' => null,
     'icon' => null,
     'padding' => 'p-5',
@@ -30,9 +31,11 @@
                 @endif
                 <div class="min-w-0">
                     @if($title)
-                        <h3 class="font-display text-base font-semibold tracking-tight text-ink-primary leading-snug">
-                            {{ $title }}
-                        </h3>
+                        @if((int) $headingLevel === 2)
+                            <h2 class="font-display text-base font-semibold tracking-tight text-ink-primary leading-snug">{{ $title }}</h2>
+                        @else
+                            <h3 class="font-display text-base font-semibold tracking-tight text-ink-primary leading-snug">{{ $title }}</h3>
+                        @endif
                     @endif
                     @if($subtitle)
                         <p class="mt-0.5 text-xs text-ink-muted">

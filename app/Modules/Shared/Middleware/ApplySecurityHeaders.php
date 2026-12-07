@@ -13,13 +13,34 @@ class ApplySecurityHeaders
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
-        $response->headers->add([
+        $isSignedPreference = $request->routeIs('landing.delivery-preference')
+            || str_starts_with($request->path(), 'delivery-preference/');
+        $headers = [
             'X-Frame-Options' => 'DENY',
             'X-Content-Type-Options' => 'nosniff',
-            'Referrer-Policy' => 'strict-origin-when-cross-origin',
+            'Referrer-Policy' => $isSignedPreference
+                ? 'no-referrer'
+                : $response->headers->get('Referrer-Policy', 'strict-origin-when-cross-origin'),
             'Permissions-Policy' => 'camera=(self), geolocation=(self), microphone=()',
             'Content-Security-Policy' => self::POLICY,
-        ]);
+        ];
+        if ($isSignedPreference) {
+            $headers['Cache-Control'] = 'no-store';
+        }
+        $response->headers->add($headers);
+
+        if (app()->isLocal() && str_starts_with((string) $response->headers->get('Content-Type'), 'text/html')) {
+            $webSocketOrigin = ($request->isSecure() ? 'wss://' : 'ws://').$request->getHttpHost();
+            $reportPolicy = str_replace(
+                ["script-src 'self' 'unsafe-inline' 'unsafe-eval'", "connect-src 'self' ws: wss:", "; frame-ancestors 'none'"],
+                ["script-src 'self'", "connect-src 'self' ".$webSocketOrigin, ''],
+                self::POLICY,
+            );
+            $response->headers->set(
+                'Content-Security-Policy-Report-Only',
+                $reportPolicy."; form-action 'self'; require-trusted-types-for 'script'"
+            );
+        }
 
         return $response;
     }

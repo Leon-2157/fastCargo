@@ -392,7 +392,7 @@
                     <img
                       src="{{ route('admin.photos.show', $photo->id, false) }}"
                       alt="{{ $photo->caption ?? __(str_replace('_', ' ', (string) $photo->stage)) }}"
-                      loading="lazy"
+                      loading="lazy" decoding="async"
                       class="h-full w-full object-cover hover:scale-105 transition-transform duration-300"
                     >
                   </a>
@@ -555,7 +555,7 @@
                   {{ $tzService->format($event->effectiveTimestamp(), null, 'd M, H:i T') }}
                 </span>
               </div>
-              <h4 class="text-xs font-semibold text-slate-100">{{ $event->event_name }}</h4>
+              <h3 class="text-xs font-semibold text-slate-100">{{ $event->event_name }}</h3>
               @if ($metadata = $event->displayMetadata(staff: true))
                 <p class="text-[11px] text-slate-400">{{ $metadata }}</p>
               @endif

@@ -1,4 +1,5 @@
-const CACHE_NAME = 'fastcargo-static-v1';
+const CACHE_PREFIX = 'fastcargo-static-';
+const CACHE_NAME = CACHE_PREFIX + 'v2';
 const OFFLINE_URL = '/offline';
 const PRECACHE_URLS = [
     OFFLINE_URL,
@@ -22,7 +23,7 @@ self.addEventListener('activate', (event) => {
             .keys()
             .then((keys) =>
                 Promise.all(
-                    keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
+                    keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME).map((key) => caches.delete(key))
                 )
             )
             .then(() => self.clients.claim())
@@ -61,7 +62,8 @@ self.addEventListener('fetch', (event) => {
     if (request.mode === 'navigate') {
         event.respondWith(
             fetch(request).catch(async () => {
-                const fallback = await caches.match(OFFLINE_URL);
+                const cache = await caches.open(CACHE_NAME).catch(() => null);
+                const fallback = await cache?.match(OFFLINE_URL);
                 return fallback || Response.error();
             })
         );
@@ -72,19 +74,29 @@ self.addEventListener('fetch', (event) => {
         return;
     }
 
+    const isImmutableBuild = url.pathname.startsWith('/build/');
     event.respondWith(
-        caches.match(request).then((cached) => {
-            if (cached) {
-                return cached;
-            }
-            return fetch(request).then((response) => {
-                if (response && response.ok && response.type === 'basic') {
-                    const copy = response.clone();
-                    caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        (async () => {
+            const cache = await caches.open(CACHE_NAME).catch(() => null);
+            const cached = await cache?.match(request);
+
+            const fetchAndCache = async () => {
+                const response = await fetch(request);
+                if (cache && response.ok && response.type === 'basic') {
+                    event.waitUntil(cache.put(request, response.clone()).catch(() => {}));
                 }
                 return response;
-            });
-        })
+            };
+
+            if (cached) {
+                if (!isImmutableBuild) {
+                    event.waitUntil(fetchAndCache().catch(() => {}));
+                }
+                return cached;
+            }
+
+            return fetchAndCache();
+        })()
     );
 });
 

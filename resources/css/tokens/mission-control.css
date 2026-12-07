@@ -25,10 +25,10 @@
     --color-border-strong: rgba(56, 189, 248, 0.34);
     --color-border-subtle: rgba(148, 163, 184, 0.14);
 
-    --font-display: 'Space Grotesk', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    --font-display: 'Space Grotesk', 'Space Grotesk fallback', 'Plus Jakarta Sans', 'Plus Jakarta Sans fallback', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Instrument Sans', 'Instrument Sans fallback', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --font-mono: 'JetBrains Mono', 'JetBrains Mono fallback', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
     --shadow-hud: 0 18px 42px -12px rgba(2, 6, 23, 0.78);
     --shadow-glow-cyan: 0 0 24px -4px rgba(56, 189, 248, 0.32);
@@ -137,4 +137,10 @@
     .fc-orbit-ring {
         animation: none !important;
     }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html.scroll-smooth,
+    .fc-landing-deck { scroll-behavior: auto; }
+    #fcNotificationToastStack > div { transition: none; }
 }

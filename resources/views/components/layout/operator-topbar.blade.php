@@ -81,7 +81,7 @@
         data-bs-toggle="modal"
         data-bs-target="#hubShiftHandoverModal"
         aria-label="{{ __('Go Off Duty') }}"
-        class="min-h-[38px] rounded-full px-3 inline-flex items-center gap-1.5 text-xs font-semibold bg-[#22C55E]/15 text-[#4ADE80] border border-[#22C55E]/35 hover:bg-[#22C55E]/25 transition cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
+        class="min-h-[44px] [@media(pointer:fine)]:min-h-[38px] rounded-full px-3 inline-flex items-center gap-1.5 text-xs font-semibold bg-[#22C55E]/15 text-[#4ADE80] border border-[#22C55E]/35 hover:bg-[#22C55E]/25 transition cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
       >
         <span class="h-2 w-2 rounded-full bg-[#22C55E] shrink-0" aria-hidden="true"></span>
         <span>{{ __('On Duty') }}</span>
@@ -96,7 +96,7 @@
         <input type="hidden" name="duty_target" value="on">
         <button
           type="submit"
-          class="min-h-[38px] rounded-full px-3 inline-flex items-center gap-1.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF] bg-[#13161B] text-[#A1A7B3] border border-white/[0.12] hover:border-white/[0.24] hover:text-[#F3F4F6]"
+          class="min-h-[44px] [@media(pointer:fine)]:min-h-[38px] rounded-full px-3 inline-flex items-center gap-1.5 text-xs font-semibold transition cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF] bg-[#13161B] text-[#A1A7B3] border border-white/[0.12] hover:border-white/[0.24] hover:text-[#F3F4F6]"
         >
           <span class="h-2 w-2 rounded-full shrink-0 bg-[#7C8494]" aria-hidden="true"></span>
           <span>{{ __('Off Duty') }}</span>
@@ -109,7 +109,7 @@
       data-bs-toggle="modal"
       data-bs-target="#operatorQrScannerModal"
       aria-label="{{ __('Scan QR') }}"
-      class="min-h-[38px] rounded-full bg-[#13161B] border border-white/[0.12] hover:border-[#1A73FF] px-2.5 sm:px-3.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#F3F4F6] transition cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
+      class="min-h-[44px] min-w-[44px] [@media(pointer:fine)]:min-h-[38px] rounded-full bg-[#13161B] border border-white/[0.12] hover:border-[#1A73FF] px-2.5 sm:px-3.5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#F3F4F6] transition cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
     >
       <x-icon name="radar" :size="15" class="text-[#3B82F6] shrink-0" />
       <span class="hidden sm:inline">{{ __('Scan QR') }}</span>
@@ -130,7 +130,7 @@
       aria-haspopup="dialog"
       aria-controls="aiDialog"
       title="{{ __('FastCargo AI Copilot') }}"
-      class="min-h-[38px] min-w-[38px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center gap-1.5 rounded-full border border-[#1A73FF] bg-[#1A73FF] px-2 sm:px-3 text-xs font-semibold text-white hover:bg-[#1461DB] transition cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#06070A]"
+      class="min-h-[44px] min-w-[44px] [@media(pointer:fine)]:min-h-[36px] [@media(pointer:fine)]:min-w-[36px] inline-flex items-center justify-center gap-1.5 rounded-full border border-[#1A73FF] bg-[#1461DB] px-2 sm:px-3 text-xs font-semibold text-white hover:bg-[#124FB1] transition cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF] focus-visible:ring-offset-2 focus-visible:ring-offset-[#06070A]"
     >
       <x-icon name="sparkle" :size="15" class="shrink-0" />
       <span class="hidden xl:inline">{{ __('AI Copilot') }}</span>
