@@ -19,6 +19,6 @@ elif command -v docker >/dev/null 2>&1 && docker ps --format "{{.Names}}" | grep
   exec docker exec fastcargo_php_1 php artisan cli:pay-success -- "$REF"
 else
   SCRIPT_PATH="$(readlink -f -- "${BASH_SOURCE[0]}")"
-  PROJECT_ROOT="$(cd -- "$(dirname -- "$SCRIPT_PATH")/.." && pwd -P)"
+  PROJECT_ROOT="$(cd -- "$(dirname -- "$SCRIPT_PATH")/../.." && pwd -P)"
   exec php "$PROJECT_ROOT/artisan" cli:pay-success -- "$REF"
 fi

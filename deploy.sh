@@ -39,7 +39,7 @@ cleanup() {
     result=$?
     if (( result != 0 )) && [[ "$mutating" == true ]]; then
         "${current_compose[@]}" stop -t 30 cloudflared nginx >/dev/null 2>&1 || true
-        printf 'Release %s failed after draining traffic. Previous revision was %s. Use uas/RELEASE.md before reopening ingress.\n' "$revision" "$previous" >&2
+        printf 'Release %s failed after draining traffic. Previous revision was %s. Use docs/operations/RELEASE.md before reopening ingress.\n' "$revision" "$previous" >&2
     fi
     if [[ -f "$stage/compose.yaml" ]]; then
         "${stage_compose[@]}" down --volumes --rmi local >/dev/null 2>&1 || true
@@ -50,7 +50,7 @@ trap cleanup EXIT
 
 printf 'Staging tested revision %s from previous revision %s.\n' "$revision" "$previous"
 git archive "$revision" | tar -x -C "$stage"
-for file in uas/ARCHITECTURE.md uas/API.md uas/DEMO.md uas/VERIFICATION.md uas/RELEASE.md uas/CONFIGURATION.md postman/FastCargo.postman_collection.json; do
+for file in docs/ARCHITECTURE.md docs/API.md docs/SHIPMENT-LIFECYCLE.md docs/VERIFICATION.md docs/operations/RELEASE.md docs/operations/CONFIGURATION.md postman/FastCargo.postman_collection.json; do
     [[ -s "$stage/$file" ]] || { printf 'Missing candidate artifact %s\n' "$file" >&2; exit 1; }
 done
 
@@ -61,7 +61,7 @@ done
     cd "$stage"
     npm ci
     npm run build
-    node scripts/verify-vite-build.mjs
+    node scripts/ci/verify-vite-build.mjs
 )
 
 compose=(docker compose --env-file "$env_file")
@@ -72,7 +72,7 @@ if [[ "${FASTCARGO_TUNNEL:-false}" == true ]]; then
 fi
 service_names="$("${stage_compose[@]}" run -T --rm --no-deps --user "$(id -u):$(id -g)" \
     -v "$env_file:/tmp/fastcargo-release.env:ro" php \
-    php /var/www/html/scripts/release-preflight.php production /tmp/fastcargo-release.env "${options[@]}" --services)"
+    php /var/www/html/scripts/release/release-preflight.php production /tmp/fastcargo-release.env "${options[@]}" --services)"
 mapfile -t selected_services <<< "$service_names"
 services=()
 for service in "${selected_services[@]}"; do
@@ -86,7 +86,7 @@ recovery_dir="$(mktemp -d "$backup_dir/release-${revision:0:12}-XXXXXX")"
 printf '%s\n' "$previous" > "$recovery_dir/previous-sha"
 backup() {
     FASTCARGO_BACKUP_DIR="$recovery_dir" FASTCARGO_MYSQL_CONTAINER="$mysql_container" \
-        FASTCARGO_CONTAINER_ENGINE=docker bash "$stage/scripts/backup-db.sh"
+        FASTCARGO_CONTAINER_ENGINE=docker bash "$stage/scripts/release/backup-db.sh"
 }
 backup > "$recovery_dir/before-drain"
 printf 'Validated online backup: %s\n' "$(cat "$recovery_dir/before-drain")"

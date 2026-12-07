@@ -34,7 +34,7 @@ class SimulateFleetTelemetryCommand extends Command
     public function handle(): int
     {
         if (! TelemetrySimulation::allowsArrival()) {
-            $this->error('Telemetry simulation requires an isolated UAS environment.');
+            $this->error('Telemetry simulation requires an isolated simulation environment.');
 
             return self::FAILURE;
         }
@@ -49,7 +49,7 @@ class SimulateFleetTelemetryCommand extends Command
         }
 
         if (! $manifest) {
-            $this->error('No matching UAS manifest found.');
+            $this->error('No matching simulation manifest found.');
 
             return self::FAILURE;
         }

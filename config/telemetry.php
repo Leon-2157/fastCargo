@@ -2,7 +2,7 @@
 
 return [
     'gps_stale_seconds' => (int) env('TELEMETRY_GPS_STALE_SECONDS', 120),
-    'uas_arrivals' => env('TELEMETRY_UAS_ARRIVALS', false),
+    'simulation_arrivals' => env('TELEMETRY_SIMULATION_ARRIVALS', false),
     'mode_speeds_kmh' => [
         'AIR' => 800.0,
         'TRUCK' => 60.0,

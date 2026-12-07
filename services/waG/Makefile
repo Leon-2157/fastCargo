@@ -1,7 +1,8 @@
-.PHONY: all build run install clean reset-password docker-build docker-up docker-down
+.PHONY: all build run install clean docker-build docker-up docker-down
 
 BINARY_NAME=wa-gateway
 SRC=./cmd/wa-gateway
+COMPOSE = docker compose --env-file ../../.env -f ../../compose.yaml
 
 all: build
 
@@ -21,18 +22,15 @@ install:
 	go build -o $(HOME)/.local/bin/$(BINARY_NAME) $(SRC)
 	@echo "[Install] 'wa-gateway' is now available in your terminal."
 
-reset-password:
-	@go run $(SRC) --reset-password
-
 clean:
 	@rm -rf bin/
 	@echo "[Clean] Done."
 
 docker-build:
-	docker build -t wa-gateway .
+	$(COMPOSE) build wag
 
 docker-up:
-	docker compose up -d
+	$(COMPOSE) up -d wag
 
 docker-down:
-	docker compose down
+	$(COMPOSE) stop wag

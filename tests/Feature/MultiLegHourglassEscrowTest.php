@@ -217,7 +217,7 @@ class MultiLegHourglassEscrowTest extends TestCase
 
     public function test_paid_settled_gate_pre_alert_excludes_transit_and_telemetry_schedules_one_completion_per_leg(): void
     {
-        config(['telemetry.uas_arrivals' => true]);
+        config(['telemetry.simulation_arrivals' => true]);
         Queue::fake();
 
         $engine = app(RoutingEngineService::class);

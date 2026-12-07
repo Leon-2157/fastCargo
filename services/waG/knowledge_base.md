@@ -1,30 +1,17 @@
-# Basis Pengetahuan RideOn Indonesia - Rental Kendaraan
+# Panduan pengiriman FastCargo
 
-## Informasi Umum
-- Nama Layanan: RideOn Indonesia
-- Lokasi: Bali, Indonesia
-- Jam Operasional: Setiap hari, 07.00 - 22.00 WITA
-- CS Otomatis: 24 jam via WhatsApp
+FastCargo melayani pemesanan dan pelacakan angkutan barang melalui jaringan hub ASEAN. Rute yang tersedia dapat melibatkan perjalanan darat, laut, atau udara.
 
-## Layanan Utama
-1. Rental Motor (Matic & Manual)
-   - Harga mulai: Rp 75.000/hari
-   - Termasuk: Helm 2, Jas Hujan
-   - Unit: Vario 125, Scoopy, NMAX, PCX, Beat
-2. Rental Mobil (Lepas Kunci)
-   - Harga mulai: Rp 250.000/hari
-   - Unit: Avanza, Innova, Xenia, Brio
-3. Rental Mobil + Driver
-   - Harga mulai: Rp 450.000/12 jam
-   - Termasuk: BBM, Tol, Parkir
+## Tarif dan pemesanan
 
-## Syarat Rental
-- KTP/Paspor asli (difoto)
-- Deposit: Rp 300.000 (dikembalikan saat unit kembali)
-- SIM C (motor) / SIM A (mobil)
+Untuk estimasi awal, gunakan kalkulator tarif di portal publik. Untuk membuat pesanan, masuk ke portal Customer dan siapkan alamat penjemputan dan tujuan, jenis barang, berat, serta dimensi kargo. Periksa rute dan penawaran yang ditampilkan sebelum mengirim pesanan. Tagihan dan pilihan pembayaran tersedia pada pesanan.
 
-## FAQ
-- Q: Bisa antar-jemput unit?
-  A: Ya, free delivery area Kuta, Seminyak, Canggu, Denpasar. Area lain dikenakan biaya tambahan.
-- Q: Apakah termasuk asuransi?
-  A: Ya, semua unit sudah ter-cover asuransi kecelakaan dasar.
+## Persiapan penjemputan
+
+Setelah barang siap, buka pesanan dan tandai siap diperiksa. Operator mencatat hasil pemeriksaan. Jika persiapan perlu diulang, pelanggan dapat melihat alasannya dan memulai kembali persiapan pada pesanan tersebut.
+
+## Pelacakan dan bukti serah terima
+
+Masukkan nomor resi di portal publik untuk melihat perkembangan pengiriman. Untuk rincian jadwal dan perubahan estimasi kedatangan, masuk ke pesanan di portal Customer. Waktu keberangkatan dan estimasi kedatangan dapat berubah ketika operator memperbarui jadwal.
+
+Setelah pengiriman selesai, pelanggan dapat membuka bukti serah terima pada pesanan miliknya. Dokumen kepabeanan, preferensi penerimaan, dan pengajuan klaim juga dikelola melalui pesanan terkait.

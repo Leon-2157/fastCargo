@@ -16,6 +16,7 @@ use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Services\LiveTelemetryCacheService;
 use App\Modules\Shared\Services\PasswordResetService;
 use App\Modules\Shared\Services\PayGPaymentGatewayService;
+use App\Modules\Shared\Services\ShipmentPickup;
 use App\Notifications\ShipmentStatusNotification;
 use Database\Seeders\AseanCountryOperatorSeeder;
 use Database\Seeders\PortSeeder;
@@ -200,7 +201,7 @@ class DispatchLifecycleAndOperatorAccountsTest extends TestCase
         $this->assertCount($noticeCount, Notification::sent($customer, ShipmentStatusNotification::class));
         $this->artisan('telemetry:simulate', ['--delay' => 0])->assertFailed();
 
-        config(['telemetry.uas_arrivals' => true, 'queue.default' => 'redis']);
+        config(['telemetry.simulation_arrivals' => true, 'queue.default' => 'redis']);
         $this->assertNull($legService->completeLegAndAdvanceChain($leg1));
         config(['queue.default' => 'sync']);
         unserialize($payload)->handle();
@@ -414,13 +415,12 @@ class DispatchLifecycleAndOperatorAccountsTest extends TestCase
             'due_date' => now()->addDays(3),
         ]);
 
-        app(\App\Modules\Shared\Services\ShipmentPickup::class)->ready($customer, $booking->id, 0);
+        app(ShipmentPickup::class)->ready($customer, $booking->id, 0);
         $this->actingAs($idOn->user, 'operator')
             ->getJson('http://operator.fastcargo.local/scanner/lookup?code=RPN-SCAN-COUNTRY-01')
             ->assertJsonFragment(['key' => 'pickup'])->assertJsonMissing(['key' => 'dispatch']);
-        app(\App\Modules\Shared\Services\ShipmentPickup::class)->inspect($idOn->user, $booking->id, 1, 'accepted', null);
+        app(ShipmentPickup::class)->inspect($idOn->user, $booking->id, 1, 'accepted', null);
 
-        // Indonesia Country Operator can scan and receives country-scoped detail & dispatch links.
         $idResponse = $this->actingAs($idOn->user, 'operator')
             ->getJson('http://operator.fastcargo.local/scanner/lookup?code=RPN-SCAN-COUNTRY-01');
 

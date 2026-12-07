@@ -8,7 +8,7 @@ git rev-parse --verify "$target^{commit}" > /dev/null
 violations=0
 checked=0
 largest=0
-policy_dir="$(dirname "${BASH_SOURCE[0]}")/../.github/ci"
+policy_dir="$(dirname "${BASH_SOURCE[0]}")/../../.github/ci"
 declare -A line_limits=()
 while IFS=$'\t' read -r path limit; do
     line_limits["$path"]="$limit"

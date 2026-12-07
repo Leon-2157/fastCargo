@@ -2,7 +2,7 @@
 
 COMPOSE ?= $(shell if command -v podman-compose >/dev/null 2>&1; then echo "podman-compose -f compose.yaml"; else echo "docker compose -f compose.yaml"; fi)
 
-.PHONY: up down restart migrate fresh seed logs shell artisan build cache clear npm-build npm-dev settle-latest
+.PHONY: up down restart migrate fresh seed logs shell artisan build cache clear npm-build npm-dev
 
 # Start all container services in detached mode.
 up:
@@ -68,7 +68,3 @@ npm-build:
 # Start Vite development server.
 npm-dev:
 	npm run dev
-
-# Settle the latest pending PayG QRIS transaction via tinker.
-settle-latest:
-	$(COMPOSE) exec php php artisan tinker --execute="$$tx = \App\Modules\Shared\Models\PaymentTransaction::where('payment_status', 'PENDING')->latest('created_at')->first(); if (!$$tx) { echo 'No pending transaction found.\n'; exit(1); } $$res = app(\App\Modules\Shared\Services\PayGPaymentGatewayService::class)->processSettlement($$tx->transaction_ref); echo 'Settled tx ' . $$tx->transaction_ref . ': ' . ($$res['success'] ? 'SUCCESS' : 'FAILED: ' . $$res['message']) . '\n';"

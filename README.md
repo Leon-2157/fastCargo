@@ -1,65 +1,47 @@
 # FastCargo
 
-FastCargo is an ASEAN cross-border multi-modal freight and logistics platform designed to coordinate ocean, air, and overland cargo operations across a regional Hub-and-Spoke network.
+FastCargo gives shippers and logistics operators a shared record of freight moving across ASEAN hubs by road, sea and air. A booking ties together its route, planned and actual departure, tracking history, changes to the arrival estimate, and signed proof of delivery. Customers can see progress while operators investigate delays and incidents on the affected leg.
 
-## Core Capabilities
+[Open FastCargo](https://leonproject.my.id) · [Request portal access through the maintainer](https://github.com/Leon-2157) · [Development history](https://github.com/Leon-2157/fastCargo/commits)
 
-- **EXPRESS & REGULAR Multi-Leg Booking**: Address-pin pickup and delivery quoting with automated regional Hub-and-Spoke routing across ocean, air, and overland corridors.
-- **Automated Customs Pre-Clearance**: HS code classification and Green, Yellow, and Red channel assessment for cross-border consignments.
-- **Milestone-Protected Escrow Settlement**: Three-stage freight escrow releasing funds progressively across terminal arrival (30%), transit departure (40%), and verified electronic Proof of Delivery (30%).
-- **Real-Time Corridor Tracking & Telemetry**: Live shipment milestone progression, interactive multi-leg route mapping, and automated customer notifications.
-- **Hierarchical Network Operations**: Coordinated execution between National Operators, Hub Officers, cargo manifests, ISO container sealing, incident escalation, and digital delivery confirmation (ePOD).
+| Portal | What you can do |
+|---|---|
+| [Public](docs/portals/PUBLIC.md) | Track a waybill, estimate a rate and apply to operate in the network. |
+| [Customer](docs/portals/CUSTOMER.md) | Book freight, prepare cargo for pickup and follow a shipment through delivery. |
+| [Operator](docs/portals/OPERATOR.md) | Assign legs to manifests, record handovers and review exceptions within an assigned country or hub. |
+| [Admin](docs/portals/ADMIN.md) | Govern the network, review incidents and financial records, and monitor operational metrics. |
 
-## Portals
+## Run locally
 
-- **Public Portal**: Instant waybill tracking, service overview, and regional operator applications.
-- **Customer Portal**: Address-pin booking wizard, invoice checkout, and door-to-door shipment tracking.
-- **Operator Portal**: National network oversight for Country Operators and terminal manifest, dispatch, handover, and ePOD capture for Hub Officers.
-- **Administration Portal**: Network governance, hub and operator approvals, escrow ledger oversight, and platform configuration.
-
-## Local operator profile recovery
-
-If the seeded `operator@fastcargo.com` account reaches recovery codes but receives HTTP 403 on the dashboard, check its `ops_operator_profiles` row. To restore a missing Jakarta profile for the existing account, run:
+Use Git, Docker Compose and Node.js 24 with npm. Add `fastcargo.local`, `customer.fastcargo.local`, `operator.fastcargo.local` and `admin.fastcargo.local` to your local hosts file at `127.0.0.1`. From a fresh checkout, initialize a dedicated development environment.
 
 ```sh
-podman exec fastcargo_php_1 php artisan db:seed --class=HeadOperatorProfileSeeder
+cp .env.example .env
+docker compose up -d mysql redis
+docker compose run --rm --build php composer install
+docker compose run --rm php php artisan key:generate
+docker compose run --rm php php artisan migrate --seed
+npm ci
+npm run build
+docker compose up -d --build php soketi nginx worker worker_telemetry scheduler
 ```
 
-Verify the account has one profile with scope `HUB_OPERATOR` and hub `IDJKT`, then sign in with its registered authenticator.
+Open [the local landing page](http://fastcargo.local:8080). The local seed creates synthetic records. For production releases the reference-data seeder provisions the network separately from user accounts. Environment settings, optional services and test database setup are in [Configuration](docs/operations/CONFIGURATION.md).
+
+After provisioning the isolated test database and test profile, run `docker compose exec php php artisan test --compact`. See [verification results and CI](docs/VERIFICATION.md) and the [release and recovery procedure](docs/operations/RELEASE.md).
+
+## Technical documentation
+
+- [Shipment lifecycle](docs/SHIPMENT-LIFECYCLE.md) covers pickup, dispatch, arrival estimates and delivery.
+- [Architecture and permissions](docs/ARCHITECTURE.md) describes the Laravel portals, MySQL storage, background workers and service boundaries.
+- [Physical data model](docs/DATA-MODEL.md) includes the editable ERD, full schema and field dictionary.
+- [REST API](docs/API.md) includes authenticated examples and the [Postman collection](postman/FastCargo.postman_collection.json).
+- [Technology inventory](docs/TECHNOLOGY.md) records the stack, dependencies and AI tooling. [Attributions](docs/ATTRIBUTIONS.md) credits external material.
+
+## Scope and development priorities
+
+Route plans and last-known observations can be available at different times. The portals expose missing schedules and show location data according to the viewer’s permissions. Priorities for further verification include provider delivery receipts, device-level telemetry and recovery exercises against a specific release. See [verification scope](docs/VERIFICATION.md).
 
 ## License
 
 Proprietary. Copyright FastCargo Enterprise. All rights reserved.
-
-## CargoTrace REST API and local demo
-
-Use the Compose MySQL and PHP services. Install the locked Composer dependencies and run the migrations on the local development database. Seed only a disposable local database when demo accounts and reference data are needed.
-
-```sh
-docker compose exec -T php composer install
-docker compose exec -T php php artisan migrate
-docker compose exec -T php php artisan db:seed
-npm run build
-docker compose exec -T php php artisan route:list --path=api --except-vendor
-docker compose exec -T php php artisan test tests/Feature/Api
-```
-
-The suite uses the isolated `FastCargo_test` database configured in `phpunit.xml`. The existing Nginx listener normally exposes the API at `http://127.0.0.1:8080/api`.
-
-- [Postman collection](postman/FastCargo.postman_collection.json)
-- [API contract and demo](uas/API.md)
-- [Architecture, data dictionary, and constraints](uas/ARCHITECTURE.md)
-
-For an approved deployment, use the existing `deploy.sh` workflow and apply the database migrations with production configuration. The demo accounts and the local payment simulator are for isolated development. Supply deployment credentials through the environment. See [verification evidence](uas/VERIFICATION.md) for the local checks and remaining submission items.
-
-ArcGIS address search helps customers place pickup and delivery pins. FastCargo uses those coordinates to identify serving hubs and check service coverage. Gate numbers and collection instructions travel separately with the private booking.
-
-Set the backend variable `OPENWEATHER_API_KEY` to enable departure forecasts on the Operator manifest detail screen. The forecast uses the origin hub coordinates and the nearest three-hour forecast within 90 minutes of scheduled departure, for upcoming departures within five days. Operators use conditions, wind and precipitation probability to decide whether to verify a disruption and adjust the schedule. Forecasts are cached per location for ten minutes. ETA recalculation follows a confirmed schedule change. [OpenWeather forecast data](https://openweathermap.org/api/forecast5)
-
-## Release and pilot verification
-
-The CargoTrace demo uses an isolated environment and synthetic records. See the [requirements matrix and demo sequence](uas/DEMO.md) and the [local verification evidence](uas/VERIFICATION.md).
-
-Prepare the private server environment before running the release preflight. For the optional pilot, define approved accounts, inboxes and international phone numbers. Set the PayG shared secret and merchant QR, the waG credentials and HTTPS callback, the Resend API key and sending identity, and each enabled AI provider's endpoint and key in the server environment. The Admin portal displays configuration and probe status. See the [configuration inventory and cutover order](uas/CONFIGURATION.md).
-
-Select a verified commit through the release workflow. Follow the [release, smoke, and database recovery procedure](uas/RELEASE.md) and capture direct acceptance evidence with team accounts. Run the synthetic UAS demo on a separate database and service volumes.

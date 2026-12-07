@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "FastCargo UAS REST API",
+    "name": "FastCargo REST API",
     "description": "Run folders individually. Authentication uses private environment variables. Settle the first booking in the Customer portal before running After settlement.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -61,7 +61,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Demo Customer\",\n  \"email\": \"{{registration_email}}\",\n  \"phone\": \"0000000000\",\n  \"password\": \"{{registration_password}}\",\n  \"password_confirmation\": \"{{registration_password}}\",\n  \"privacy_consent\": true\n}",
+              "raw": "{\n  \"name\": \"Sample Customer\",\n  \"email\": \"{{registration_email}}\",\n  \"phone\": \"0000000000\",\n  \"password\": \"{{registration_password}}\",\n  \"password_confirmation\": \"{{registration_password}}\",\n  \"privacy_consent\": true\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -312,7 +312,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"code\": \"{{carrier_code}}\",\n  \"name\": \"Demo Freight\"\n}",
+              "raw": "{\n  \"code\": \"{{carrier_code}}\",\n  \"name\": \"Sample Freight\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -428,7 +428,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"id\": \"{{location_code}}\",\n  \"name\": \"Demo Jakarta hub\",\n  \"city\": \"Jakarta\",\n  \"country_code\": \"ID\",\n  \"hub_tier\": \"LOCAL_HUB\",\n  \"port_type\": \"LAND_HUB\",\n  \"latitude\": -6.2,\n  \"longitude\": 106.84,\n  \"service_radius_km\": 20\n}",
+              "raw": "{\n  \"id\": \"{{location_code}}\",\n  \"name\": \"Jakarta test hub\",\n  \"city\": \"Jakarta\",\n  \"country_code\": \"ID\",\n  \"hub_tier\": \"LOCAL_HUB\",\n  \"port_type\": \"LAND_HUB\",\n  \"latitude\": -6.2,\n  \"longitude\": 106.84,\n  \"service_radius_km\": 20\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -765,7 +765,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"incident_type\": \"WEATHER_HOLD\",\n  \"description\": \"Demo weather interruption\"\n}",
+              "raw": "{\n  \"incident_type\": \"WEATHER_HOLD\",\n  \"description\": \"Weather interruption\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -847,7 +847,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"approval_status\": \"REJECTED\",\n  \"admin_notes\": \"Demo review complete\"\n}",
+              "raw": "{\n  \"approval_status\": \"REJECTED\",\n  \"admin_notes\": \"Review complete\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2375,7 +2375,7 @@
     {
       "name": "Tracking timeline",
       "description": "Refund decisions remain administrative events. An external transfer recorded by Finance appears as refund_transfer_recorded with source administrative and actor_role finance, without coordinates, transfer reference or nominal amount.",
-      "description": "Run on a paid synthetic shipment after Authentication. Use a separate authorized pre-T02 booking for the legacy read. The legacy response fixture demonstrates a missing occurrence timestamp.",
+      "description": "Run on a paid synthetic shipment after Authentication. Use a separate authorized historical booking for the legacy read. The legacy response fixture demonstrates a missing occurrence timestamp.",
       "item": [
         {
           "name": "Record the later occurrence first",
@@ -2404,7 +2404,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"event_name\": \"Inspection recorded by Demo Operator\",\n  \"event_timestamp\": \"2026-11-30T13:00:00+07:00\",\n  \"location_name\": \"Inspection staging area\",\n  \"latitude\": -6.1,\n  \"longitude\": 106.9\n}",
+              "raw": "{\n  \"event_name\": \"Inspection recorded by Field Operator\",\n  \"event_timestamp\": \"2026-11-30T13:00:00+07:00\",\n  \"location_name\": \"Inspection staging area\",\n  \"latitude\": -6.1,\n  \"longitude\": 106.9\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2451,7 +2451,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"event_name\": \"Inspection recorded by Demo Operator\",\n  \"event_timestamp\": \"2026-11-30T13:00:00+07:00\",\n  \"location_name\": \"Inspection staging area\",\n  \"latitude\": -6.1,\n  \"longitude\": 106.9\n}",
+                  "raw": "{\n  \"event_name\": \"Inspection recorded by Field Operator\",\n  \"event_timestamp\": \"2026-11-30T13:00:00+07:00\",\n  \"location_name\": \"Inspection staging area\",\n  \"latitude\": -6.1,\n  \"longitude\": 106.9\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -2469,7 +2469,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"data\": {\n    \"id\": 91,\n    \"event_name\": \"Inspection recorded by Demo Operator\",\n    \"current_status\": \"BOOKED\",\n    \"event_timestamp\": \"2026-11-30T06:00:00.000000Z\",\n    \"latitude\": \"-6.1000000\",\n    \"longitude\": \"106.9000000\",\n    \"event_type\": \"manual_milestone\",\n    \"source\": \"operator\",\n    \"recorded_at\": \"2026-11-30T07:00:00.000000Z\",\n    \"location_source\": \"operator_report\",\n    \"location_hub_id\": null,\n    \"location_name\": \"Inspection staging area\",\n    \"actor_role\": \"operator\",\n    \"actor_user_id\": \"10000000-0000-4000-8000-000000000002\",\n    \"actor_name\": \"Demo Operator\"\n  }\n}"
+              "body": "{\n  \"data\": {\n    \"id\": 91,\n    \"event_name\": \"Inspection recorded by Field Operator\",\n    \"current_status\": \"BOOKED\",\n    \"event_timestamp\": \"2026-11-30T06:00:00.000000Z\",\n    \"latitude\": \"-6.1000000\",\n    \"longitude\": \"106.9000000\",\n    \"event_type\": \"manual_milestone\",\n    \"source\": \"operator\",\n    \"recorded_at\": \"2026-11-30T07:00:00.000000Z\",\n    \"location_source\": \"operator_report\",\n    \"location_hub_id\": null,\n    \"location_name\": \"Inspection staging area\",\n    \"actor_role\": \"operator\",\n    \"actor_user_id\": \"10000000-0000-4000-8000-000000000002\",\n    \"actor_name\": \"Field Operator\"\n  }\n}"
             }
           ]
         },
@@ -2566,7 +2566,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"data\": {\n    \"id\": 92,\n    \"event_name\": \"Packing documents reviewed\",\n    \"current_status\": \"BOOKED\",\n    \"event_timestamp\": \"2026-11-30T05:00:00.000000Z\",\n    \"latitude\": null,\n    \"longitude\": null,\n    \"event_type\": \"manual_milestone\",\n    \"source\": \"operator\",\n    \"recorded_at\": \"2026-11-30T07:01:00.000000Z\",\n    \"location_source\": null,\n    \"location_hub_id\": null,\n    \"location_name\": null,\n    \"actor_role\": \"operator\",\n    \"actor_user_id\": \"10000000-0000-4000-8000-000000000002\",\n    \"actor_name\": \"Demo Operator\"\n  }\n}"
+              "body": "{\n  \"data\": {\n    \"id\": 92,\n    \"event_name\": \"Packing documents reviewed\",\n    \"current_status\": \"BOOKED\",\n    \"event_timestamp\": \"2026-11-30T05:00:00.000000Z\",\n    \"latitude\": null,\n    \"longitude\": null,\n    \"event_type\": \"manual_milestone\",\n    \"source\": \"operator\",\n    \"recorded_at\": \"2026-11-30T07:01:00.000000Z\",\n    \"location_source\": null,\n    \"location_hub_id\": null,\n    \"location_name\": null,\n    \"actor_role\": \"operator\",\n    \"actor_user_id\": \"10000000-0000-4000-8000-000000000002\",\n    \"actor_name\": \"Field Operator\"\n  }\n}"
             }
           ]
         },
@@ -2711,7 +2711,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"data\": [\n    {\n      \"id\": 91,\n      \"event_name\": \"Inspection recorded by Demo Operator\",\n      \"current_status\": \"BOOKED\",\n      \"event_timestamp\": \"2026-11-30T06:00:00.000000Z\",\n      \"latitude\": \"-6.1000000\",\n      \"longitude\": \"106.9000000\",\n      \"event_type\": \"manual_milestone\",\n      \"source\": \"operator\",\n      \"recorded_at\": \"2026-11-30T07:00:00.000000Z\",\n      \"location_source\": \"operator_report\",\n      \"location_hub_id\": null,\n      \"location_name\": \"Inspection staging area\",\n      \"actor_role\": \"operator\",\n      \"actor_user_id\": \"10000000-0000-4000-8000-000000000002\",\n      \"actor_name\": \"Demo Operator\"\n    },\n    {\n      \"id\": 92,\n      \"event_name\": \"Packing documents reviewed\",\n      \"current_status\": \"BOOKED\",\n      \"event_timestamp\": \"2026-11-30T05:00:00.000000Z\",\n      \"latitude\": null,\n      \"longitude\": null,\n      \"event_type\": \"manual_milestone\",\n      \"source\": \"operator\",\n      \"recorded_at\": \"2026-11-30T07:01:00.000000Z\",\n      \"location_source\": null,\n      \"location_hub_id\": null,\n      \"location_name\": null,\n      \"actor_role\": \"operator\",\n      \"actor_user_id\": \"10000000-0000-4000-8000-000000000002\",\n      \"actor_name\": \"Demo Operator\"\n    }\n  ],\n  \"pickup\": {\n    \"ready_for_pickup_at\": null,\n    \"actual_pickup_at\": null,\n    \"pickup_dispatched_at\": null\n  },\n  \"departure\": {\n    \"local_only\": false,\n    \"original_expected_departure_at\": null,\n    \"expected_departure_at\": null,\n    \"departure_schedule_source\": null,\n    \"scheduled_linehaul_arrival_at\": null,\n    \"actual_departure_at\": null\n  },\n  \"arrival\": {\n    \"original_eta_at\": \"2026-12-03T09:00:00.000000Z\",\n    \"current_eta_at\": \"2026-12-03T09:00:00.000000Z\",\n    \"eta_status\": \"ESTIMATED\",\n    \"delay_seconds\": 0,\n    \"delayed\": false,\n    \"delay_severity\": null,\n    \"eta_reason\": null,\n    \"actual_arrival_at\": null\n  },\n  \"carrier_id\": null,\n  \"carrier_name\": null\n}"
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 91,\n      \"event_name\": \"Inspection recorded by Field Operator\",\n      \"current_status\": \"BOOKED\",\n      \"event_timestamp\": \"2026-11-30T06:00:00.000000Z\",\n      \"latitude\": \"-6.1000000\",\n      \"longitude\": \"106.9000000\",\n      \"event_type\": \"manual_milestone\",\n      \"source\": \"operator\",\n      \"recorded_at\": \"2026-11-30T07:00:00.000000Z\",\n      \"location_source\": \"operator_report\",\n      \"location_hub_id\": null,\n      \"location_name\": \"Inspection staging area\",\n      \"actor_role\": \"operator\",\n      \"actor_user_id\": \"10000000-0000-4000-8000-000000000002\",\n      \"actor_name\": \"Field Operator\"\n    },\n    {\n      \"id\": 92,\n      \"event_name\": \"Packing documents reviewed\",\n      \"current_status\": \"BOOKED\",\n      \"event_timestamp\": \"2026-11-30T05:00:00.000000Z\",\n      \"latitude\": null,\n      \"longitude\": null,\n      \"event_type\": \"manual_milestone\",\n      \"source\": \"operator\",\n      \"recorded_at\": \"2026-11-30T07:01:00.000000Z\",\n      \"location_source\": null,\n      \"location_hub_id\": null,\n      \"location_name\": null,\n      \"actor_role\": \"operator\",\n      \"actor_user_id\": \"10000000-0000-4000-8000-000000000002\",\n      \"actor_name\": \"Field Operator\"\n    }\n  ],\n  \"pickup\": {\n    \"ready_for_pickup_at\": null,\n    \"actual_pickup_at\": null,\n    \"pickup_dispatched_at\": null\n  },\n  \"departure\": {\n    \"local_only\": false,\n    \"original_expected_departure_at\": null,\n    \"expected_departure_at\": null,\n    \"departure_schedule_source\": null,\n    \"scheduled_linehaul_arrival_at\": null,\n    \"actual_departure_at\": null\n  },\n  \"arrival\": {\n    \"original_eta_at\": \"2026-12-03T09:00:00.000000Z\",\n    \"current_eta_at\": \"2026-12-03T09:00:00.000000Z\",\n    \"eta_status\": \"ESTIMATED\",\n    \"delay_seconds\": 0,\n    \"delayed\": false,\n    \"delay_severity\": null,\n    \"eta_reason\": null,\n    \"actual_arrival_at\": null\n  },\n  \"carrier_id\": null,\n  \"carrier_name\": null\n}"
             }
           ]
         },
@@ -2780,7 +2780,7 @@
                 }
               ],
               "cookie": [],
-              "body": "{\n  \"data\": [\n    {\n      \"id\": 91,\n      \"event_name\": \"Inspection recorded by Demo Operator\",\n      \"current_status\": \"BOOKED\",\n      \"event_timestamp\": \"2026-11-30T06:00:00.000000Z\",\n      \"latitude\": \"-6.1000000\",\n      \"longitude\": \"106.9000000\",\n      \"event_type\": \"manual_milestone\",\n      \"source\": \"operator\",\n      \"recorded_at\": \"2026-11-30T07:00:00.000000Z\",\n      \"location_source\": \"operator_report\",\n      \"location_hub_id\": null,\n      \"location_name\": \"Inspection staging area\",\n      \"actor_role\": \"operator\",\n      \"actor_user_id\": \"10000000-0000-4000-8000-000000000002\",\n      \"actor_name\": \"Demo Operator\"\n    },\n    {\n      \"id\": 92,\n      \"event_name\": \"Packing documents reviewed\",\n      \"current_status\": \"BOOKED\",\n      \"event_timestamp\": \"2026-11-30T05:00:00.000000Z\",\n      \"latitude\": null,\n      \"longitude\": null,\n      \"event_type\": \"manual_milestone\",\n      \"source\": \"operator\",\n      \"recorded_at\": \"2026-11-30T07:01:00.000000Z\",\n      \"location_source\": null,\n      \"location_hub_id\": null,\n      \"location_name\": null,\n      \"actor_role\": \"operator\",\n      \"actor_user_id\": \"10000000-0000-4000-8000-000000000002\",\n      \"actor_name\": \"Demo Operator\"\n    }\n  ],\n  \"pickup\": {\n    \"ready_for_pickup_at\": null,\n    \"actual_pickup_at\": null,\n    \"pickup_dispatched_at\": null\n  },\n  \"departure\": {\n    \"local_only\": false,\n    \"original_expected_departure_at\": null,\n    \"expected_departure_at\": null,\n    \"departure_schedule_source\": null,\n    \"scheduled_linehaul_arrival_at\": null,\n    \"actual_departure_at\": null\n  },\n  \"arrival\": {\n    \"original_eta_at\": \"2026-12-03T09:00:00.000000Z\",\n    \"current_eta_at\": \"2026-12-03T09:00:00.000000Z\",\n    \"eta_status\": \"ESTIMATED\",\n    \"delay_seconds\": 0,\n    \"delayed\": false,\n    \"delay_severity\": null,\n    \"eta_reason\": null,\n    \"actual_arrival_at\": null\n  },\n  \"carrier_id\": null,\n  \"carrier_name\": null\n}"
+              "body": "{\n  \"data\": [\n    {\n      \"id\": 91,\n      \"event_name\": \"Inspection recorded by Field Operator\",\n      \"current_status\": \"BOOKED\",\n      \"event_timestamp\": \"2026-11-30T06:00:00.000000Z\",\n      \"latitude\": \"-6.1000000\",\n      \"longitude\": \"106.9000000\",\n      \"event_type\": \"manual_milestone\",\n      \"source\": \"operator\",\n      \"recorded_at\": \"2026-11-30T07:00:00.000000Z\",\n      \"location_source\": \"operator_report\",\n      \"location_hub_id\": null,\n      \"location_name\": \"Inspection staging area\",\n      \"actor_role\": \"operator\",\n      \"actor_user_id\": \"10000000-0000-4000-8000-000000000002\",\n      \"actor_name\": \"Field Operator\"\n    },\n    {\n      \"id\": 92,\n      \"event_name\": \"Packing documents reviewed\",\n      \"current_status\": \"BOOKED\",\n      \"event_timestamp\": \"2026-11-30T05:00:00.000000Z\",\n      \"latitude\": null,\n      \"longitude\": null,\n      \"event_type\": \"manual_milestone\",\n      \"source\": \"operator\",\n      \"recorded_at\": \"2026-11-30T07:01:00.000000Z\",\n      \"location_source\": null,\n      \"location_hub_id\": null,\n      \"location_name\": null,\n      \"actor_role\": \"operator\",\n      \"actor_user_id\": \"10000000-0000-4000-8000-000000000002\",\n      \"actor_name\": \"Field Operator\"\n    }\n  ],\n  \"pickup\": {\n    \"ready_for_pickup_at\": null,\n    \"actual_pickup_at\": null,\n    \"pickup_dispatched_at\": null\n  },\n  \"departure\": {\n    \"local_only\": false,\n    \"original_expected_departure_at\": null,\n    \"expected_departure_at\": null,\n    \"departure_schedule_source\": null,\n    \"scheduled_linehaul_arrival_at\": null,\n    \"actual_departure_at\": null\n  },\n  \"arrival\": {\n    \"original_eta_at\": \"2026-12-03T09:00:00.000000Z\",\n    \"current_eta_at\": \"2026-12-03T09:00:00.000000Z\",\n    \"eta_status\": \"ESTIMATED\",\n    \"delay_seconds\": 0,\n    \"delayed\": false,\n    \"delay_severity\": null,\n    \"eta_reason\": null,\n    \"actual_arrival_at\": null\n  },\n  \"carrier_id\": null,\n  \"carrier_name\": null\n}"
             }
           ]
         },

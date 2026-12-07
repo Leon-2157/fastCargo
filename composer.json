@@ -1,10 +1,10 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "fastcargo/fastcargo",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
-    "license": "MIT",
+    "description": "Freight booking, dispatch, tracking and proof of delivery for the FastCargo network.",
+    "keywords": ["logistics", "freight", "tracking"],
+    "license": "proprietary",
     "require": {
         "php": "^8.3",
         "bacon/bacon-qr-code": "^3.0",
