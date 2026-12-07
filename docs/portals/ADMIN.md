@@ -10,4 +10,14 @@ Use the dashboard to inspect active shipments, unresolved incidents, approvals a
 | Reports and audit | Filter and export operational reports. Inspect the actor, action, timing and recorded changes in the audit trail. |
 | System operations | Inspect service health and integration status. An authorized Super Admin can manage eligible integration settings when the editor is enabled. |
 
-[Administration routes](../../app/Modules/Admin/routes.php) · [Security and privacy](../ARCHITECTURE.md#security-and-privacy)
+[Administration routes](../../app/Modules/Admin/routes.php) · [Security and privacy](../ARCHITECTURE.md#security-and-privacy) · [Full screenshot gallery](../dokumentasi/README.md)
+
+## Screenshots
+
+| Governance cockpit & spatial map | Shipment detail (`RPN-20261207-MFWI`) |
+| :---: | :---: |
+| ![Admin governance cockpit](../dokumentasi/admin/02-kokpit-tata-kelola-admin.png) | ![Admin shipment detail](../dokumentasi/admin/03-detail-pengiriman-admin.png) |
+
+| Three-stage escrow & operator payout splits | Append-only immutable audit trail | System & AI settings |
+| :---: | :---: | :---: |
+| ![Admin escrow ledger](../dokumentasi/admin/05-keuangan-escrow-dan-faktur.png) | ![Admin immutable audit trail](../dokumentasi/admin/06-jejak-audit-imutable.png) | ![Admin system settings](../dokumentasi/admin/07-pengaturan-sistem-dan-kesehatan.png) |

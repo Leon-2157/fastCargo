@@ -33,3 +33,15 @@ Operator corrections require a reason and a future timestamp or an explicit unkn
 ## Operational reporting
 
 The Admin report counts bookings by status and carrier. Delay rate uses delayed shipments divided by total shipments. Exception rate uses distinct shipments with unresolved incidents divided by total shipments. Open-exception counts measure incident records. A shipment with two open incidents contributes once to the exception-rate numerator.
+
+## End-to-end visual walkthrough (`IDJKT` → `SGSIN`)
+
+The screenshots below trace waybill `RPN-20261207-MFWI` across Customer, Indonesia Operator (`on_id`), Singapore Operator (`on_sg`), and Admin portals. See the [full visual gallery](dokumentasi/README.md) for all 32 screens.
+
+| Stage | Screen |
+| :--- | :--- |
+| 1. Route & quote (`IDJKT` → `SGSIN`) | ![Route preview wizard](dokumentasi/customer/03-wizard-rute-id-sg.png) |
+| 2. Invoice & QRIS escrow settlement | ![QRIS invoice checkout](dokumentasi/customer/05-faktur-pembayaran-qris.png) |
+| 3. Origin pickup & fleet dispatch (Operator ID) | ![Operator ID pickup inspection](dokumentasi/operator-id/03-inspeksi-penjemputan-id.png) |
+| 4. Destination handover & ePOD (Operator SG) | ![Operator SG ePOD signature](dokumentasi/operator-sg/03-terminal-epod-sg.png) |
+| 5. Delivered multi-leg tracking & escrow release | ![Customer live tracking and ePOD](dokumentasi/customer/07-pelacakan-live-dan-epod.png) |

@@ -7,4 +7,14 @@ Register and verify the account email before entering the dashboard. Prepare pic
 3. Follow milestones, manifest schedules, changes in ETA and notifications. Open the booking for customs documents, delivery preferences or a claim.
 4. After delivery, review the signed proof and submit a shipment rating where available.
 
-Profile and privacy actions apply to the signed-in customer. [Customer routes](../../app/Modules/Customer/routes.php) · [Shipment rules](../SHIPMENT-LIFECYCLE.md)
+Profile and privacy actions apply to the signed-in customer. [Customer routes](../../app/Modules/Customer/routes.php) · [Shipment rules](../SHIPMENT-LIFECYCLE.md) · [Full screenshot gallery](../dokumentasi/README.md)
+
+## Screenshots
+
+| Executive dashboard & live map | Booking wizard (`IDJKT` → `SGSIN`) |
+| :---: | :---: |
+| ![Customer dashboard](../dokumentasi/customer/02-dasbor-pelanggan.png) | ![Customer booking wizard](../dokumentasi/customer/03-wizard-rute-id-sg.png) |
+
+| Invoice & live QRIS gateway | Authenticated multi-leg tracking & ePOD |
+| :---: | :---: |
+| ![Customer QRIS invoice](../dokumentasi/customer/05-faktur-pembayaran-qris.png) | ![Customer live tracking](../dokumentasi/customer/07-pelacakan-live-dan-epod.png) |

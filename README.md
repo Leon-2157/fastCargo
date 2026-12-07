@@ -11,6 +11,16 @@ FastCargo gives shippers and logistics operators a shared record of freight movi
 | [Operator](docs/portals/OPERATOR.md) | Assign legs to manifests, record handovers and review exceptions within an assigned country or hub. |
 | [Admin](docs/portals/ADMIN.md) | Govern the network, review incidents and financial records, and monitor operational metrics. |
 
+## Interface preview
+
+![FastCargo public 3D globe landing portal](docs/dokumentasi/public/01-landing-globe.png)
+
+| Customer booking & live corridor | Operator cross-border telemetry & ePOD | Admin escrow & audit cockpit |
+| :---: | :---: | :---: |
+| ![Customer booking wizard](docs/dokumentasi/customer/03-wizard-rute-id-sg.png) | ![Operator ePOD terminal](docs/dokumentasi/operator-sg/03-terminal-epod-sg.png) | ![Admin escrow ledger](docs/dokumentasi/admin/05-keuangan-escrow-dan-faktur.png) |
+
+Browse all 32 desktop and mobile screenshots across the end-to-end Jakarta (`IDJKT`) → Singapore (`SGSIN`) flow in the [visual documentation gallery](docs/dokumentasi/README.md).
+
 ## Run locally
 
 Use Git, Docker Compose and Node.js 24 with npm. Add `fastcargo.local`, `customer.fastcargo.local`, `operator.fastcargo.local` and `admin.fastcargo.local` to your local hosts file at `127.0.0.1`. From a fresh checkout, initialize a dedicated development environment.
