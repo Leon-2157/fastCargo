@@ -31,6 +31,7 @@
     window.__fcI18n = @js(trans('js'));
     window.__fcCountryStates = @js(app(\App\Modules\Shared\Services\ActiveServiceCountryService::class)->mapCountryStatesPayload());
   </script>
+  {{ Vite::fonts() }}
   @vite(['resources/css/app.css', 'resources/js/app.js'])
   <link rel="stylesheet" href="/assets/vendor/fontawesome/css/all.min.css">
   @livewireStyles
@@ -125,7 +126,7 @@
         'min-h-dvh lg:min-h-0 lg:h-full lg:overflow-hidden' => $operatorViewportLock,
         'min-h-dvh' => ! $operatorViewportLock,
       ])>
-        <x-layout.operator-topbar :is-country-operator="$isCountryOperator" :user="$currentUser" :page-title="$activePageTitle" />
+        <x-layout.operator-topbar :is-country-operator="$isCountryOperator" :user="$currentUser" :page-title="$activePageTitle" :as-heading="! preg_match('/<h1[\s>]/i', $operatorMainContent)" />
         <x-governance.announcements audience="OPERATOR" />
 
         <main id="main" @class([
@@ -400,9 +401,7 @@
       </div>
     </div>
   @endif
-
   @livewire('ai-chat-widget', ['role' => $currentRole, 'pageContext' => $pageContext ?? []])
-
   @if ($isCustomer && $currentUser)
     <x-governance.onboarding-tour :user="$currentUser" />
   @endif

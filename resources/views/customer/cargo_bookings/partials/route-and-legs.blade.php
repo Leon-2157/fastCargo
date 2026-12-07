@@ -28,7 +28,7 @@
         : ($linehaulLeg?->transport_mode ?? $booking->route?->transport_mode ?? ($booking->service_tier === 'EXPRESS' ? 'AIR / EXPRESS' : 'MULTI-LEG'));
 @endphp
 
-<x-ui.card :title="__('Route & Transit Corridor')" icon="route" padding="p-4">
+<x-ui.card :heading-level="2" :title="__('Route & Transit Corridor')" icon="route" padding="p-4">
     <x-slot:actions>
         @if ($booking->total_distance_km !== null)
             <x-ui.badge tone="slate" size="xs" class="font-mono tabular-nums">
@@ -44,7 +44,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-11 gap-3 items-center rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-center">
             <div class="sm:col-span-4 space-y-0.5 min-w-0">
                 <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">{{ __('Origin Hub') }}</span>
-                <h4 class="font-display text-sm font-bold text-ink-primary truncate">{{ $showOrigHub?->name ?? __('Origin Hub') }}</h4>
+                <h3 class="font-display text-sm font-bold text-ink-primary break-words">{{ $showOrigHub?->name ?? __('Origin Hub') }}</h3>
                 <p class="text-xs text-ink-muted">{{ $directory->formatHubLabel($showOrigHub) }}</p>
             </div>
 
@@ -55,7 +55,7 @@
 
             <div class="sm:col-span-4 space-y-0.5 min-w-0">
                 <span class="text-[11px] font-semibold uppercase tracking-wider text-blue-700">{{ __('Destination Hub') }}</span>
-                <h4 class="font-display text-sm font-bold text-ink-primary truncate">{{ $showDestHub?->name ?? __('Destination Hub') }}</h4>
+                <h3 class="font-display text-sm font-bold text-ink-primary break-words">{{ $showDestHub?->name ?? __('Destination Hub') }}</h3>
                 <p class="text-xs text-ink-muted">{{ $directory->formatHubLabel($showDestHub) }}</p>
             </div>
         </div>

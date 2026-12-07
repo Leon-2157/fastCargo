@@ -4,15 +4,17 @@ import { initGlobalStarfield } from './ui/global-starfield.js';
 import { initModalController, Modal, Dropdown } from './ui/modal-controller.js';
 import { initDropdownCollapse, Collapse } from './ui/dropdown-collapse.js';
 import { initClipboard, copyToClipboard } from './ui/clipboard.js';
+import { initResponsiveTables } from './ui/responsive-tables.js';
 import { initNotificationCenter } from './ui/notifications.js';
 import { initOnboardingTour } from './ui/onboarding-tour.js';
 import { initGovernanceContent } from './ui/governance-content.js';
 import { initOperatorQrScanner } from './operator/qr-scanner.js';
 import { initBulkLegActions } from './operator/bulk-leg-actions.js';
 import { initLiveGpsPush } from './operator/live-gps-push.js';
+import { initEpodTerminal } from './operator/epod-terminal.js';
+import { initOperatorDashboardTabs } from './operator/dashboard-tabs.js';
 import { syncWizardQrisCountdown } from './qris/wizard-countdown.js';
 import * as FastCargoQris from './qris/decoder.js';
-import { initAdminSettings, focusTestButton } from './settings/index.js';
 
 const MAP_SELECTOR = [
     '#shipmentMap',
@@ -33,6 +35,16 @@ const MAP_SELECTOR = [
 
 let mapsPromise = null;
 let landingPromise = null;
+let settingsPromise = null;
+
+function loadAdminSettings() {
+    if (!window.FastCargoAdminSettingsConfig) return;
+    settingsPromise ??= import('./settings/index.js').catch((error) => {
+        settingsPromise = null;
+        throw error;
+    });
+    settingsPromise.then((settings) => settings.initAdminSettings()).catch(console.error);
+}
 
 function installLazyMapProxies() {
     if (typeof window === 'undefined' || window.__fcMapsReady) {
@@ -130,10 +142,10 @@ function exposeGlobals() {
     window.FastCargoClipboard = window.FastCargoClipboard || { copyToClipboard, initClipboard };
     window.FastCargoQris = window.FastCargoQris || FastCargoQris.default || FastCargoQris;
     window.FastCargoAdminSettings = window.FastCargoAdminSettings || {
-        init: initAdminSettings,
-        focusTestButton,
+        init: loadAdminSettings,
+        focusTestButton: () => settingsPromise?.then((settings) => settings.focusTestButton()),
     };
-    window.focusTestButton = focusTestButton;
+    window.focusTestButton ??= window.FastCargoAdminSettings.focusTestButton;
 
     installLazyMapProxies();
 
@@ -158,6 +170,7 @@ export function initFastCargoApp() {
     initModalController();
     initDropdownCollapse();
     initClipboard();
+    initResponsiveTables();
     initNotificationCenter();
     initCustomerCockpit();
     initOnboardingTour();
@@ -165,21 +178,52 @@ export function initFastCargoApp() {
     initOperatorQrScanner();
     initBulkLegActions();
     initLiveGpsPush();
-    initAdminSettings();
+    initEpodTerminal();
+    initOperatorDashboardTabs();
+    loadAdminSettings();
     detectAndBootMaps();
     syncWizardQrisCountdown();
+    syncBookingWizard();
     registerServiceWorker();
+}
+
+function syncBookingWizard(focusError = false) {
+    const root = document.getElementById('bookingWizardRoot');
+    if (!root) return;
+
+    for (const error of root.querySelectorAll('[data-wizard-field-error]')) {
+        const input = document.getElementById(error.dataset.wizardFieldError);
+        input?.setAttribute('aria-invalid', String(!error.hidden));
+    }
+
+    if (focusError) {
+        root.querySelector('input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"], [role="radiogroup"][aria-invalid="true"] input:not(:disabled)')?.focus();
+    }
+
+    const success = root.querySelector('#wizardSuccessModal');
+    if (success) {
+        if (success.dataset.fcCancelBound !== '1') {
+            success.dataset.fcCancelBound = '1';
+            success.addEventListener('cancel', (event) => {
+                event.preventDefault();
+                success.querySelector('[data-wizard-dismiss]')?.click();
+            });
+        }
+        if (!success.open) {
+            success.showModal();
+        }
+    }
 }
 
 function registerServiceWorker() {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator) || window.__fcSwRegistered) {
         return;
     }
-    if (window.location.protocol !== 'https:' && window.location.hostname !== 'localhost' && !window.location.hostname.endsWith('.local')) {
+    if (!window.isSecureContext) {
         return;
     }
     window.__fcSwRegistered = true;
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    navigator.serviceWorker.register('/sw.js').catch(() => { window.__fcSwRegistered = false; });
 }
 
 exposeGlobals();
@@ -197,18 +241,29 @@ if (typeof document !== 'undefined') {
         initModalController();
         initDropdownCollapse();
         initClipboard();
-        initAdminSettings();
+        initResponsiveTables();
+        initOperatorQrScanner();
+        initEpodTerminal();
+        initOperatorDashboardTabs();
+        loadAdminSettings();
         detectAndBootMaps();
         syncWizardQrisCountdown();
+        syncBookingWizard();
     });
 
     document.addEventListener('livewire:init', () => {
         if (window.Livewire && typeof window.Livewire.hook === 'function' && !window.__fcAppCommitHooked) {
             window.__fcAppCommitHooked = true;
-            window.Livewire.hook('commit', ({ succeed }) => {
+            window.Livewire.hook('morph.removing', ({ el }) => {
+                if (el.matches('dialog#wizardSuccessModal[open]')) el.close();
+            });
+            window.Livewire.hook('commit', ({ component, commit, succeed }) => {
                 succeed(() => requestAnimationFrame(() => {
                     detectAndBootMaps();
                     syncWizardQrisCountdown();
+                    if (component.el?.id === 'bookingWizardRoot') {
+                        syncBookingWizard(commit.calls.some(({ method }) => ['nextStep', 'openCustomsReview'].includes(method)));
+                    }
                 }));
             });
         }

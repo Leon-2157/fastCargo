@@ -105,7 +105,7 @@
         >
             <div class="xl:col-span-7 min-w-0">
                 @if (\App\Modules\Shared\Services\SettingsMode::locked())
-                    <x-ui.card :title="__('AI provider status')" padding="p-5">
+                    <x-ui.card :heading-level="2" :title="__('AI provider status')" padding="p-5">
                         <p>{{ __('Active engine') }} · {{ $aiConfig['active_label'] }}</p>
                         <form method="POST" action="{{ route('admin.settings.ai.test', [], false) }}" class="mt-3 flex flex-wrap gap-2">
                             @csrf
@@ -144,7 +144,7 @@
             class="min-w-0{{ $initialTab !== 'payment' ? ' hidden' : '' }}"
         >
             @if (\App\Modules\Shared\Services\SettingsMode::locked())
-                <x-ui.card :title="__('Payment gateway status')" padding="p-5">
+                <x-ui.card :heading-level="2" :title="__('Payment gateway status')" padding="p-5">
                     <dl class="space-y-2">
                         <div><dt>{{ __('Gateway process') }}</dt><dd>{{ ($paygConfig['status']['reachable'] ?? false) ? __('Reachable') : __('Unavailable') }}</dd></div>
                         <div><dt>{{ __('Merchant QRIS') }}</dt><dd>{{ $paygConfig['is_merchant_configured'] ? __('Configured') : __('Not Set') }}</dd></div>

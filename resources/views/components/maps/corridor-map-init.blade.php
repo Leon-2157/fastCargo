@@ -28,6 +28,7 @@
       'origin' => $origin,
       'destination' => $destination,
       'currentPos' => $corridorPosition,
+      'timeZone' => $publicMap ? null : app(\App\Modules\Shared\Services\UserTimezoneService::class)->resolve(),
       'history' => $history->map(fn ($event) => [
           'point' => [(float) $event->longitude, (float) $event->latitude],
           'status' => __(str_replace('_', ' ', $event->current_status)),

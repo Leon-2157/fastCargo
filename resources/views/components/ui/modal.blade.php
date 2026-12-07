@@ -16,15 +16,11 @@
     $sizeClass = $sizes[$size] ?? $sizes['md'];
 @endphp
 
-<div
+<dialog
     id="{{ $id }}"
     {{ $attributes->merge(['class' => 'modal fixed inset-0 z-[1055] overflow-y-auto p-4 sm:p-6']) }}
-    tabindex="-1"
-    role="dialog"
-    aria-modal="true"
     aria-labelledby="{{ $id }}-title"
-    aria-hidden="true"
-    @if($staticBackdrop) data-bs-backdrop="static" data-fc-backdrop="static" @endif
+    @if($staticBackdrop) data-bs-backdrop="static" data-fc-backdrop="static" data-bs-keyboard="false" @endif
 >
     <div class="fc-modal-panel mx-auto my-8 w-full {{ $sizeClass }} rounded-xl overflow-hidden">
         <header class="flex items-start justify-between gap-4 border-b border-border-subtle px-5 py-4 min-w-0">
@@ -40,6 +36,7 @@
             </div>
             <button
                 type="button"
+                autofocus
                 data-bs-dismiss="modal"
                 data-fc-dismiss="modal"
                 aria-label="{{ __('Close modal') }}"
@@ -59,4 +56,4 @@
             </footer>
         @endisset
     </div>
-</div>
+</dialog>

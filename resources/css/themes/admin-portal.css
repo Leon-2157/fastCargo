@@ -136,7 +136,7 @@ html:has(> body[data-portal-role="admin"]) {
 [data-portal-role="admin"],
 [data-portal-role="admin"] * {
     scrollbar-width: thin;
-    scrollbar-color: #1E293B #050914;
+    scrollbar-color: #64748B #050914;
 }
 
 [data-portal-role="admin"]::-webkit-scrollbar,
@@ -152,7 +152,7 @@ html:has(> body[data-portal-role="admin"]) {
 
 [data-portal-role="admin"]::-webkit-scrollbar-thumb,
 [data-portal-role="admin"] *::-webkit-scrollbar-thumb {
-    background: #1E293B;
+    background: #64748B;
     border-radius: 9999px;
     border: 1px solid #050914;
 }
@@ -208,4 +208,18 @@ html:has(> body[data-portal-role="admin"]) {
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
     }
+}
+
+[data-portal-role="admin"] :is(input, textarea):autofill {
+    border-color: var(--color-cyan-glow);
+}
+
+[data-portal-role="admin"] :is(input, textarea):-webkit-autofill {
+    -webkit-text-fill-color: #F8FAFC;
+    box-shadow: 0 0 0 1000px #111B33 inset;
+}
+
+[data-portal-role="admin"] :is(input, textarea):-webkit-autofill:focus-visible {
+    outline: 2px solid var(--color-cyan-glow);
+    outline-offset: 2px;
 }

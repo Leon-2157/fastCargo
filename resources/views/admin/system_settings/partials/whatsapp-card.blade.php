@@ -14,7 +14,7 @@
     }
 @endphp
 
-<x-ui.card :title="__('WhatsApp Gateway')" :subtitle="__('Real-time device session, QR pairing, and bot AI routing')" icon="send" padding="p-5">
+<x-ui.card :heading-level="2" :title="__('WhatsApp Gateway')" :subtitle="__('Real-time device session, QR pairing, and bot AI routing')" icon="send" padding="p-5">
     <x-slot:actions>
         <div id="wag-status-badge">
             @if (!$isReachable)

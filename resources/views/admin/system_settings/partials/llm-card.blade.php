@@ -3,7 +3,7 @@
     $isPrimaryRest = in_array($currentAi, ['rest_llm', 'gemini'], true);
 @endphp
 
-<x-ui.card :title="__('AI / LLM Engine')" :subtitle="__('Active inference router, credentials, and model registry')" icon="sparkle" padding="p-5">
+<x-ui.card :heading-level="2" :title="__('AI / LLM Engine')" :subtitle="__('Active inference router, credentials, and model registry')" icon="sparkle" padding="p-5">
     <x-slot:actions>
         <span id="activeAiBadge" class="fc-badge {{ $isPrimaryRest ? 'fc-badge-cyan' : 'fc-badge-indigo' }}">
             {{ __('Active: :provider', ['provider' => $aiConfig['active_label'] ?? strtoupper($currentAi)]) }}

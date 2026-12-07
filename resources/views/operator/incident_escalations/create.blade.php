@@ -4,7 +4,7 @@
 
 @section('content')
 @if (!$booking)
-    <x-ui.card :title="__('File Incident')">
+    <x-ui.card :heading-level="2" :title="__('File Incident')">
         @if ($bookings->isEmpty())
             <p>{{ __('No paid shipments are available for incident reporting.') }}</p>
         @else

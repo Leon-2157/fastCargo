@@ -174,7 +174,9 @@ return [
     ],
     'clipboard' => [
         'copied' => 'Copied',
+        'failed' => 'Could not copy. Select the value and copy it manually.',
     ],
+    'table' => ['scrollable' => 'Scrollable table'],
     'tour' => [
         'step1_title' => 'Navigate your workspace',
         'step1_detail' => 'Use the navigation bar to switch between your overview, bookings, invoices, and account profile.',

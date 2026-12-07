@@ -107,6 +107,7 @@
                         />
                         <x-ui.input
                             name="recipient_phone"
+                            type="tel"
                             :label="__('Recipient Contact Phone')"
                             :value="old('recipient_phone')"
                             placeholder="+628123456789"
@@ -184,13 +185,14 @@
                             <label for="epodPhotoInput" class="fc-label mb-1.5">{{ __('Optional Handover Photo') }}</label>
                             <input
                                 id="epodPhotoInput"
+                                @error('photo') aria-invalid="true" aria-describedby="epodPhotoError" @enderror
                                 type="file"
                                 name="photo"
                                 accept=".jpg,.jpeg,.png,.webp"
                                 class="fc-input min-h-[44px] w-full text-xs file:mr-3 file:rounded-full file:border-0 file:bg-[#1A73FF]/20 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-[#93C5FD] hover:file:bg-[#1A73FF]/30 cursor-pointer"
                             />
                             @error('photo')
-                                <p role="alert" class="mt-1.5 text-xs font-medium text-[#FCA5A5]">{{ $message }}</p>
+                                <p id="epodPhotoError" role="alert" class="mt-1.5 text-xs font-medium text-[#FCA5A5]">{{ $message }}</p>
                             @enderror
                         </div>
                         <div class="font-mono tabular-nums text-[#A1A7B3] space-y-1.5 min-w-0">
@@ -214,7 +216,7 @@
                             </p>
                         </div>
                         <span
-                            id="epodSignatureState"
+                            id="epodSignatureState" role="status"
                             data-signed-label="{{ __('Signed') }}"
                             data-unsigned-label="{{ __('Unsigned') }}"
                             class="inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-[#13161B] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#A1A7B3] shrink-0"
@@ -225,32 +227,39 @@
                     </div>
 
                     <div class="space-y-2 min-w-0">
-                        <div class="rounded-xl bg-[#F8FAFC] border border-white/15 p-1 overflow-hidden">
+                        <div class="relative rounded-xl bg-[#F8FAFC] border border-white/15 p-1 overflow-hidden [color-scheme:light]">
                             <canvas
                                 id="signatureCanvas"
                                 width="600"
                                 height="200"
-                                tabindex="-1"
-                                class="w-full h-[200px] block cursor-crosshair touch-none rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
+                                tabindex="0"
+                                class="peer w-full h-[200px] block cursor-crosshair touch-none rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
                                 aria-label="{{ __('Recipient electronic signature pad') }}"
+                                aria-describedby="epodSignatureHelp epodSignatureError{{ $errors->has('signature_data') ? ' epodSignatureServerError' : '' }}"
+                                @error('signature_data') aria-invalid="true" @enderror
                             ></canvas>
+                            <span id="epodKeyboardSignatureCursor" aria-hidden="true"
+                                class="pointer-events-none absolute left-1/2 top-1/2 hidden size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#1461DB] bg-white peer-focus-visible:block"></span>
                         </div>
                         <input type="hidden" name="signature_data" id="signatureData">
                         @error('signature_data')
-                            <p role="alert" class="text-xs font-medium text-[#FCA5A5]">{{ $message }}</p>
+                            <p id="epodSignatureServerError" role="alert" class="text-xs font-medium text-[#FCA5A5]">{{ $message }}</p>
                         @enderror
-                        <p id="epodSignatureError" role="alert" class="hidden text-xs font-medium text-[#FCA5A5]">
-                            {{ __('Please draw the recipient signature inside the pad before submitting.') }}
-                        </p>
-                        <p class="text-xs text-[#A1A7B3]">
+                        <p id="epodSignatureError" role="alert"
+                            data-empty-error="{{ __('Please draw the recipient signature inside the pad before submitting.') }}"
+                            class="hidden text-xs font-medium text-[#FCA5A5]"></p>
+                        <p id="epodSignatureHelp" class="text-xs text-[#A1A7B3]">
                             {{ __('Sign with finger or stylus on touchscreen devices, or mouse pointer on desktop.') }}
+                            {{ __('With a keyboard, use the arrow keys to move and Space to lower or lift the pen.') }}
                         </p>
+                        <span id="epodKeyboardPenStatus" role="status" class="sr-only"
+                            data-pen-down="{{ __('Pen down') }}" data-pen-up="{{ __('Pen up') }}"></span>
                     </div>
 
                     <div class="space-y-2.5 pt-1">
                         <button
                             type="button"
-                            onclick="clearSignature()"
+                            data-epod-clear
                             class="w-full min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full border border-[#EF4444]/40 bg-[#EF4444]/14 hover:bg-[#EF4444]/24 px-5 text-xs font-semibold text-[#FCA5A5] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EF4444]"
                         >
                             <x-icon name="close" :size="15" class="shrink-0" />
@@ -297,202 +306,3 @@
     </form>
 </div>
 @endsection
-
-@push('scripts')
-<script>
-  (function () {
-    function initEpodTerminal() {
-      const form = document.getElementById('epodForm');
-      const latInput = document.getElementById('epodLat');
-      const lngInput = document.getElementById('epodLng');
-      const epodGpsBtn = document.getElementById('epodGpsBtn');
-      const epodGpsFeedback = document.getElementById('epodGpsFeedback');
-      const submitBtn = document.getElementById('epodSubmitBtn');
-      const sigError = document.getElementById('epodSignatureError');
-
-      function showGpsFeedback(message, isError) {
-        if (!epodGpsFeedback) return;
-        epodGpsFeedback.textContent = message;
-        epodGpsFeedback.setAttribute('role', isError ? 'alert' : 'status');
-        epodGpsFeedback.className = isError
-          ? 'text-xs font-medium rounded-xl px-3 py-2 border border-[#EF4444]/35 bg-[#EF4444]/12 text-[#FCA5A5]'
-          : 'text-xs font-medium rounded-xl px-3 py-2 border border-[#22C55E]/35 bg-[#22C55E]/12 text-[#86EFAC]';
-      }
-
-      function applyCoords(pos) {
-        if (!latInput || !lngInput) return;
-        latInput.value = pos.coords.latitude.toFixed(7);
-        lngInput.value = pos.coords.longitude.toFixed(7);
-        latInput.dispatchEvent(new Event('change'));
-        if (epodGpsBtn) {
-          showGpsFeedback(epodGpsBtn.getAttribute('data-ok-updated') || 'Device GPS coordinates applied.', false);
-        }
-      }
-
-      function setGpsLoading(loading) {
-        if (!epodGpsBtn) return;
-        const label = epodGpsBtn.querySelector('[data-gps-label]');
-        epodGpsBtn.disabled = loading;
-        if (label) {
-          label.textContent = loading
-            ? (epodGpsBtn.getAttribute('data-label-loading') || 'Locating...')
-            : (epodGpsBtn.getAttribute('data-label-default') || 'GPS');
-        }
-      }
-
-      if (epodGpsBtn) {
-        epodGpsBtn.addEventListener('click', function () {
-          if (!navigator.geolocation) {
-            showGpsFeedback(epodGpsBtn.getAttribute('data-err-unsupported') || 'Geolocation unavailable.', true);
-            return;
-          }
-
-          setGpsLoading(true);
-          navigator.geolocation.getCurrentPosition(
-            function (pos) {
-              setGpsLoading(false);
-              applyCoords(pos);
-            },
-            function (err) {
-              setGpsLoading(false);
-              let key = 'data-err-unavailable';
-              if (err && err.code === 1) key = 'data-err-denied';
-              else if (err && err.code === 3) key = 'data-err-timeout';
-              showGpsFeedback(epodGpsBtn.getAttribute(key) || 'Unable to acquire GPS coordinates.', true);
-            },
-            { enableHighAccuracy: true, timeout: 8000 }
-          );
-        });
-      }
-
-      const canvas = document.getElementById('signatureCanvas');
-      const signatureData = document.getElementById('signatureData');
-      const sigState = document.getElementById('epodSignatureState');
-      const sigDot = document.getElementById('epodSignatureDot');
-      const sigLabel = document.getElementById('epodSignatureLabel');
-      if (!canvas) return;
-
-      const ctx = canvas.getContext('2d');
-      let drawing = false;
-      let hasDrawnStroke = false;
-      let strokeDistance = 0;
-      let lastPos = null;
-      ctx.strokeStyle = '#0F172A';
-      ctx.lineWidth = 2.5;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-
-      function setSignedState(isSigned) {
-        if (submitBtn) {
-          submitBtn.disabled = !isSigned;
-          submitBtn.setAttribute('aria-disabled', isSigned ? 'false' : 'true');
-        }
-        if (isSigned && sigError) {
-          sigError.classList.add('hidden');
-        }
-        if (!sigState || !sigDot || !sigLabel) return;
-        const signedText = sigState.getAttribute('data-signed-label') || 'Signed';
-        const unsignedText = sigState.getAttribute('data-unsigned-label') || 'Unsigned';
-        if (isSigned) {
-          sigState.className = 'inline-flex items-center gap-1.5 rounded-full border border-[#22C55E]/35 bg-[#22C55E]/14 px-2.5 py-1 font-mono text-[11px] font-semibold text-[#4ADE80] shrink-0';
-          sigDot.className = 'h-1.5 w-1.5 rounded-full bg-[#22C55E]';
-          sigLabel.textContent = signedText;
-        } else {
-          sigState.className = 'inline-flex items-center gap-1.5 rounded-full border border-white/[0.12] bg-[#13161B] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#A1A7B3] shrink-0';
-          sigDot.className = 'h-1.5 w-1.5 rounded-full bg-[#7C8494]';
-          sigLabel.textContent = unsignedText;
-        }
-      }
-
-      setSignedState(false);
-
-      function getPos(e) {
-        const rect = canvas.getBoundingClientRect();
-        const touch = e.touches && e.touches.length ? e.touches[0] : e;
-        return {
-          x: (touch.clientX - rect.left) * (canvas.width / rect.width),
-          y: (touch.clientY - rect.top) * (canvas.height / rect.height)
-        };
-      }
-
-      function startDraw(e) {
-        drawing = true;
-        lastPos = getPos(e);
-        ctx.beginPath();
-        ctx.moveTo(lastPos.x, lastPos.y);
-        e.preventDefault();
-      }
-
-      function draw(e) {
-        if (!drawing) return;
-        const pos = getPos(e);
-        if (lastPos) {
-          strokeDistance += Math.hypot(pos.x - lastPos.x, pos.y - lastPos.y);
-          if (strokeDistance > 4) {
-            hasDrawnStroke = true;
-          }
-        }
-        ctx.lineTo(pos.x, pos.y);
-        ctx.stroke();
-        lastPos = pos;
-        e.preventDefault();
-      }
-
-      function stopDraw() {
-        if (!drawing) return;
-        drawing = false;
-        lastPos = null;
-        if (hasDrawnStroke) {
-          if (signatureData) signatureData.value = canvas.toDataURL('image/png');
-          setSignedState(true);
-        } else {
-          if (signatureData) signatureData.value = '';
-          setSignedState(false);
-        }
-      }
-
-      canvas.addEventListener('mousedown', startDraw);
-      canvas.addEventListener('mousemove', draw);
-      canvas.addEventListener('mouseup', stopDraw);
-      canvas.addEventListener('mouseleave', stopDraw);
-      canvas.addEventListener('touchstart', startDraw, { passive: false });
-      canvas.addEventListener('touchmove', draw, { passive: false });
-      canvas.addEventListener('touchend', stopDraw);
-
-      window.clearSignature = function () {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        hasDrawnStroke = false;
-        strokeDistance = 0;
-        if (signatureData) signatureData.value = '';
-        setSignedState(false);
-      };
-
-      if (form) {
-        form.addEventListener('submit', function (e) {
-          if (!hasDrawnStroke || !signatureData || !signatureData.value) {
-            e.preventDefault();
-            if (sigError) sigError.classList.remove('hidden');
-            canvas.focus();
-            return;
-          }
-          if (submitBtn) {
-            submitBtn.disabled = true;
-            submitBtn.setAttribute('aria-disabled', 'true');
-            const labelEl = submitBtn.querySelector('[data-submit-label]');
-            const busyText = submitBtn.getAttribute('data-submitting-label');
-            if (labelEl && busyText) {
-              labelEl.textContent = busyText;
-            }
-          }
-        });
-      }
-    }
-
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', initEpodTerminal);
-    } else {
-      initEpodTerminal();
-    }
-  })();
-</script>
-@endpush

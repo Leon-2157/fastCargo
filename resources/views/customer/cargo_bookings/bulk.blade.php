@@ -20,7 +20,7 @@
                 <x-slot:breadcrumbs>
                     <a href="{{ route('customer.bookings.index') }}" class="inline-flex min-h-[36px] sm:min-h-0 items-center text-blue-700 hover:underline">{{ __('nav.my_bookings') }}</a>
                     <span aria-hidden="true">/</span>
-                    <span class="text-ink-primary">{{ __('Bulk Booking Import') }}</span>
+                    <span aria-current="page" class="text-ink-primary">{{ __('Bulk Booking Import') }}</span>
                 </x-slot:breadcrumbs>
             </x-layout.page-header>
         </div>

@@ -51,9 +51,7 @@
         box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.16);
     }
 
-    [data-portal-role="customer"] .fc-input.is-invalid,
-    [data-portal-role="customer"] .fc-select.is-invalid,
-    [data-portal-role="customer"] .fc-textarea.is-invalid {
+    [data-portal-role="customer"] :is(.fc-input, .fc-select, .fc-textarea):is(.is-invalid, :user-invalid, [aria-invalid="true"]) {
         border-color: #BE123C;
         box-shadow: 0 0 0 3px rgba(190, 18, 60, 0.14);
     }
@@ -67,7 +65,7 @@
     }
 
     /* Modals & Dropdowns */
-    [data-portal-role="customer"] .modal-backdrop {
+    [data-portal-role="customer"] .modal:not(.fc-modal-no-backdrop)::backdrop {
         background: rgba(15, 23, 42, 0.48);
         backdrop-filter: blur(4px);
         -webkit-backdrop-filter: blur(4px);

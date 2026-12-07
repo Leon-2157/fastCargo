@@ -1,4 +1,4 @@
-<x-ui.card :title="__('AI Usage Limits')" :subtitle="__('Per-minute burst throttling and daily request caps by role')" icon="sparkle" padding="p-5">
+<x-ui.card :heading-level="2" :title="__('AI Usage Limits')" :subtitle="__('Per-minute burst throttling and daily request caps by role')" icon="sparkle" padding="p-5">
     <form method="POST" action="{{ route('admin.settings.update', [], false) }}" class="space-y-4 min-w-0">
         @csrf
         @method('PUT')

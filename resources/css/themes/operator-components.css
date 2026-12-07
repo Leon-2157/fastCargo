@@ -56,7 +56,7 @@
     }
 
     [data-portal-role="operator"] .fc-nav-item.is-active {
-        background: var(--op-accent);
+        background: var(--op-accent-fill);
         border-color: var(--op-accent);
         color: #FFFFFF;
         box-shadow: 0 6px 18px -6px rgba(26, 115, 255, 0.60);
@@ -135,9 +135,7 @@
         box-shadow: 0 0 0 3px rgba(26, 115, 255, 0.22);
     }
 
-    [data-portal-role="operator"] .fc-input.is-invalid,
-    [data-portal-role="operator"] .fc-select.is-invalid,
-    [data-portal-role="operator"] .fc-textarea.is-invalid {
+    [data-portal-role="operator"] :is(.fc-input, .fc-select, .fc-textarea):is(.is-invalid, :user-invalid, [aria-invalid="true"]) {
         border-color: var(--op-red);
         box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.20);
     }
@@ -170,7 +168,7 @@
     }
 
     /* Modals & Dropdowns */
-    [data-portal-role="operator"] .modal-backdrop {
+    [data-portal-role="operator"] .modal:not(.fc-modal-no-backdrop)::backdrop {
         background: rgba(2, 3, 6, 0.78);
         backdrop-filter: blur(4px);
         -webkit-backdrop-filter: blur(4px);
@@ -317,30 +315,11 @@
     [data-portal-role="operator"] .maplibregl-popup-close-button {
         color: #A1A7B3 !important;
     }
-}
-
-/* Mobile card-table support (matches .cockpit-table-card contract cleanly up to sm) */
-@media (max-width: 639.98px) {
-    [data-portal-role="operator"] .cockpit-table-card thead {
-        display: none;
-    }
-
-    [data-portal-role="operator"] .cockpit-table-card tbody,
-    [data-portal-role="operator"] .cockpit-table-card tr,
-    [data-portal-role="operator"] .cockpit-table-card td {
-        display: block;
-        width: 100%;
-    }
-
-    [data-portal-role="operator"] .cockpit-table-card tbody tr {
-        padding: 0.875rem 1rem;
-        border-bottom: 1px solid var(--op-border-hairline);
-    }
-
-    [data-portal-role="operator"] .cockpit-table-card tbody td {
-        border: 0 !important;
-        padding: 0.25rem 0 !important;
-        text-align: left !important;
+    @media (max-width: 639.98px) {
+        [data-portal-role="operator"] .fc-table-mobile-ready tbody tr {
+            padding: 0.875rem 1rem;
+            border-bottom: 1px solid var(--op-border-hairline);
+        }
     }
 }
 
@@ -370,15 +349,15 @@
 }
 
 [data-portal-role="operator"] .fc-btn-primary {
-    background: #1A73FF;
-    border-color: #1A73FF;
+    background: var(--op-accent-fill);
+    border-color: var(--op-accent);
     color: #FFFFFF;
     box-shadow: 0 4px 14px -4px rgba(26, 115, 255, 0.55);
 }
 
 [data-portal-role="operator"] .fc-btn-primary:hover {
-    background: #1461DB;
-    border-color: #1461DB;
+    background: var(--op-accent-fill-hover);
+    border-color: var(--op-accent-fill);
     color: #FFFFFF;
     box-shadow: 0 6px 18px -4px rgba(26, 115, 255, 0.65);
 }
@@ -515,8 +494,8 @@
 [data-portal-role="operator"] [data-cockpit-map-root] [data-map-lock-follow].is-active,
 [data-portal-role="operator"] [data-corridor-map-root] [data-map-controls] button:not(.fc-btn).is-active,
 [data-portal-role="operator"] [data-corridor-map-root] [data-map-controls] button:not(.fc-btn)[aria-pressed="true"] {
-    background: #1A73FF;
-    border-color: #1A73FF;
+    background: var(--op-accent-fill);
+    border-color: var(--op-accent);
     color: #FFFFFF;
     box-shadow: 0 4px 14px -4px rgba(26, 115, 255, 0.55);
 }
@@ -577,7 +556,7 @@
 }
 
 [data-portal-role="operator"] .fc-map-toolbar .fc-map-action[aria-pressed="true"] {
-    background-color: #1A73FF !important;
+    background-color: var(--op-accent-fill) !important;
     color: #FFFFFF !important;
 }
 
@@ -782,8 +761,8 @@
 }
 
 [data-portal-role="operator"] [data-locale-switcher] button[aria-pressed="true"] {
-    background: #1A73FF;
-    border-color: #1A73FF;
+    background: var(--op-accent-fill);
+    border-color: var(--op-accent);
     color: #FFFFFF;
     box-shadow: 0 2px 10px -2px rgba(26, 115, 255, 0.55);
 }
@@ -791,8 +770,8 @@
 /* AI Copilot Widget Launcher & Dialog */
 [data-portal-role="operator"] [data-ai-launcher] {
     border-radius: 9999px;
-    background: #1A73FF;
-    border-color: #1A73FF;
+    background: var(--op-accent-fill);
+    border-color: var(--op-accent);
     color: #FFFFFF;
     font-family: var(--font-sans);
     text-transform: none;
@@ -801,8 +780,8 @@
 }
 
 [data-portal-role="operator"] [data-ai-launcher]:hover {
-    background: #1461DB;
-    border-color: #1461DB;
+    background: var(--op-accent-fill-hover);
+    border-color: var(--op-accent-fill);
     color: #FFFFFF;
 }
 
@@ -871,8 +850,8 @@
 }
 
 [data-portal-role="operator"] #aiMessageContainer .justify-end > div {
-    background: #1A73FF;
-    border-color: #1A73FF;
+    background: var(--op-accent-fill);
+    border-color: var(--op-accent);
     color: #FFFFFF;
 }
 

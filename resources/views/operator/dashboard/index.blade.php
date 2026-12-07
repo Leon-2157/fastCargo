@@ -33,45 +33,46 @@
             <button
               type="button"
               role="tab"
-              data-op-tab="legs"
+              data-op-tab="legs" id="op-legs-tab" aria-controls="op-legs-panel" tabindex="0"
               aria-selected="true"
-              class="min-h-[34px] rounded-full border border-[#1A73FF] bg-[#1A73FF] px-3 py-1 text-xs font-semibold text-white shadow-[0_4px_14px_-4px_rgba(26,115,255,0.55)] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
+              class="min-h-[44px] [@media(pointer:fine)]:min-h-[34px] rounded-full border border-[#1A73FF] bg-[#1461DB] px-3 py-1 text-xs font-semibold text-white shadow-[0_4px_14px_-4px_rgba(26,115,255,0.55)] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
             >
               {{ __('Legs') }} ({{ $stationLegs->count() }})
             </button>
             <button
               type="button"
               role="tab"
-              data-op-tab="manifests"
+              data-op-tab="manifests" id="op-manifests-tab" aria-controls="op-manifests-panel" tabindex="-1"
               aria-selected="false"
-              class="min-h-[34px] rounded-full border border-white/[0.10] bg-[#13161B] px-3 py-1 text-xs font-semibold text-[#C6CCD6] hover:text-white hover:border-white/[0.22] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
+              class="min-h-[44px] [@media(pointer:fine)]:min-h-[34px] rounded-full border border-white/[0.10] bg-[#13161B] px-3 py-1 text-xs font-semibold text-[#C6CCD6] hover:text-white hover:border-white/[0.22] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
             >
               {{ __('Manifests') }} ({{ $recentManifests->count() }})
             </button>
             <button
               type="button"
               role="tab"
-              data-op-tab="reports"
+              data-op-tab="reports" id="op-reports-tab" aria-controls="op-reports-panel" tabindex="-1"
               aria-selected="false"
-              class="min-h-[34px] rounded-full border border-white/[0.10] bg-[#13161B] px-3 py-1 text-xs font-semibold text-[#C6CCD6] hover:text-white hover:border-white/[0.22] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
+              class="min-h-[44px] [@media(pointer:fine)]:min-h-[34px] rounded-full border border-white/[0.10] bg-[#13161B] px-3 py-1 text-xs font-semibold text-[#C6CCD6] hover:text-white hover:border-white/[0.22] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
             >
               {{ __('Reports') }} ({{ $completedLegReports->count() }})
             </button>
             <button
               type="button"
               role="tab"
-              data-op-tab="eta"
+              data-op-tab="eta" tabindex="-1"
               id="eta-check-tab"
+              data-eta-active="{{ request()->has('eta_page') ? '1' : '0' }}"
               aria-controls="eta-check-panel"
               aria-selected="false"
-              class="min-h-[34px] rounded-full border border-white/[0.10] bg-[#13161B] px-3 py-1 text-xs font-semibold text-[#C6CCD6] hover:text-white hover:border-white/[0.22] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
+              class="min-h-[44px] [@media(pointer:fine)]:min-h-[34px] rounded-full border border-white/[0.10] bg-[#13161B] px-3 py-1 text-xs font-semibold text-[#C6CCD6] hover:text-white hover:border-white/[0.22] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
             >
               {{ __('eta_check.title') }} ({{ $etaChecks->total() }})
             </button>
           </div>
 
           {{-- Tab Panel 1: Compact 2-Line Leg Dispatch Cards --}}
-          <div data-op-panel="legs" class="flex-1 min-h-0 flex flex-col">
+          <div data-op-panel="legs" id="op-legs-panel" role="tabpanel" aria-labelledby="op-legs-tab" class="flex-1 min-h-0 flex flex-col">
             <div class="shrink-0 px-3 py-2 border-b border-white/[0.07] bg-[#0D1015] flex items-center gap-2 overflow-x-auto op-thin-scroll" role="group" aria-label="{{ __('Filter leg dispatch queue') }}">
               <input
                 id="bulkSelectAllLegs"
@@ -83,7 +84,7 @@
                 type="button"
                 data-leg-status-filter="all"
                 aria-pressed="true"
-                class="min-h-[28px] rounded-full border border-[#1A73FF] bg-[#1A73FF] px-2.5 py-0.5 text-[11px] font-semibold text-white cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
+                class="min-h-[44px] [@media(pointer:fine)]:min-h-[28px] rounded-full border border-[#1A73FF] bg-[#1461DB] px-2.5 py-0.5 text-[11px] font-semibold text-white cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
               >
                 {{ __('All') }}
               </button>
@@ -91,7 +92,7 @@
                 type="button"
                 data-leg-status-filter="ready"
                 aria-pressed="false"
-                class="min-h-[28px] rounded-full border border-white/[0.10] bg-[#13161B] px-2.5 py-0.5 text-[11px] font-semibold text-[#C6CCD6] hover:text-white hover:border-white/[0.22] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
+                class="min-h-[44px] [@media(pointer:fine)]:min-h-[28px] rounded-full border border-white/[0.10] bg-[#13161B] px-2.5 py-0.5 text-[11px] font-semibold text-[#C6CCD6] hover:text-white hover:border-white/[0.22] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
               >
                 {{ __('Ready') }}
               </button>
@@ -99,7 +100,7 @@
                 type="button"
                 data-leg-status-filter="arrived"
                 aria-pressed="false"
-                class="min-h-[28px] rounded-full border border-white/[0.10] bg-[#13161B] px-2.5 py-0.5 text-[11px] font-semibold text-[#C6CCD6] hover:text-white hover:border-white/[0.22] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
+                class="min-h-[44px] [@media(pointer:fine)]:min-h-[28px] rounded-full border border-white/[0.10] bg-[#13161B] px-2.5 py-0.5 text-[11px] font-semibold text-[#C6CCD6] hover:text-white hover:border-white/[0.22] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
               >
                 {{ __('Arrived') }}
               </button>
@@ -107,7 +108,7 @@
                 type="button"
                 data-leg-status-filter="transit"
                 aria-pressed="false"
-                class="min-h-[28px] rounded-full border border-white/[0.10] bg-[#13161B] px-2.5 py-0.5 text-[11px] font-semibold text-[#C6CCD6] hover:text-white hover:border-white/[0.22] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
+                class="min-h-[44px] [@media(pointer:fine)]:min-h-[28px] rounded-full border border-white/[0.10] bg-[#13161B] px-2.5 py-0.5 text-[11px] font-semibold text-[#C6CCD6] hover:text-white hover:border-white/[0.22] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
               >
                 {{ __('In Transit') }}
               </button>
@@ -181,9 +182,15 @@
 
                     <div class="flex items-center gap-1 shrink-0">
                       @if (($leg->sla_status ?? 'ON_TRACK') === 'BREACHED')
-                        <span class="h-2 w-2 rounded-full bg-[#EF4444]" title="{{ __('SLA BREACHED') }}" aria-label="{{ __('SLA BREACHED') }}"></span>
+                        <span class="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-[#FCA5A5]">
+                          <span class="h-2 w-2 shrink-0 rounded-full bg-[#EF4444]" aria-hidden="true"></span>
+                          {{ __('SLA BREACHED') }}
+                        </span>
                       @elseif (($leg->sla_status ?? 'ON_TRACK') === 'WARNING')
-                        <span class="h-2 w-2 rounded-full bg-[#F59E0B]" title="{{ __('SLA WARNING') }}" aria-label="{{ __('SLA WARNING') }}"></span>
+                        <span class="inline-flex items-center gap-1 text-[0.6875rem] font-semibold text-[#FCD34D]">
+                          <span class="h-2 w-2 shrink-0 rounded-full bg-[#F59E0B]" aria-hidden="true"></span>
+                          {{ __('SLA WARNING') }}
+                        </span>
                       @endif
                       <x-ui.badge :status="$leg->status" size="xs">{{ __(str_replace('_', ' ', (string) $leg->status)) }}</x-ui.badge>
                     </div>
@@ -233,7 +240,7 @@
                             @csrf
                             <button
                               type="submit"
-                              class="h-8 inline-flex items-center gap-1.5 rounded-full bg-[#1A73FF] hover:bg-[#1461DB] px-3 text-xs font-semibold text-white shadow-[0_4px_12px_-4px_rgba(26,115,255,0.6)] transition cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
+                              class="min-h-[44px] [@media(pointer:fine)]:min-h-0 [@media(pointer:fine)]:h-8 inline-flex items-center gap-1.5 rounded-full bg-[#1461DB] hover:bg-[#124FB1] px-3 text-xs font-semibold text-white shadow-[0_4px_12px_-4px_rgba(26,115,255,0.6)] transition cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
                             >
                               <x-icon name="send" :size="12" />
                               <span>{{ __('Dispatch') }}</span>
@@ -247,7 +254,7 @@
                       @elseif (in_array($leg->status, ['IN_TRANSIT', 'ARRIVED_HUB'], true) && $canSignEpodThisLeg)
                         <a
                           href="{{ route('operator.epod.form', $leg->cargo_booking_id) }}"
-                          class="h-8 inline-flex items-center gap-1.5 rounded-full bg-[#22C55E] hover:bg-[#34D399] px-3 text-xs font-bold text-[#041E0F] transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22C55E]"
+                          class="min-h-[44px] [@media(pointer:fine)]:min-h-0 [@media(pointer:fine)]:h-8 inline-flex items-center gap-1.5 rounded-full bg-[#22C55E] hover:bg-[#34D399] px-3 text-xs font-bold text-[#041E0F] transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22C55E]"
                         >
                           <x-icon name="check" :size="12" />
                           <span>{{ __('Sign ePOD') }}</span>
@@ -311,7 +318,7 @@
           </div>
 
           {{-- Tab Panel 2: Compact Active Manifests --}}
-          <div data-op-panel="manifests" class="hidden flex-1 min-h-0 flex flex-col">
+          <div data-op-panel="manifests" id="op-manifests-panel" role="tabpanel" aria-labelledby="op-manifests-tab" class="hidden flex-1 min-h-0 flex flex-col">
             <div class="flex-1 min-h-0 overflow-y-auto divide-y divide-white/[0.06] op-thin-scroll">
               @forelse ($recentManifests as $m)
                 <article class="px-3 py-2.5 hover:bg-white/[0.035] transition space-y-1.5 min-w-0">
@@ -333,7 +340,7 @@
                         {{ $m->originPort->id ?? '-' }} &rarr; {{ $m->destinationPort->id ?? '-' }}
                         <span class="text-[#A1A7B3] font-normal">({{ $m->departure_eta ? $tzService->format($m->departure_eta, $user, 'd M H:i') : __('TBD') }})</span>
                       </div>
-                      <div class="text-[11px] text-[#A1A7B3] truncate">{{ $m->vessel_or_vehicle_name }} &middot; {{ $m->voyage_number }}</div>
+                      <div class="text-[11px] text-[#A1A7B3] break-words">{{ $m->vessel_or_vehicle_name }} &middot; {{ $m->voyage_number }}</div>
                     </div>
                     <a
                       href="{{ route('operator.manifests.show', $m->id, false) }}"
@@ -364,7 +371,7 @@
           </div>
 
           {{-- Tab Panel 3: Compact Automated Leg Completion Reports --}}
-          <div data-op-panel="reports" class="hidden flex-1 min-h-0 flex flex-col">
+          <div data-op-panel="reports" id="op-reports-panel" role="tabpanel" aria-labelledby="op-reports-tab" class="hidden flex-1 min-h-0 flex flex-col">
             <div class="shrink-0 px-3 py-2 border-b border-white/[0.07] bg-[#0D1015]">
               <h3 class="text-xs font-semibold text-[#F3F4F6]">
                 {{ __('Automated Leg Completion Reports (:count)', ['count' => $completedLegReports->count()]) }}
@@ -418,33 +425,33 @@
             <button
               type="button"
               role="tab"
-              data-op-watch-tab="sla"
+              data-op-watch-tab="sla" id="op-sla-tab" aria-controls="op-sla-panel" tabindex="0"
               aria-selected="true"
-              class="min-h-[30px] rounded-full border border-[#1A73FF] bg-[#1A73FF] px-3 py-0.5 text-xs font-semibold text-white shadow-[0_4px_14px_-4px_rgba(26,115,255,0.55)] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
+              class="min-h-[44px] [@media(pointer:fine)]:min-h-[30px] rounded-full border border-[#1A73FF] bg-[#1461DB] px-3 py-0.5 text-xs font-semibold text-white shadow-[0_4px_14px_-4px_rgba(26,115,255,0.55)] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
             >
               {{ __('SLA & Alerts (:count)', ['count' => $slaAlerts->count()]) }}
             </button>
             <button
               type="button"
               role="tab"
-              data-op-watch-tab="departures"
+              data-op-watch-tab="departures" id="op-departures-tab" aria-controls="op-departures-panel" tabindex="-1"
               aria-selected="false"
-              class="min-h-[30px] rounded-full border border-white/[0.10] bg-[#13161B] px-3 py-0.5 text-xs font-semibold text-[#C6CCD6] hover:text-white hover:border-white/[0.22] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
+              class="min-h-[44px] [@media(pointer:fine)]:min-h-[30px] rounded-full border border-white/[0.10] bg-[#13161B] px-3 py-0.5 text-xs font-semibold text-[#C6CCD6] hover:text-white hover:border-white/[0.22] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
             >
               {{ __('Shift Handover') }}
             </button>
             <button
               type="button"
               role="tab"
-              data-op-watch-tab="quality"
+              data-op-watch-tab="quality" id="op-quality-tab" aria-controls="op-quality-panel" tabindex="-1"
               aria-selected="false"
-              class="min-h-[30px] rounded-full border border-white/[0.10] bg-[#13161B] px-3 py-0.5 text-xs font-semibold text-[#C6CCD6] hover:text-white hover:border-white/[0.22] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
+              class="min-h-[44px] [@media(pointer:fine)]:min-h-[30px] rounded-full border border-white/[0.10] bg-[#13161B] px-3 py-0.5 text-xs font-semibold text-[#C6CCD6] hover:text-white hover:border-white/[0.22] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
             >
               {{ __('Hub Quality') }}
             </button>
           </div>
 
-          <div data-op-watch-panel="sla" class="flex-1 min-h-0 overflow-y-auto p-2.5 2xl:p-3 op-thin-scroll">
+          <div data-op-watch-panel="sla" id="op-sla-panel" role="tabpanel" aria-labelledby="op-sla-tab" class="flex-1 min-h-0 overflow-y-auto p-2.5 2xl:p-3 op-thin-scroll">
             @if ($slaAlerts->isNotEmpty())
               <div class="space-y-2">
                 @foreach ($slaAlerts as $alertLeg)
@@ -541,12 +548,12 @@
             @endif
           </div>
 
-          <div data-op-watch-panel="departures" class="hidden flex-1 min-h-0 overflow-y-auto p-3 space-y-2.5 op-thin-scroll">
+          <div data-op-watch-panel="departures" id="op-departures-panel" role="tabpanel" aria-labelledby="op-departures-tab" class="hidden flex-1 min-h-0 overflow-y-auto p-3 space-y-2.5 op-thin-scroll">
             @include('operator.dashboard.shift-handover')
             <x-warehouse.departures :departures="$upcomingDepartures" />
           </div>
 
-          <div data-op-watch-panel="quality" class="hidden flex-1 min-h-0 overflow-y-auto p-3 op-thin-scroll">
+          <div data-op-watch-panel="quality" id="op-quality-panel" role="tabpanel" aria-labelledby="op-quality-tab" class="hidden flex-1 min-h-0 overflow-y-auto p-3 op-thin-scroll">
             @php
               $hubScorecard = $scorecard ?? app(\App\Modules\Shared\Services\HubQualityScorecard::class)->summarize($countryCode);
             @endphp
@@ -707,83 +714,3 @@
     </div>
   </div>
 @endsection
-
-@push('scripts')
-<script>
-  (function () {
-    const activeTabClass = 'min-h-[34px] rounded-full border border-[#1A73FF] bg-[#1A73FF] px-3 py-1 text-xs font-semibold text-white shadow-[0_4px_14px_-4px_rgba(26,115,255,0.55)] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]';
-    const inactiveTabClass = 'min-h-[34px] rounded-full border border-white/[0.10] bg-[#13161B] px-3 py-1 text-xs font-semibold text-[#C6CCD6] hover:text-white hover:border-white/[0.22] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]';
-
-    const activeWatchClass = 'min-h-[30px] rounded-full border border-[#1A73FF] bg-[#1A73FF] px-3 py-0.5 text-xs font-semibold text-white shadow-[0_4px_14px_-4px_rgba(26,115,255,0.55)] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]';
-    const inactiveWatchClass = 'min-h-[30px] rounded-full border border-white/[0.10] bg-[#13161B] px-3 py-0.5 text-xs font-semibold text-[#C6CCD6] hover:text-white hover:border-white/[0.22] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]';
-
-    const bindTabGroup = (tabSelector, panelSelector, tabAttr, panelAttr, onClass, offClass) => {
-      const tabs = document.querySelectorAll(tabSelector);
-      const panels = document.querySelectorAll(panelSelector);
-      tabs.forEach((tab) => {
-        tab.addEventListener('click', () => {
-          const key = tab.getAttribute(tabAttr);
-          tabs.forEach((t) => {
-            const on = t.getAttribute(tabAttr) === key;
-            t.setAttribute('aria-selected', String(on));
-            t.className = on ? onClass : offClass;
-          });
-          panels.forEach((p) => {
-            p.classList.toggle('hidden', p.getAttribute(panelAttr) !== key);
-          });
-          if (tabAttr === 'data-op-tab') {
-            const bulkBar = document.getElementById('bulkLegActionBar');
-            if (key !== 'legs') {
-              bulkBar?.classList.add('hidden');
-            } else {
-              document.dispatchEvent(new CustomEvent('fastcargo:bulk-legs-sync'));
-            }
-          }
-        });
-      });
-    };
-
-    bindTabGroup('[data-op-tab]', '[data-op-panel]', 'data-op-tab', 'data-op-panel', activeTabClass, inactiveTabClass);
-    @if (request()->has('eta_page'))
-      document.getElementById('eta-check-tab')?.click();
-    @endif
-    bindTabGroup('[data-op-watch-tab]', '[data-op-watch-panel]', 'data-op-watch-tab', 'data-op-watch-panel', activeWatchClass, inactiveWatchClass);
-
-    const activeFilterClass = 'min-h-[28px] rounded-full border border-[#1A73FF] bg-[#1A73FF] px-2.5 py-0.5 text-[11px] font-semibold text-white cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]';
-    const inactiveFilterClass = 'min-h-[28px] rounded-full border border-white/[0.10] bg-[#13161B] px-2.5 py-0.5 text-[11px] font-semibold text-[#C6CCD6] hover:text-white hover:border-white/[0.22] cursor-pointer transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]';
-
-    const filterBtns = document.querySelectorAll('[data-leg-status-filter]');
-    const legItems = document.querySelectorAll('[data-leg-filter-bucket]');
-    const emptyFilterRow = document.getElementById('legFilterEmptyRow');
-
-    filterBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const filter = btn.getAttribute('data-leg-status-filter');
-        filterBtns.forEach((b) => {
-          const on = b.getAttribute('data-leg-status-filter') === filter;
-          b.setAttribute('aria-pressed', String(on));
-          b.className = on ? activeFilterClass : inactiveFilterClass;
-        });
-
-        let visibleCount = 0;
-        legItems.forEach((row) => {
-          const show = filter === 'all' || row.getAttribute('data-leg-filter-bucket') === filter;
-          row.classList.toggle('hidden', !show);
-          if (!show) {
-            row.querySelectorAll('[data-bulk-leg-checkbox]').forEach((cb) => {
-              cb.checked = false;
-            });
-          } else {
-            visibleCount += 1;
-          }
-        });
-
-        if (emptyFilterRow) {
-          emptyFilterRow.classList.toggle('hidden', visibleCount > 0 || legItems.length === 0);
-        }
-        document.dispatchEvent(new CustomEvent('fastcargo:bulk-legs-sync'));
-      });
-    });
-  })();
-</script>
-@endpush

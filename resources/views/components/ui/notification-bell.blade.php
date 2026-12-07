@@ -28,7 +28,6 @@
     data-fc-toggle="dropdown"
     data-notification-bell-trigger
     aria-expanded="false"
-    aria-haspopup="menu"
     aria-label="{{ __('notifications.title') }}"
     class="relative min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-xl border border-border-hairline bg-surface-2/85 text-ink-primary hover:border-border-strong hover:text-cyan-glow transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
   >
@@ -42,7 +41,6 @@
   </button>
 
   <div
-    role="menu"
     class="dropdown-menu absolute right-0 top-full mt-2 w-80 sm:w-96 max-w-[calc(100vw-2rem)] rounded-xl p-3 z-50 space-y-2.5"
   >
     <div class="flex items-center justify-between gap-2 border-b border-border-subtle pb-2">

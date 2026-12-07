@@ -209,7 +209,7 @@
                   <img
                     src="{{ route('admin.photos.show', $photo->id, false) }}"
                     alt="{{ $photo->caption ?? __(str_replace('_', ' ', (string) $photo->stage)) }}"
-                    loading="lazy"
+                    loading="lazy" decoding="async"
                     class="h-full w-full object-cover hover:scale-105 transition-transform duration-300"
                   >
                 </a>

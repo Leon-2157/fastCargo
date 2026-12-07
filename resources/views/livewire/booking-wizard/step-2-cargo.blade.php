@@ -27,12 +27,12 @@
         <div class="lg:col-span-7 fc-surface-elevated rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5 space-y-4 min-w-0">
             <div class="flex items-center gap-2 border-b border-slate-200 pb-3">
                 <x-icon name="clipboard" :size="18" class="text-[#1D4ED8]" />
-                <h3 class="font-display text-base font-semibold text-slate-900">{{ __('booking.cargo_classification') }}</h3>
+                <h2 class="font-display text-base font-semibold text-slate-900">{{ __('booking.cargo_classification') }}</h2>
             </div>
 
             <div>
                 <label for="wizardHsCode" class="fc-label text-sm font-semibold text-slate-800">{{ __('Commodity HS Code') }}</label>
-                <select id="wizardHsCode" wire:model.live="hsCode"
+                <select id="wizardHsCode" @error('hsCode') aria-invalid="true" aria-describedby="wizardHsCodeError" @enderror wire:model.live="hsCode"
                     class="fc-select min-h-[44px] @error('hsCode') is-invalid @enderror">
                     <option value="">{{ __('-- Select Commodity HS Code --') }}</option>
                     @foreach ($hsCodes as $code)
@@ -40,13 +40,16 @@
                     @endforeach
                 </select>
                 @error('hsCode')
-                    <p role="alert" class="mt-1.5 text-xs text-rose-700 font-medium">{{ $message }}</p>
+                    <p id="wizardHsCodeError" class="mt-1.5 text-xs text-rose-700 font-medium">{{ $message }}</p>
                 @enderror
             </div>
 
             <div>
                 <label for="wizardCargoCategory" class="fc-label text-sm font-semibold text-slate-800">{{ __('Cargo Category') }}</label>
-                <select id="wizardCargoCategory" wire:model.live="cargoType"
+                <select id="wizardCargoCategory"
+                    @if($errors->has('cargoType') || $errors->has('serviceTier'))
+                        aria-invalid="true" aria-describedby="{{ implode(' ', array_filter([$errors->has('cargoType') ? 'wizardCargoCategoryError' : null, $errors->has('serviceTier') ? 'wizardCargoTierError' : null])) }}"
+                    @endif wire:model.live="cargoType"
                     class="fc-select min-h-[44px] @error('cargoType') is-invalid @enderror @error('serviceTier') is-invalid @enderror">
                     <option value="">{{ __('-- Select Cargo Category --') }}</option>
                     <option value="GENERAL_CARGO">{{ __('General Cargo (Dry & Ambient)') }}</option>
@@ -54,10 +57,10 @@
                     <option value="REEFER_PERISHABLE">{{ __('Perishable & Reefer Cargo (Cold Chain -18°C)') }}</option>
                 </select>
                 @error('cargoType')
-                    <p role="alert" class="mt-1.5 text-xs text-rose-700 font-medium">{{ $message }}</p>
+                    <p id="wizardCargoCategoryError" class="mt-1.5 text-xs text-rose-700 font-medium">{{ $message }}</p>
                 @enderror
                 @error('serviceTier')
-                    <p role="alert" class="mt-1.5 text-xs text-rose-700 font-medium">{{ $message }}</p>
+                    <p id="wizardCargoTierError" class="mt-1.5 text-xs text-rose-700 font-medium">{{ $message }}</p>
                 @enderror
             </div>
 
@@ -261,18 +264,14 @@
                                 <input id="itemWidth{{ $index }}" type="number" min="0" step="0.1"
                                     wire:model.live="items.{{ $index }}.width_cm" placeholder="cm"
                                     class="fc-input min-h-[44px] font-mono tabular-nums @error('items.' . $index . '.width_cm') is-invalid @enderror">
-                                @error('items.' . $index . '.width_cm')
-                                    <p role="alert" class="mt-1 text-xs text-rose-700 font-medium">{{ $message }}</p>
-                                @enderror
+                                @error('items.' . $index . '.width_cm')<p role="alert" class="mt-1 text-xs text-rose-700 font-medium">{{ $message }}</p>@enderror
                             </div>
                             <div>
                                 <label for="itemHeight{{ $index }}" class="fc-label text-xs font-semibold text-slate-700">{{ __('Height (cm)') }}</label>
                                 <input id="itemHeight{{ $index }}" type="number" min="0" step="0.1"
                                     wire:model.live="items.{{ $index }}.height_cm" placeholder="cm"
                                     class="fc-input min-h-[44px] font-mono tabular-nums @error('items.' . $index . '.height_cm') is-invalid @enderror">
-                                @error('items.' . $index . '.height_cm')
-                                    <p role="alert" class="mt-1 text-xs text-rose-700 font-medium">{{ $message }}</p>
-                                @enderror
+                                @error('items.' . $index . '.height_cm')<p role="alert" class="mt-1 text-xs text-rose-700 font-medium">{{ $message }}</p>@enderror
                             </div>
                         </div>
 

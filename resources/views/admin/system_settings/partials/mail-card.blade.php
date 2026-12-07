@@ -13,7 +13,7 @@
         : '<i class="fas fa-exclamation-triangle" aria-hidden="true"></i> ' . e(__('Credentials Not Set'));
 @endphp
 
-<x-ui.card :title="__('Mail Delivery')" :subtitle="__('Outbound SMTP relay, system log driver, and AI email integration')" icon="send" padding="p-5">
+<x-ui.card :heading-level="2" :title="__('Mail Delivery')" :subtitle="__('Outbound SMTP relay, system log driver, and AI email integration')" icon="send" padding="p-5">
     <x-slot:actions>
         <div class="flex flex-wrap items-center gap-1.5">
             <span id="badge-mail-driver" class="fc-badge fc-badge-slate">{{ __('Driver: :driver', ['driver' => strtoupper($mailConfig['mail_mailer'])]) }}</span>

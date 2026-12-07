@@ -254,9 +254,7 @@
         box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.20);
     }
 
-    [data-portal-role="admin"] .fc-input.is-invalid,
-    [data-portal-role="admin"] .fc-select.is-invalid,
-    [data-portal-role="admin"] .fc-textarea.is-invalid {
+    [data-portal-role="admin"] :is(.fc-input, .fc-select, .fc-textarea):is(.is-invalid, :user-invalid, [aria-invalid="true"]) {
         border-color: var(--adm-crimson);
         box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.20);
     }
@@ -289,7 +287,7 @@
     }
 
     /* Modals & Dropdowns */
-    [data-portal-role="admin"] .modal-backdrop {
+    [data-portal-role="admin"] .modal:not(.fc-modal-no-backdrop)::backdrop {
         background: rgba(2, 4, 10, 0.78);
         backdrop-filter: blur(4px);
         -webkit-backdrop-filter: blur(4px);
@@ -436,29 +434,11 @@
     [data-portal-role="admin"] .maplibregl-popup-close-button {
         color: #CBD5E1 !important;
     }
-}
-
-@media (max-width: 639.98px) {
-    [data-portal-role="admin"] .cockpit-table-card thead {
-        display: none;
-    }
-
-    [data-portal-role="admin"] .cockpit-table-card tbody,
-    [data-portal-role="admin"] .cockpit-table-card tr,
-    [data-portal-role="admin"] .cockpit-table-card td {
-        display: block;
-        width: 100%;
-    }
-
-    [data-portal-role="admin"] .cockpit-table-card tbody tr {
-        padding: 0.875rem 1rem;
-        border-bottom: 1px solid var(--adm-border-hairline);
-    }
-
-    [data-portal-role="admin"] .cockpit-table-card tbody td {
-        border: 0 !important;
-        padding: 0.25rem 0 !important;
-        text-align: left !important;
+    @media (max-width: 639.98px) {
+        [data-portal-role="admin"] .fc-table-mobile-ready tbody tr {
+            padding: 0.875rem 1rem;
+            border-bottom: 1px solid var(--adm-border-hairline);
+        }
     }
 }
 

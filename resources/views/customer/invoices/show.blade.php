@@ -13,7 +13,7 @@
             {{ __('nav.invoices_pay') }}
           </a>
           <span aria-hidden="true">/</span>
-          <span class="font-mono text-ink-primary">{{ $invoice->invoice_number }}</span>
+          <span aria-current="page" class="font-mono text-ink-primary">{{ $invoice->invoice_number }}</span>
         </x-slot:breadcrumbs>
 
         <x-slot:actions>

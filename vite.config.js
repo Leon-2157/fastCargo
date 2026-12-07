@@ -11,15 +11,19 @@ export default defineConfig({
             fonts: [
                 bunny('Space Grotesk', {
                     weights: [500, 600, 700],
+                    preload: false,
                 }),
                 bunny('Plus Jakarta Sans', {
                     weights: [500, 600, 700],
+                    preload: false,
                 }),
                 bunny('Instrument Sans', {
                     weights: [400, 500, 600, 700],
+                    preload: [{ weight: 400 }],
                 }),
                 bunny('JetBrains Mono', {
                     weights: [400, 500, 600],
+                    preload: false,
                 }),
             ],
         }),

@@ -1,4 +1,5 @@
 import { t } from './i18n.js';
+import { announceStatus, statusRegion } from './announce-status.js';
 
 let initialized = false;
 
@@ -7,7 +8,9 @@ function fallbackExecCopy(text) {
     textarea.value = text;
     textarea.setAttribute('readonly', 'true');
     textarea.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0;';
-    document.body.appendChild(textarea);
+    const focused = document.activeElement;
+    const scope = document.querySelector('dialog:modal') || document.body;
+    scope.appendChild(textarea);
     textarea.select();
     textarea.setSelectionRange(0, text.length);
 
@@ -17,7 +20,8 @@ function fallbackExecCopy(text) {
     } catch {
         ok = false;
     } finally {
-        document.body.removeChild(textarea);
+        textarea.remove();
+        focused?.focus({ preventScroll: true });
     }
     return ok;
 }
@@ -30,7 +34,7 @@ function showCopiedFeedback(triggerEl) {
         ? document.querySelector(triggerEl.dataset.copyLabelTarget)
         : null;
     const targetNode = labelTarget || triggerEl;
-    const originalHtml = targetNode.innerHTML;
+    const originalNodes = [...targetNode.childNodes];
     const copiedLabel = triggerEl.getAttribute('data-copied-text') || t('clipboard.copied', 'Copied');
 
     triggerEl.dataset.fcCopying = '1';
@@ -38,11 +42,14 @@ function showCopiedFeedback(triggerEl) {
     if (labelTarget) {
         targetNode.textContent = copiedLabel;
     } else {
-        targetNode.innerHTML = `<i class="fas fa-check mr-1" aria-hidden="true"></i>${copiedLabel}`;
+        const icon = document.createElement('i');
+        icon.className = 'fas fa-check mr-1';
+        icon.setAttribute('aria-hidden', 'true');
+        targetNode.replaceChildren(icon, copiedLabel);
     }
 
     window.setTimeout(() => {
-        targetNode.innerHTML = originalHtml;
+        targetNode.replaceChildren(...originalNodes);
         triggerEl.classList.remove('is-copied');
         delete triggerEl.dataset.fcCopying;
     }, 1600);
@@ -84,8 +91,12 @@ export async function copyToClipboard(text, triggerEl = null) {
         ok = fallbackExecCopy(value);
     }
 
-    if (ok && triggerEl) {
-        showCopiedFeedback(triggerEl);
+    if (triggerEl) {
+        const scope = triggerEl.closest('dialog:modal') || document.body;
+        if (ok) showCopiedFeedback(triggerEl);
+        announceStatus(ok
+            ? triggerEl.getAttribute('data-copied-text') || t('clipboard.copied', 'Copied')
+            : t('clipboard.failed', 'Could not copy. Select the value and copy it manually.'), scope);
     }
     return ok;
 }
@@ -100,6 +111,7 @@ export function initClipboard() {
         return;
     }
     initialized = true;
+    statusRegion();
 
     document.addEventListener('click', (event) => {
         const trigger = event.target.closest('[data-fc-copy], [data-copy-value], [data-wizard-copy]');

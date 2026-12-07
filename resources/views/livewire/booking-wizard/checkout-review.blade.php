@@ -25,8 +25,8 @@
         <x-ui.card :title="__('Recipient contact')" :telemetry-code="null" padding="p-4">
             <p class="mb-3 text-sm text-slate-600">{{ __('We use your account contact for any field you leave blank.') }}</p>
             <div class="grid gap-3 sm:grid-cols-2">
-                <x-ui.input type="email" wire:model="recipientEmail" name="recipientEmail" :label="__('Recipient email')" :error="$errors->first('recipientEmail')" />
-                <x-ui.input type="tel" wire:model="recipientPhone" name="recipientPhone" :label="__('Recipient WhatsApp number')" :error="$errors->first('recipientPhone')" />
+                <x-ui.input type="email" wire:model="recipientEmail" name="recipientEmail" autocomplete="section-recipient shipping email" :label="__('Recipient email')" :error="$errors->first('recipientEmail')" />
+                <x-ui.input type="tel" wire:model="recipientPhone" name="recipientPhone" autocomplete="section-recipient shipping tel" :label="__('Recipient WhatsApp number')" :error="$errors->first('recipientPhone')" />
             </div>
         </x-ui.card>
     @endif

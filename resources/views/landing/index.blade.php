@@ -24,49 +24,49 @@
   <div class="absolute inset-0 bg-gradient-to-b from-canvas/45 via-canvas/25 to-canvas/65 lg:bg-gradient-to-r lg:from-canvas/70 lg:via-canvas/25 lg:to-canvas/45"></div>
 </div>
 
-{{-- Floating Right-Edge Slide Navigation HUD (Up/Down Arrows + Slide Indicators) --}}
+{{-- Floating Slide Navigation HUD: horizontal bottom bar on < 640px, vertical right-edge dock on >= 640px --}}
 <aside
   aria-label="{{ __('Slide deck navigation') }}"
-  class="fc-glass-panel fc-spacex-frame fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-30 flex flex-col items-center gap-2.5 rounded-xl p-2"
+  class="fc-glass-panel fc-spacex-frame fixed bottom-3 left-1/2 -translate-x-1/2 sm:bottom-auto sm:left-auto sm:translate-x-0 sm:right-4 lg:right-6 sm:top-1/2 sm:-translate-y-1/2 z-30 flex flex-row sm:flex-col items-center gap-1.5 sm:gap-2.5 rounded-full sm:rounded-xl px-2.5 py-1.5 sm:p-2"
 >
-  <span class="fc-corner-tl" aria-hidden="true"></span>
-  <span class="fc-corner-tr" aria-hidden="true"></span>
-  <span class="fc-corner-bl" aria-hidden="true"></span>
-  <span class="fc-corner-br" aria-hidden="true"></span>
+  <span class="fc-corner-tl hidden sm:block" aria-hidden="true"></span>
+  <span class="fc-corner-tr hidden sm:block" aria-hidden="true"></span>
+  <span class="fc-corner-bl hidden sm:block" aria-hidden="true"></span>
+  <span class="fc-corner-br hidden sm:block" aria-hidden="true"></span>
   <button
     type="button"
     data-slide-prev
     aria-label="{{ __('Previous slide') }}"
     title="{{ __('Previous slide (Up Arrow)') }}"
-    class="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-border-hairline bg-surface-2/90 text-ink-primary hover:border-cyan-glow hover:text-cyan-glow disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
+    class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full sm:rounded-xl border border-border-hairline bg-surface-2/90 text-ink-primary hover:border-cyan-glow hover:text-cyan-glow disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
   >
-    <x-icon name="chevron-right" :size="18" class="-rotate-90" />
+    <x-icon name="chevron-down" :size="18" class="rotate-180" />
   </button>
 
-  <div class="flex flex-col items-center gap-2 py-1" role="tablist" aria-label="{{ __('Landing slides') }}">
-    <button type="button" data-slide-dot="0" aria-label="{{ __('Slide 1: Cockpit & Cargo Tracker') }}" class="h-2.5 w-2.5 rounded-full bg-cyan-glow shadow-glow-cyan transition-all cursor-pointer"></button>
-    <button type="button" data-slide-dot="1" aria-label="{{ __('Slide 2: World Multi-Modal Grid') }}" class="h-2.5 w-2.5 rounded-full bg-ink-muted/40 hover:bg-ink-secondary transition-all cursor-pointer"></button>
-    <button type="button" data-slide-dot="2" aria-label="{{ __('Slide 3: Hub Operator Application') }}" class="h-2.5 w-2.5 rounded-full bg-ink-muted/40 hover:bg-ink-secondary transition-all cursor-pointer"></button>
+  <div class="flex flex-row sm:flex-col items-center gap-0.5 sm:gap-2 sm:py-1" role="group" aria-label="{{ __('Landing slides') }}">
+    <button type="button" data-slide-dot="0" aria-current="true" aria-label="{{ __('Slide 1: Cockpit & Cargo Tracker') }}" class="fc-landing-slide-dot cursor-pointer"></button>
+    <button type="button" data-slide-dot="1" aria-label="{{ __('Slide 2: World Multi-Modal Grid') }}" class="fc-landing-slide-dot cursor-pointer"></button>
+    <button type="button" data-slide-dot="2" aria-label="{{ __('Slide 3: Hub Operator Application') }}" class="fc-landing-slide-dot cursor-pointer"></button>
   </div>
 
-  <div id="landingSlideCounter" class="font-mono text-[10px] font-semibold tracking-wider text-cyan-glow tabular-nums">01/03</div>
+  <div id="landingSlideCounter" class="px-1 font-mono text-[10px] font-semibold tracking-wider text-cyan-glow tabular-nums">01/03</div>
 
   <button
     type="button"
     data-slide-next
     aria-label="{{ __('Next slide') }}"
     title="{{ __('Next slide (Down Arrow)') }}"
-    class="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-border-hairline bg-surface-2/90 text-ink-primary hover:border-cyan-glow hover:text-cyan-glow disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
+    class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-full sm:rounded-xl border border-border-hairline bg-surface-2/90 text-ink-primary hover:border-cyan-glow hover:text-cyan-glow disabled:opacity-35 disabled:pointer-events-none transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
   >
     <x-icon name="chevron-down" :size="18" />
   </button>
 </aside>
 
 {{-- Full-Screen 3-Slide Snap Deck --}}
-<div id="landingDeck" class="fc-landing-deck relative z-10 pr-12 sm:pr-16">
+<div id="landingDeck" class="fc-landing-deck relative z-10 pb-20 sm:pb-0 sm:pr-20">
   {{-- SLIDE 1: Hero & Instant Public Cargo Tracker --}}
-  <section class="fc-landing-slide flex items-center" id="top" data-landing-slide="0" aria-labelledby="hero-title">
-    <div class="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
+  <section class="fc-landing-slide flex flex-col" id="top" data-landing-slide="0" aria-labelledby="hero-title">
+    <div class="my-auto mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
       <div class="grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
         <div class="space-y-5 lg:col-span-7">
           <button type="button" data-slide-goto="1" class="inline-flex min-h-[40px] items-center gap-2 rounded-full border border-border-strong bg-surface-0/85 px-3.5 py-1.5 text-xs font-medium text-cyan-glow backdrop-blur-md hover:bg-surface-2 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow">
@@ -76,7 +76,7 @@
           </button>
 
           <div class="space-y-3 drop-shadow-[0_4px_24px_rgba(2,4,10,0.9)]">
-            <h1 id="hero-title" class="font-display text-3xl font-bold tracking-tight text-ink-primary sm:text-5xl lg:text-[3.15rem] lg:leading-[1.08]">
+            <h1 id="hero-title" class="font-display text-[clamp(1.875rem,1.25rem+3vw,3.15rem)] text-balance font-bold tracking-tight text-ink-primary leading-[1.08]">
               {{ __('landing.hero_title') }}
             </h1>
             <p class="max-w-2xl text-sm leading-relaxed text-ink-secondary sm:text-base">
@@ -143,8 +143,8 @@
   </section>
 
   {{-- SLIDE 2: Multi-Modal Corridors & World Hub Gateways --}}
-  <section class="fc-landing-slide flex items-center" id="services" data-landing-slide="1" aria-labelledby="services-title">
-    <div class="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 space-y-5">
+  <section class="fc-landing-slide flex flex-col" id="services" data-landing-slide="1" aria-labelledby="services-title">
+    <div class="my-auto mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8 space-y-5">
       <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div class="space-y-1.5 max-w-2xl drop-shadow-[0_4px_20px_rgba(2,4,10,0.9)]">
           <x-ui.badge tone="cyan" size="sm" dot>{{ __('landing.network_grid') }}</x-ui.badge>
@@ -237,7 +237,7 @@
           <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             <x-ui.input id="operator_name" name="name" :label="__('Full Name (PIC)')" :value="old('name')" :error="$errors->first('name')" :placeholder="__('Station Manager name')" autocomplete="name" required />
             <x-ui.input id="operator_email" name="email" type="email" :label="__('Business Email Address')" :value="old('email')" :error="$errors->first('email')" placeholder="ops@station-example.org" autocomplete="email" required />
-            <x-ui.input id="operator_phone" name="phone" :label="__('Direct Phone / WhatsApp Number')" :value="old('phone')" :error="$errors->first('phone')" placeholder="+628123456789" autocomplete="tel" required />
+            <x-ui.input id="operator_phone" name="phone" type="tel" :label="__('Direct Phone / WhatsApp Number')" :value="old('phone')" :error="$errors->first('phone')" placeholder="+628123456789" autocomplete="tel" required />
             <x-ui.input id="operator_hub_name" name="hub_name" :label="__('Hub / Organization Name')" :value="old('hub_name')" :error="$errors->first('hub_name')" placeholder="PT Nusantara Logistik Hub" autocomplete="organization" required />
           </div>
           <x-ui.input id="operator_city" name="city" :label="__('Operating City & Country')" :value="old('city')" :error="$errors->first('city')" :placeholder="__('Tokyo, Japan or Sydney, Australia')" autocomplete="off" list="operator_cities" required />

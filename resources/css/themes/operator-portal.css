@@ -18,6 +18,8 @@ html:has(> body[data-portal-role="operator"]) {
     /* Electric Blue Primary & Semantic Status Accents */
     --op-accent: #1A73FF;
     --op-accent-hover: #1461DB;
+    --op-accent-fill: #1461DB;
+    --op-accent-fill-hover: #124FB1;
     --op-accent-soft: rgba(26, 115, 255, 0.14);
     --op-accent-border: rgba(26, 115, 255, 0.42);
 
@@ -90,9 +92,9 @@ html:has(> body[data-portal-role="operator"]) {
     --fc-text-secondary: #A1A7B3;
     --fc-text-muted: #7C8494;
 
-    --font-display: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
-    --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    --font-display: 'Plus Jakarta Sans', 'Plus Jakarta Sans fallback', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', 'Plus Jakarta Sans fallback', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', 'JetBrains Mono fallback', ui-monospace, SFMono-Regular, monospace;
     --shadow-hud: var(--op-shadow-card);
     --shadow-glow-cyan: 0 4px 16px -4px rgba(26, 115, 255, 0.42);
     --shadow-glass-rim: none;
@@ -143,7 +145,7 @@ html:has(> body[data-portal-role="operator"]) {
 [data-portal-role="operator"],
 [data-portal-role="operator"] * {
     scrollbar-width: thin;
-    scrollbar-color: #2A303C #0B0D10;
+    scrollbar-color: #687388 #0B0D10;
 }
 
 [data-portal-role="operator"]::-webkit-scrollbar,
@@ -159,7 +161,7 @@ html:has(> body[data-portal-role="operator"]) {
 
 [data-portal-role="operator"]::-webkit-scrollbar-thumb,
 [data-portal-role="operator"] *::-webkit-scrollbar-thumb {
-    background: #2A303C;
+    background: #687388;
     border-radius: 9999px;
     border: 1px solid #0B0D10;
 }
@@ -229,4 +231,27 @@ html:has(> body[data-portal-role="operator"]) {
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
     }
+}
+
+[data-portal-role="operator"] :is(input, textarea):autofill {
+    border-color: var(--color-cyan-glow);
+}
+
+[data-portal-role="operator"] :is(input, textarea):-webkit-autofill {
+    -webkit-text-fill-color: #F3F4F6;
+    box-shadow: 0 0 0 1000px #13161B inset;
+}
+
+[data-portal-role="operator"] :is(input, textarea):-webkit-autofill:focus-visible {
+    outline: 2px solid var(--color-cyan-glow);
+    outline-offset: 2px;
+}
+
+/* Standardize white-on-blue Operator CTAs & active pills to #1461DB (5.58:1 WCAG AA). */
+[data-portal-role="operator"] :is(a, button, [role="tab"], [role="button"]).bg-\[\#1A73FF\].text-white {
+    background-color: var(--op-accent-fill);
+}
+
+[data-portal-role="operator"] :is(a, button, [role="tab"], [role="button"]).bg-\[\#1A73FF\].text-white:hover {
+    background-color: var(--op-accent-fill-hover);
 }

@@ -26,7 +26,7 @@
             {{ __('nav.my_bookings') }}
           </a>
           <span aria-hidden="true">/</span>
-          <span class="font-mono text-ink-primary">{{ $booking->tracking_number }}</span>
+          <span aria-current="page" class="font-mono text-ink-primary">{{ $booking->tracking_number }}</span>
         </x-slot:breadcrumbs>
 
         <x-slot:actions>

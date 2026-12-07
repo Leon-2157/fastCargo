@@ -47,8 +47,12 @@ function drawNebulae(ctx, width, height, now) {
 
 export function initGlobalStarfield() {
     if (typeof document === 'undefined' || typeof window === 'undefined') return null;
-    if (!document.querySelector('[data-global-starfield]')) return null;
+    if (!document.querySelector('[data-global-starfield]')) {
+        activeInstance?.destroy();
+        return null;
+    }
     if (activeInstance && document.body.contains(activeInstance.canvas)) return activeInstance;
+    activeInstance?.destroy();
 
     let canvas = document.querySelector('canvas.fc-global-starfield');
     if (!canvas) {
@@ -67,7 +71,7 @@ export function initGlobalStarfield() {
     if (!ctx) return null;
 
     const isPortal = Boolean(document.body?.dataset?.portalRole);
-    const reducedMotion = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
     let width = Math.max(1, window.innerWidth || 1024);
     let height = Math.max(1, window.innerHeight || 768);
     let field = buildStars(width, isPortal);
@@ -94,11 +98,11 @@ export function initGlobalStarfield() {
 
         for (let i = 0; i < field.stars.length; i += 1) {
             const s = field.stars[i];
-            const driftX = reducedMotion ? 0 : now * s.speed * (isPortal ? 0.45 : 1);
-            const driftY = reducedMotion ? 0 : Math.sin(now * 0.0002 + s.layer) * 6;
+            const driftX = motionPreference.matches ? 0 : now * s.speed * (isPortal ? 0.45 : 1);
+            const driftY = motionPreference.matches ? 0 : Math.sin(now * 0.0002 + s.layer) * 6;
             const x = (((s.u * width + driftX) % width) + width) % width;
             const y = (((s.v * height + driftY) % height) + height) % height;
-            const pulse = reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(now * s.twinkleSpeed + s.twinklePhase);
+            const pulse = motionPreference.matches ? 0.5 : 0.5 + 0.5 * Math.sin(now * s.twinkleSpeed + s.twinklePhase);
             ctx.globalAlpha = isPortal ? 0.14 + 0.26 * pulse : 0.3 + 0.7 * pulse;
             ctx.fillStyle = s.color;
             ctx.beginPath();
@@ -116,7 +120,7 @@ export function initGlobalStarfield() {
     };
 
     const tick = (now) => {
-        if (document.visibilityState === 'hidden' || reducedMotion) {
+        if (document.visibilityState === 'hidden' || motionPreference.matches) {
             rafId = null;
             return;
         }
@@ -125,7 +129,7 @@ export function initGlobalStarfield() {
     };
 
     const startLoop = () => {
-        if (reducedMotion) {
+        if (motionPreference.matches) {
             drawFrame(0);
             return;
         }
@@ -135,9 +139,13 @@ export function initGlobalStarfield() {
     };
 
     const onVisibilityChange = () => (document.visibilityState === 'hidden' ? stopLoop() : startLoop());
+    const onMotionChange = () => {
+        stopLoop();
+        startLoop();
+    };
     const onResize = () => {
         syncSize();
-        if (reducedMotion || document.visibilityState === 'hidden') drawFrame(0);
+        if (motionPreference.matches || document.visibilityState === 'hidden') drawFrame(0);
     };
 
     syncSize();
@@ -145,6 +153,7 @@ export function initGlobalStarfield() {
     startLoop();
     window.addEventListener('resize', onResize, { passive: true });
     document.addEventListener('visibilitychange', onVisibilityChange);
+    motionPreference.addEventListener('change', onMotionChange);
 
     activeInstance = {
         canvas,
@@ -152,6 +161,7 @@ export function initGlobalStarfield() {
             stopLoop();
             window.removeEventListener('resize', onResize);
             document.removeEventListener('visibilitychange', onVisibilityChange);
+            motionPreference.removeEventListener('change', onMotionChange);
             canvas.remove();
             activeInstance = null;
         },

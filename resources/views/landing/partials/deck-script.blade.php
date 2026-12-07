@@ -31,10 +31,8 @@
         }
         dots.forEach((dot, i) => {
           const active = i === currentIdx;
-          dot.className = active
-            ? 'h-5 w-2.5 rounded-full bg-cyan-glow shadow-glow-cyan transition-all cursor-pointer'
-            : 'h-2.5 w-2.5 rounded-full bg-ink-muted/40 hover:bg-ink-secondary transition-all cursor-pointer';
-          dot.setAttribute('aria-selected', active ? 'true' : 'false');
+          if (active) dot.setAttribute('aria-current', 'true');
+          else dot.removeAttribute('aria-current');
         });
       };
 
@@ -42,10 +40,11 @@
         const nextIdx = Math.max(0, Math.min(slides.length - 1, targetIdx));
         const slideEl = slides[nextIdx];
         if (!slideEl) return;
+        const top = slideBounds[nextIdx]?.top ?? slideEl.offsetTop;
         updateHud(nextIdx);
         deck.scrollTo({
-          top: slideEl.offsetTop,
-          behavior: smooth ? 'smooth' : 'auto',
+          top,
+          behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant',
         });
       };
 
@@ -57,6 +56,11 @@
           goToSlide(Number(dot.getAttribute('data-slide-dot')) || 0);
         });
       });
+
+      const slideOffsets = () => slides.map((slide) => ({ top: slide.offsetTop, end: slide.offsetTop + slide.offsetHeight }));
+      let slideBounds = [];
+      const slideObserver = new ResizeObserver(() => { slideBounds = slideOffsets(); });
+      slides.forEach((slide) => slideObserver.observe(slide));
 
       document.querySelectorAll('[data-slide-goto]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -112,7 +116,8 @@
         scrollTicking = true;
         requestAnimationFrame(() => {
           const mid = deck.scrollTop + deck.clientHeight * 0.45;
-          const foundIdx = slides.findIndex((s) => mid >= s.offsetTop && mid < s.offsetTop + s.offsetHeight);
+          if (!slideBounds.length) slideBounds = slideOffsets();
+          const foundIdx = slideBounds.findIndex(({ top, end }) => mid >= top && mid < end);
           if (foundIdx !== -1 && foundIdx !== currentIdx) {
             updateHud(foundIdx);
           }

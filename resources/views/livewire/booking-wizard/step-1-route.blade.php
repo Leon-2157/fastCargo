@@ -34,7 +34,7 @@
                         @endif
                     </div>
                     <div wire:ignore class="flex items-center gap-1.5">
-                        <input id="originPinGeocodeInput" type="text"
+                        <input id="originPinGeocodeInput" type="text" aria-required="true" aria-describedby="originPinGeocodeError"
                             class="fc-input min-h-[44px] flex-1"
                             value="{{ $originAddress }}"
                             autocomplete="off"
@@ -48,15 +48,15 @@
                     </div>
                     <div id="originPinGeocodeResults" wire:ignore
                         class="d-none mt-1.5 max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg divide-y divide-slate-100 [&_.fc-geocoder-option]:flex [&_.fc-geocoder-option]:items-center [&_.fc-geocoder-option]:justify-between [&_.fc-geocoder-option]:gap-2 [&_.fc-geocoder-option]:px-3 [&_.fc-geocoder-option]:py-2.5 [&_.fc-geocoder-option]:text-xs [&_.fc-geocoder-option]:text-slate-900 [&_.fc-geocoder-option]:cursor-pointer [&_.fc-geocoder-option:hover]:bg-blue-50 [&_.fc-geocoder-option[aria-selected=true]]:bg-blue-50 [&_.fc-geocoder-option[aria-selected=true]]:text-[#1D4ED8] [&_.fc-geocoder-subtitle]:text-slate-600"></div>
-                    @error('originPortId')
-                        <p role="alert" class="mt-1.5 text-xs text-rose-700 font-medium">{{ $message }}</p>
-                    @enderror
+                    <p id="originPinGeocodeError" data-wizard-field-error="originPinGeocodeInput"
+                        @if(! $errors->has('originPortId')) hidden @endif
+                        class="mt-1.5 text-xs text-rose-700 font-medium">{{ $errors->first('originPortId') }}</p>
                 </div>
 
                 <div>
                     <label for="pickupInstructions" class="fc-label">{{ __('Pickup instructions (optional)') }}</label>
-                    <textarea id="pickupInstructions" wire:model.blur="pickupInstructions" maxlength="500" rows="2" class="fc-input w-full"></textarea>
-                    @error('pickupInstructions') <p role="alert">{{ $message }}</p> @enderror
+                    <textarea id="pickupInstructions" @error('pickupInstructions') aria-invalid="true" aria-describedby="pickupInstructionsError" @enderror wire:model.blur="pickupInstructions" maxlength="500" rows="2" class="fc-input w-full"></textarea>
+                    @error('pickupInstructions') <p id="pickupInstructionsError" class="mt-1.5 text-xs text-rose-700 font-medium">{{ $message }}</p> @enderror
                 </div>
                 <div>
                     <label for="destPinGeocodeInput" class="fc-label flex items-center gap-2 text-sm font-semibold text-slate-800">
@@ -64,7 +64,7 @@
                         <span>{{ __('booking.delivery_search') }}</span>
                     </label>
                     <div wire:ignore class="flex items-center gap-1.5">
-                        <input id="destPinGeocodeInput" type="text"
+                        <input id="destPinGeocodeInput" type="text" aria-required="true" aria-describedby="destPinGeocodeError"
                             class="fc-input min-h-[44px] flex-1"
                             value="{{ $destinationAddress }}"
                             autocomplete="off"
@@ -78,15 +78,15 @@
                     </div>
                     <div id="destPinGeocodeResults" wire:ignore
                         class="d-none mt-1.5 max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg divide-y divide-slate-100 [&_.fc-geocoder-option]:flex [&_.fc-geocoder-option]:items-center [&_.fc-geocoder-option]:justify-between [&_.fc-geocoder-option]:gap-2 [&_.fc-geocoder-option]:px-3 [&_.fc-geocoder-option]:py-2.5 [&_.fc-geocoder-option]:text-xs [&_.fc-geocoder-option]:text-slate-900 [&_.fc-geocoder-option]:cursor-pointer [&_.fc-geocoder-option:hover]:bg-blue-50 [&_.fc-geocoder-option[aria-selected=true]]:bg-blue-50 [&_.fc-geocoder-option[aria-selected=true]]:text-[#1D4ED8] [&_.fc-geocoder-subtitle]:text-slate-600"></div>
-                    @error('destinationPortId')
-                        <p role="alert" class="mt-1.5 text-xs text-rose-700 font-medium">{{ $message }}</p>
-                    @enderror
+                    <p id="destPinGeocodeError" data-wizard-field-error="destPinGeocodeInput"
+                        @if(! $errors->has('destinationPortId')) hidden @endif
+                        class="mt-1.5 text-xs text-rose-700 font-medium">{{ $errors->first('destinationPortId') }}</p>
                 </div>
             </div>
 
             <div class="fc-surface-elevated rounded-xl border border-slate-200 bg-slate-50/70 p-4 flex-1 flex flex-col gap-3 min-w-0">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="text-sm font-semibold text-slate-800">
+                    <span id="wizardServiceTierLabel" class="text-sm font-semibold text-slate-800">
                         {{ __('booking.service_tier') }}
                     </span>
                     @if (!$addressesReady)
@@ -94,7 +94,7 @@
                     @endif
                 </div>
 
-                <div x-data="{ pendingTier: $wire.entangle('serviceTier').live }" class="grid gap-3 {{ $plannedLegs === [] ? 'auto-rows-fr' : '' }}">
+                <div role="radiogroup" aria-labelledby="wizardServiceTierLabel" @error('serviceTier') aria-invalid="true" aria-describedby="wizardServiceTierError" @enderror x-data="{ pendingTier: $wire.entangle('serviceTier').live }" class="grid gap-3 {{ $plannedLegs === [] ? 'auto-rows-fr' : '' }}">
                     @foreach ([
                         ['value' => 'REGULAR', 'id' => 'tierRegular', 'icon' => 'ship', 'description' => 'regular_desc', 'accent' => 'text-[#1D4ED8]', 'badge' => 'bg-blue-100 text-[#1D4ED8]', 'chip' => 'border-blue-200 bg-blue-50/70 text-[#1D4ED8]', 'style' => 'hover:border-blue-300 hover:bg-slate-50 peer-checked:border-[#1D4ED8] peer-checked:bg-blue-50/75 peer-checked:ring-1 peer-checked:ring-[#1D4ED8]/25 peer-focus-visible:ring-[#1D4ED8]'],
                         ['value' => 'EXPRESS', 'id' => 'tierExpress', 'icon' => 'plane', 'description' => 'express_desc', 'accent' => 'text-[#4338CA]', 'badge' => 'bg-indigo-100 text-[#4338CA]', 'chip' => 'border-indigo-200 bg-indigo-50/70 text-[#4338CA]', 'style' => 'hover:border-indigo-300 hover:bg-slate-50 peer-checked:border-[#4338CA] peer-checked:bg-indigo-50/75 peer-checked:ring-1 peer-checked:ring-[#4338CA]/25 peer-focus-visible:ring-[#4338CA]'],
@@ -176,7 +176,7 @@
                 @endif
 
                 @error('serviceTier')
-                    <x-ui.alert type="danger" :dismissible="false">{{ $message }}</x-ui.alert>
+                    <p id="wizardServiceTierError" class="mt-1.5 text-xs text-rose-700 font-medium">{{ $message }}</p>
                 @enderror
             </div>
         </div>

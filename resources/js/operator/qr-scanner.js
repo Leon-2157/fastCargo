@@ -1,12 +1,5 @@
+import { sameOriginUrl } from '../ui/same-origin-url.js';
 import { t, translateStatus } from '../ui/i18n.js';
-
-function escapeHtml(str) {
-    return String(str ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-}
 
 function getCsrfToken() {
     return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
@@ -35,7 +28,7 @@ export function initOperatorQrScanner() {
     }
     root.dataset.fcScannerBound = '1';
 
-    const lookupUrl = root.getAttribute('data-lookup-url');
+    const lookupUrl = sameOriginUrl(root.getAttribute('data-lookup-url'));
     const video = document.getElementById('qrScannerVideo');
     const canvas = document.getElementById('qrScannerCanvas');
     const placeholder = document.getElementById('qrScannerCameraPlaceholder');
@@ -51,9 +44,13 @@ export function initOperatorQrScanner() {
     let rafId = null;
     let scanning = false;
     let lastScanned = '';
+    let cameraAttempt = 0;
+    let lookupController;
 
     const stopCamera = () => {
+        cameraAttempt++;
         scanning = false;
+        if (startBtn) startBtn.disabled = false;
         if (rafId) {
             cancelAnimationFrame(rafId);
             rafId = null;
@@ -104,26 +101,39 @@ export function initOperatorQrScanner() {
         if (!actionsWrap) return;
 
         const actions = Array.isArray(payload.actions) ? payload.actions : [];
-        let html = b.detail_url
-            ? `<a href="${escapeHtml(b.detail_url)}" class="fc-btn fc-btn-secondary min-h-[38px] px-3 py-1.5 text-xs font-semibold">${escapeHtml(t('qr.open_detail', 'Open Detail'))}</a>`
-            : '';
-
-        actions.forEach((act, idx) => {
-            if (act.method === 'GET') {
-                html += `<a href="${escapeHtml(act.url)}" class="fc-btn fc-btn-primary min-h-[38px] px-3 py-1.5 text-xs font-semibold">${escapeHtml(act.label)}</a>`;
+        const actionClass = 'fc-btn min-h-[38px] px-3 py-1.5 text-xs font-semibold';
+        const detailUrl = sameOriginUrl(b.detail_url);
+        actionsWrap.replaceChildren();
+        if (detailUrl) {
+            const detailLink = document.createElement('a');
+            detailLink.href = detailUrl;
+            detailLink.className = `${actionClass} fc-btn-secondary`;
+            detailLink.textContent = t('qr.open_detail', 'Open Detail');
+            actionsWrap.append(detailLink);
+        }
+        actions.forEach((action, index) => {
+            const url = sameOriginUrl(action.url);
+            if (!url || !['GET', 'POST'].includes(action.method)) return;
+            const control = document.createElement(action.method === 'GET' ? 'a' : 'button');
+            control.className = `${actionClass} fc-btn-primary`;
+            control.textContent = action.label;
+            if (action.method === 'GET') {
+                control.href = url;
             } else {
-                html += `<button type="button" data-qr-action-idx="${idx}" class="fc-btn fc-btn-primary min-h-[38px] px-3 py-1.5 text-xs font-semibold cursor-pointer">${escapeHtml(act.label)}</button>`;
+                control.type = 'button';
+                control.dataset.qrActionIdx = index;
             }
+            actionsWrap.append(control);
         });
-        actionsWrap.innerHTML = html;
 
         actionsWrap.querySelectorAll('[data-qr-action-idx]').forEach((btn) => {
             btn.addEventListener('click', async () => {
                 const act = actions[Number(btn.getAttribute('data-qr-action-idx'))];
-                if (!act) return;
+                const actionUrl = sameOriginUrl(act?.url);
+                if (!actionUrl) return;
                 btn.disabled = true;
                 try {
-                    const resp = await fetch(act.url, {
+                    const resp = await fetch(actionUrl, {
                         method: 'POST',
                         redirect: 'manual',
                         headers: {
@@ -156,13 +166,20 @@ export function initOperatorQrScanner() {
     };
 
     const runLookup = async (code) => {
-        if (!lookupUrl || !code) return;
+        if (!lookupUrl || !code || !modal.open) return;
+        lookupController?.abort();
+        const request = new AbortController();
+        lookupController = request;
+        const url = new URL(lookupUrl);
+        url.searchParams.set('code', code);
         if (statusText) statusText.textContent = t('qr.looking_up', 'Looking up :code...', { code });
         try {
-            const resp = await fetch(`${lookupUrl}?code=${encodeURIComponent(code)}`, {
-                headers: { 'Accept': 'application/json' },
+            const resp = await fetch(url, {
+                headers: { Accept: 'application/json' },
+                signal: request.signal,
             });
             const data = await resp.json();
+            if (request.signal.aborted || !modal.open) return;
             if (!resp.ok || !data.success) {
                 showError(data.message || t('qr.lookup_failed', 'Lookup failed.'));
                 return;
@@ -170,7 +187,9 @@ export function initOperatorQrScanner() {
             renderResult(data);
             if (statusText) statusText.textContent = t('qr.matched', 'Matched :code', { code: data.booking?.tracking_number || code });
         } catch {
-            showError(t('qr.network_error', 'Network error while looking up waybill.'));
+            if (!request.signal.aborted) showError(t('qr.network_error', 'Network error while looking up waybill.'));
+        } finally {
+            if (lookupController === request) lookupController = null;
         }
     };
 
@@ -197,13 +216,24 @@ export function initOperatorQrScanner() {
             showError(t('qr.camera_unavailable', 'Camera unavailable in this browser; enter tracking code manually.'));
             return;
         }
+        if (scanning || !modal.open) return;
+        const attempt = ++cameraAttempt;
+        startBtn.disabled = true;
+        const stillOpen = () => attempt === cameraAttempt && modal.open && modal.isConnected;
         try {
             if (statusText) statusText.textContent = t('qr.starting_camera', 'Starting camera...');
             const jsQR = await loadJsQrLibrary();
-            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+            if (!stillOpen()) return;
+            const opened = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+            if (!stillOpen()) {
+                opened.getTracks().forEach((track) => track.stop());
+                return;
+            }
+            stream = opened;
             if (video) {
                 video.srcObject = stream;
                 await video.play();
+                if (!stillOpen()) return;
                 video.classList.remove('hidden');
             }
             placeholder?.classList.add('hidden');
@@ -212,13 +242,20 @@ export function initOperatorQrScanner() {
             if (statusText) statusText.textContent = t('qr.scanning', 'Scanning QR...');
             tickScan(jsQR);
         } catch {
-            showError(t('qr.camera_denied', 'Camera permission denied or device unavailable. Use manual input.'));
-            stopCamera();
+            if (stillOpen()) {
+                showError(t('qr.camera_denied', 'Camera permission denied or device unavailable. Use manual input.'));
+                stopCamera();
+            }
         }
     });
 
+    const stopScanner = () => {
+        lookupController?.abort();
+        stopCamera();
+    };
     stopBtn?.addEventListener('click', stopCamera);
-    modal.addEventListener('hidden.bs.modal', stopCamera);
+    modal.addEventListener('hidden.bs.modal', stopScanner);
+    document.addEventListener('livewire:navigating', stopScanner, { once: true });
 
     manualForm?.addEventListener('submit', (ev) => {
         ev.preventDefault();

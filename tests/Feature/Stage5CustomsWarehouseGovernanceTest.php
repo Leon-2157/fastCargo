@@ -188,8 +188,11 @@ class Stage5CustomsWarehouseGovernanceTest extends TestCase
         $booking->forceFill(['delivery_preference_sent_at' => now()])->save();
         $this->get('/delivery-preference/'.$booking->id)->assertForbidden();
         $path = URL::temporarySignedRoute('delivery-preference', now()->addHour(), ['booking' => $booking], absolute: false);
-        $this->get($path)->assertOk();
-        $this->withHeader('Sec-Fetch-Site', 'same-origin')->post($path, ['delivery_slot_preference' => 'MORNING'])->assertRedirect();
+        $this->get($path)->assertOk()->assertHeader('Referrer-Policy', 'no-referrer');
+        $this->withHeader('Sec-Fetch-Site', 'same-origin')
+            ->post($path, ['delivery_slot_preference' => 'MORNING'])
+            ->assertRedirect()
+            ->assertHeader('Referrer-Policy', 'no-referrer');
         $this->assertSame('MORNING', $booking->fresh()->delivery_slot_preference);
     }
 
