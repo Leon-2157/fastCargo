@@ -246,16 +246,22 @@ class PayGEscrowAndEpodTest extends TestCase
         imagepng($signature);
         $signatureData = 'data:image/png;base64,'.base64_encode(ob_get_clean());
 
-        $response = $this->actingAs($this->operator, 'operator')
-            ->withHeader('Sec-Fetch-Site', 'same-origin')
-            ->post("http://operator.fastcargo.local/epod/{$this->booking->id}", [
-                'recipient_name' => 'Ahmad Suhendra',
-                'recipient_relation' => 'WAREHOUSE',
-                'recipient_phone' => '6281987654321',
-                'latitude' => -6.1025,
-                'longitude' => 106.8825,
-                'signature_data' => $signatureData,
-            ]);
+        $payload = [
+            'recipient_name' => 'Ahmad Suhendra',
+            'recipient_relation' => 'WAREHOUSE',
+            'recipient_phone' => '6281987654321',
+            'latitude' => -6.1025,
+            'longitude' => 106.8825,
+            'signature_data' => $signatureData,
+        ];
+        $url = "http://operator.fastcargo.local/epod/{$this->booking->id}";
+        $this->actingAs($this->operator, 'operator')->withHeader('Sec-Fetch-Site', 'same-origin');
+        $this->post($url, ['latitude' => 1.3644, 'longitude' => 103.9915] + $payload)
+            ->assertSessionHasErrors('latitude');
+        $this->assertDatabaseMissing('ops_epods', ['cargo_booking_id' => $this->booking->id]);
+        $this->assertSame(AdmEscrowLedger::STATUS_HELD_IN_ESCROW, $this->booking->escrowLedger()->sole()->escrow_status);
+
+        $response = $this->post($url, $payload);
 
         $response->assertRedirect("http://operator.fastcargo.local/bookings/{$this->booking->id}");
 

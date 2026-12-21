@@ -9,6 +9,7 @@ use App\Modules\Customer\Services\HubBookingQuote;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Services\AuditLogService;
+use App\Modules\Shared\Services\CustomsDocumentPrerequisite;
 use App\Modules\Shared\Services\ShipmentEta;
 use App\Modules\Shared\Services\ShipmentFilters;
 use App\Modules\Shared\Services\ShipmentPickup;
@@ -96,6 +97,7 @@ class ShipmentController
         return $booking->only(self::DETAIL) + $booking->departureSummary() + $booking->pickupSummary()
             + ShipmentEta::summary($booking) + [
                 'needs_eta_check' => $booking->needsEtaCheck(),
+                'customs_documents' => app(CustomsDocumentPrerequisite::class)->status($booking),
                 'actual_arrival_at' => $booking->epod?->confirmed_at,
                 'carrier_name' => $booking->carrier?->name,
             ] + ($mayViewRejection ? $booking->only('packing_rejection_reason') : []);

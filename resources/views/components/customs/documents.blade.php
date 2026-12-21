@@ -2,12 +2,42 @@
 
 @php
     $isTerminalBooking = in_array($booking->cargo_status, ['DELIVERED', 'CANCELLED', 'FAILED'], true);
-    $reviewClosed = $isTerminalBooking || ! $booking->invoices->contains('payment_status', 'PAID_SETTLED');
+    $reviewablePayments = [\App\Modules\Shared\Models\AdmInvoice::STATUS_PAID_SETTLED, ...\App\Modules\Shared\Models\AdmInvoice::OUTSTANDING];
+    $reviewClosed = $isTerminalBooking || $booking->invoices->whereIn('payment_status', $reviewablePayments)->isEmpty();
+    $outstandingInvoice = $isTerminalBooking ? null : $booking->invoices->whereIn('payment_status', \App\Modules\Shared\Models\AdmInvoice::OUTSTANDING)->first();
+    $documents = app(\App\Modules\Shared\Services\CustomsDocumentPrerequisite::class);
+    $documentStatus = $documents->status($booking);
+    $currentDocuments = $documents->currentDocuments($booking);
     $matchedDocId = old('document_id');
 @endphp
 
 <section id="customs">
     <x-ui.card :title="__('Cargo & Customs Docs')">
+        @if ($documentStatus['required'] !== [] || $documentStatus['blocked'] !== [])
+            <div class="mb-4 space-y-2 rounded-lg border border-border-subtle p-3 text-sm">
+                <p class="font-semibold">{{ __('Mandatory documents') }}</p>
+                <ul class="space-y-1">
+                    @foreach ($documentStatus['required'] as $type => $status)
+                        <li>{{ __(str_replace('_', ' ', $type)) }} — {{ match ($status) {
+                            'VERIFIED' => __('Verified'),
+                            'REVISION_REQUIRED' => __('Revision required'),
+                            'MISSING' => __('Missing — upload required'),
+                            default => __('Awaiting review'),
+                        } }}</li>
+                    @endforeach
+                </ul>
+                @foreach ($documentStatus['blocked'] as $reason)
+                    <p class="text-crimson-glow">{{ $reason }}</p>
+                @endforeach
+                @if (!$operator && $outstandingInvoice)
+                    @if ($documentStatus['ready'])
+                        <x-ui.button :href="route('customer.invoices.show', $outstandingInvoice)" size="sm">{{ __('Continue to checkout') }}</x-ui.button>
+                    @else
+                        <p>{{ __('Checkout opens once all mandatory documents are verified.') }}</p>
+                    @endif
+                @endif
+            </div>
+        @endif
         @if (!$operator && !$isTerminalBooking)
             <p class="mb-3 text-sm text-ink-secondary">{{ __('Upload PDF, JPG or PNG documents up to 5 MB. Dangerous goods require an MSDS. Perishables require a quarantine certificate.') }}</p>
             <form action="{{ route('customer.bookings.customs.store', $booking) }}" method="POST" enctype="multipart/form-data" class="mb-5 flex flex-wrap items-end gap-3">
@@ -47,7 +77,9 @@
                     @if ($document->reviewer_notes)
                         <p class="mt-2 break-words text-sm text-ink-secondary">{{ $document->reviewer_notes }}</p>
                     @endif
-                    @if ($operator && !$reviewClosed)
+                    @if ($currentDocuments->get($document->document_type)?->id !== $document->id)
+                        <p class="mt-2 text-xs text-ink-secondary">{{ __('Superseded by a newer upload') }}</p>
+                    @elseif ($operator && !$reviewClosed)
                         <form action="{{ route('operator.bookings.customs.review', [$booking, $document]) }}" method="POST" class="mt-3 flex flex-wrap items-end gap-2">
                             @csrf
                             @method('PUT')

@@ -733,7 +733,7 @@
 
 [data-portal-role="operator"] [data-notification-badge]:not(.hidden) {
     display: inline-flex;
-    background: #EF4444;
+    background: var(--color-crimson-deep);
     color: #FFFFFF;
 }
 

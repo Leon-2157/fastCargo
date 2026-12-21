@@ -5,14 +5,14 @@ import "fmt"
 type ErrorCode string
 
 const (
-	CodeInternalError        ErrorCode = "INTERNAL_ERROR"
-	CodeInvalidRequest       ErrorCode = "INVALID_REQUEST"
-	CodeTransactionNotFound  ErrorCode = "TRANSACTION_NOT_FOUND"
-	CodeEngineNotConfigured  ErrorCode = "ENGINE_NOT_CONFIGURED"
-	CodeAmountPoolExhausted  ErrorCode = "AMOUNT_POOL_EXHAUSTED"
-	CodeQRISParseError       ErrorCode = "QRIS_PARSE_ERROR"
-	CodeAuthFailed           ErrorCode = "AUTH_FAILED"
-	CodeOtpRequired          ErrorCode = "OTP_REQUIRED"
+	CodeInternalError       ErrorCode = "INTERNAL_ERROR"
+	CodeInvalidRequest      ErrorCode = "INVALID_REQUEST"
+	CodeTransactionNotFound ErrorCode = "TRANSACTION_NOT_FOUND"
+	CodeEngineNotConfigured ErrorCode = "ENGINE_NOT_CONFIGURED"
+
+	CodeQRISParseError ErrorCode = "QRIS_PARSE_ERROR"
+	CodeAuthFailed     ErrorCode = "AUTH_FAILED"
+	CodeOtpRequired    ErrorCode = "OTP_REQUIRED"
 )
 
 type AppError struct {

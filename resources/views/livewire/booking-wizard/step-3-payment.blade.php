@@ -167,6 +167,8 @@
             </div>
             @if ($isPaid)
                 <x-ui.badge tone="emerald" size="sm" :dot="true">{{ __('booking.payment_confirmed') }}</x-ui.badge>
+            @elseif ($documentsBlocked)
+                <x-ui.badge tone="amber" size="sm" :dot="true">{{ __('Document verification required') }}</x-ui.badge>
             @else
                 <span data-qris-waiting @class(['hidden' => ! $qrActive])>
                     <x-ui.badge tone="amber" size="sm" :dot="true" :pulse="true">{{ __('booking.awaiting_payment') }}</x-ui.badge>
@@ -221,20 +223,10 @@
                     </div>
                 </div>
             @elseif ($isCheckoutTerminated)
-                <div class="py-6 text-center space-y-3">
-                    <span class="inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-crimson-glow/40 bg-crimson-glow/15 text-crimson-glow">
-                        <x-icon name="alert" :size="28" />
-                    </span>
-                    <h4 class="font-display text-lg font-bold text-ink-primary">{{ __('Checkout Closed') }}</h4>
-                    <p class="text-xs text-ink-secondary">
-                        {{ __('This invoice has been cancelled, refunded, or expired. Start a new booking to generate a fresh QRIS code.') }}
-                    </p>
-                    <div class="pt-2">
-                        <x-ui.button type="button" wire:click="resetWizardDraft" variant="primary" size="sm">
-                            {{ __('Start New Booking') }}
-                        </x-ui.button>
-                    </div>
-                </div>
+                @include('livewire.booking-wizard.checkout-closed')
+            @elseif($documentsBlocked)
+                <p class="mb-3 text-sm">{{ __('Checkout opens once all mandatory documents are verified.') }}</p>
+                <x-ui.button :href="route('customer.bookings.show', $booking->id).'#customs'" size="sm">{{ __('View document status') }}</x-ui.button>
             @elseif(empty($qrisData))
                 <p>{{ __('Merchant QRIS is currently unavailable.') }}</p>
                 <x-ui.button type="button" wire:click="regenerateQris">{{ __('Try again') }}</x-ui.button>

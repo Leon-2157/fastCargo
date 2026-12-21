@@ -102,7 +102,7 @@
         {{-- Tab 2: Scrollable Propose New Hub Form & Coordinate Picker --}}
         <div data-hubs-panel="propose" class="{{ $openProposeTab ? '' : 'hidden' }} flex-1 min-h-0 overflow-y-auto op-thin-scroll">
           @if ($errors->any())
-            <div class="px-3.5 pt-3.5">
+            <div id="hubProposalErrors" class="px-3.5 pt-3.5" tabindex="-1">
               <x-ui.alert type="danger" :title="__('Please fix the highlighted fields:')">
                 <ul class="list-disc pl-4 space-y-0.5 text-xs">
                   @foreach ($errors->all() as $error)
@@ -271,6 +271,12 @@
     tabs.forEach((tab) => {
       tab.addEventListener('click', () => activate(tab.getAttribute('data-hubs-tab')));
     });
+
+    const proposalErrors = document.getElementById('hubProposalErrors');
+    if (proposalErrors) {
+      activate('propose');
+      requestAnimationFrame(() => proposalErrors.focus());
+    }
 
     document.querySelectorAll('[data-hubs-jump]').forEach((btn) => {
       btn.addEventListener('click', () => {

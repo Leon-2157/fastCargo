@@ -5,9 +5,10 @@ namespace App\Modules\Customer\Controllers;
 use App\Modules\Customer\Services\BookingCancellation;
 use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\OpsCargoBooking;
-use App\Modules\Shared\Services\ShipmentPickup;
+use App\Modules\Shared\Services\CustomsDocumentPrerequisite;
 use App\Modules\Shared\Services\DeliveryPreferenceService;
 use App\Modules\Shared\Services\Documents\ShipmentDocumentGenerator;
+use App\Modules\Shared\Services\ShipmentPickup;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -248,6 +249,13 @@ class BookingController extends Controller
             if ($doc->verification_status === 'VERIFIED') {
                 throw ValidationException::withMessages([
                     'document' => __('Verified customs documents cannot be removed.'),
+                ]);
+            }
+
+            $current = app(CustomsDocumentPrerequisite::class)->currentDocuments($booking)->get($doc->document_type);
+            if ($current?->id === $doc->id && $booking->customsDocuments->where('document_type', $doc->document_type)->contains('verification_status', 'VERIFIED')) {
+                throw ValidationException::withMessages([
+                    'document' => __('Upload a replacement rather than removing the current version of a previously verified document.'),
                 ]);
             }
 

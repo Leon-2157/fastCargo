@@ -2,9 +2,12 @@
 
 namespace App\Modules\Customer\Services;
 
+use App\Modules\Shared\Models\AdmCorporateCreditLedger;
+use App\Modules\Shared\Models\AdmEscrowLedger;
 use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\CustomerCreditLedger;
 use App\Modules\Shared\Models\OpsCargoBooking;
+use App\Modules\Shared\Models\OpsIncidentEscalation;
 use App\Modules\Shared\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -38,10 +41,19 @@ class CustomerPrivacyService
     public function anonymize(User $user): array
     {
         return DB::transaction(function () use ($user): array {
+            $shipments = OpsCargoBooking::where('shipper_id', $user->id);
+            // Refund and claim writers lock the booking before touching the customer or refund state.
+            $bookings = (clone $shipments)->orderBy('id')->lockForUpdate()->get(['id', 'cargo_status']);
             $locked = User::lockForUpdate()->findOrFail($user->id);
-            abort_unless($locked->isRetail() && $locked->isActive() && ! $locked->anonymized_at, 403);
-            $shipments = OpsCargoBooking::where('shipper_id', $locked->id);
-            $active = (clone $shipments)->whereNotIn('cargo_status', ['DELIVERED', 'FAILED', 'CANCELLED'])->exists();
+            abort_unless($locked->isRetail(), 403);
+            if ($locked->anonymized_at) {
+                return [];
+            }
+            abort_unless($locked->isActive(), 403);
+
+            $active = $bookings->contains(fn (OpsCargoBooking $booking) => ! in_array($booking->cargo_status, [
+                OpsCargoBooking::STATUS_DELIVERED, OpsCargoBooking::STATUS_FAILED, OpsCargoBooking::STATUS_CANCELLED,
+            ], true));
             $outstanding = $locked->invoices()->whereIn('payment_status', [
                 AdmInvoice::STATUS_UNPAID, AdmInvoice::STATUS_PARTIALLY_PAID, AdmInvoice::STATUS_OVERDUE, 'PENDING',
             ])->exists();
@@ -50,6 +62,33 @@ class CustomerPrivacyService
                 throw ValidationException::withMessages([
                     'anonymize' => __('Resolve active shipments and outstanding invoices before closing your account.'),
                 ]);
+            }
+
+            $bookingIds = $bookings->modelKeys();
+            $pendingRefund = AdmEscrowLedger::awaitingRefundTransfer()->whereIn('cargo_booking_id', $bookingIds)->exists();
+            $pendingReview = OpsIncidentEscalation::whereIn('cargo_booking_id', $bookingIds)
+                ->whereIn('approval_status', OpsIncidentEscalation::PENDING_STATUSES)->exists();
+            if ($pendingRefund || $pendingReview) {
+                throw ValidationException::withMessages([
+                    'anonymize' => __('Wait for pending refund transfers and incident reviews to be resolved before closing your account.'),
+                ]);
+            }
+
+            $balance = $locked->credit_balance_idr;
+            if ($balance > 0) {
+                $debit = CustomerCreditLedger::create([
+                    'user_id' => $locked->id,
+                    'entry_type' => 'ADMIN_ADJUSTMENT',
+                    'amount_idr' => '-'.$balance,
+                    'balance_after_idr' => '0.00',
+                    'description' => 'Account closure transfer to corporate credit ledger',
+                ]);
+                AdmCorporateCreditLedger::create([
+                    'user_id' => $locked->id,
+                    'wallet_debit_id' => $debit->id,
+                    'amount_idr' => $balance,
+                ]);
+                $locked->credit_balance_idr = '0.00';
             }
 
             $locked->forceFill([
@@ -79,6 +118,6 @@ class CustomerPrivacyService
             $sessions->delete();
 
             return $ids;
-        });
+        }, 3);
     }
 }

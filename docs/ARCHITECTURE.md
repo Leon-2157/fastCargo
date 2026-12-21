@@ -27,8 +27,7 @@ Portal-specific controllers and routes live in [app/Modules](../app/Modules). Sh
 |---|---|
 | Public visitor | Waybill lookup returns a redacted view. Public tracking omits private pickup directions and private event pins. Signed delivery-preference links are scoped to the booking. |
 | Customer | Verified account required on protected customer routes. Ownership limits invoice, tracking, documents, claims and proof-of-delivery access. |
-| Country Operator | Country profile and operator access controls scope booking, manifest, pickup and incident handling. |
-| Hub Officer | Hub assignment limits field operations such as inspection, dispatch and handover. |
+| Country Operator | Country profile and operator access controls scope booking, manifest, pickup and incident handling. The [country-operator migration](../database/migrations/2026_11_26_000001_unify_country_operators_and_preserve_history_on_delete.php) moved legacy Hub Operator references to Country Operators; onboarding no longer provisions an independent Hub Officer account. |
 | Admin | Admin guard and permissions control governance, finance, reports and settings. The production integration editor requires an eligible active Super Admin and explicit configuration. |
 | Internal service | PayG and waG callbacks have service-specific middleware. Browser sessions and API bearer tokens use separate entry points. |
 

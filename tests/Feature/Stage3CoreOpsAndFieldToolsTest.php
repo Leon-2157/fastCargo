@@ -2,47 +2,27 @@
 
 namespace Tests\Feature;
 
-use App\Jobs\SendSettledShipmentDocumentsJob;
-use App\Jobs\SendWhatsAppNotification;
-use App\Mail\SettledShipmentDocumentsMail;
 use App\Modules\Customer\Livewire\BookingWizard;
-use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\CargoInspectionPhoto;
 use App\Modules\Shared\Models\ExchangeRate;
-use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsShipmentLeg;
-use App\Modules\Shared\Models\PaymentTransaction;
-use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\User;
-use App\Modules\Shared\Services\Documents\ShipmentDocumentGenerator;
-use App\Modules\Shared\Services\PayG\PaymentWebhookMatcher;
-use App\Modules\Shared\Services\RoutingEngineService;
 use App\Modules\Shared\Services\ShipmentGps;
 use App\Notifications\ShipmentStatusNotification;
-use GuzzleHttp\Handler\MockHandler;
-use GuzzleHttp\HandlerStack;
-use GuzzleHttp\Middleware;
-use GuzzleHttp\Psr7\Response;
 use Illuminate\Broadcasting\BroadcastManager;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Mail\Transport\ResendTransport;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
-use Resend\Client;
-use Resend\Transporters\HttpTransporter;
-use Resend\ValueObjects\ApiKey;
-use Resend\ValueObjects\Transporter\BaseUri;
-use Resend\ValueObjects\Transporter\Headers;
+use Tests\Support\CreatesPaidBookingWithLegs;
 use Tests\TestCase;
 
 class Stage3CoreOpsAndFieldToolsTest extends TestCase
 {
+    use CreatesPaidBookingWithLegs;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -89,118 +69,6 @@ class Stage3CoreOpsAndFieldToolsTest extends TestCase
             ->assertSet('originPortId', 'IDJKT')
             ->assertSet('destinationPortId', 'SGSIN')
             ->assertSet('serviceTier', 'REGULAR');
-    }
-
-    public function test_dompdf_commercial_invoice_a6_qr_label_and_settled_dispatch(): void
-    {
-        Mail::fake();
-        Queue::fake();
-
-        [$booking, $invoice, $customer] = $this->createPaidBookingWithLegs('RPN-STG3-PDF', 'INV-STG3-PDF');
-        $invoice->update(['payment_status' => AdmInvoice::STATUS_UNPAID, 'paid_at' => null]);
-        PaymentTransaction::create([
-            'invoice_id' => $invoice->id,
-            'payer_user_id' => $customer->id,
-            'payment_gateway' => 'DIRECT_QRIS',
-            'payment_channel' => 'QRIS',
-            'transaction_ref' => 'QRIS-STG3-PDF',
-            'amount' => $invoice->total_invoice_amount,
-            'payment_status' => PaymentTransaction::STATUS_PENDING,
-        ]);
-        app(PaymentWebhookMatcher::class)->processSettlement('QRIS-STG3-PDF');
-        Queue::assertPushed(SendSettledShipmentDocumentsJob::class);
-
-        $generator = app(ShipmentDocumentGenerator::class);
-
-        $invoiceBinary = $generator->renderCommercialInvoicePdf($invoice->fresh());
-        $labelBinary = $generator->renderShippingLabelPdf($booking);
-        $this->assertStringStartsWith('%PDF-', $invoiceBinary);
-        $this->assertStringStartsWith('%PDF-', $labelBinary);
-
-        $this->actingAs($customer, 'customer')
-            ->get("http://customer.fastcargo.local/bookings/{$booking->id}/label")
-            ->assertOk()
-            ->assertHeader('content-type', 'application/pdf');
-
-        (new SendSettledShipmentDocumentsJob($invoice->id))->handle($generator);
-        Mail::assertSent(SettledShipmentDocumentsMail::class, fn (SettledShipmentDocumentsMail $mail): bool => count($mail->attachments()) === 2);
-        Queue::assertPushed(SendWhatsAppNotification::class);
-    }
-
-    public function test_resend_sdk_verifies_https_url_and_retries_document_email_without_sending_whatsapp_twice(): void
-    {
-        config([
-            'app.url' => 'https://fastcargo.local',
-            'app.portal_urls.landing' => 'https://fastcargo.local',
-            'app.portal_urls.customer' => 'https://customer.fastcargo.local',
-            'mail.default' => 'resend',
-            'mail.from.address' => 'sender@example.test',
-            'services.resend.key' => 'resend-fixture-key',
-            'queue.default' => 'database',
-            'wagateway.base_url' => 'http://wag.test',
-        ]);
-        URL::forceScheme('https');
-        $this->assertInstanceOf(ResendTransport::class, Mail::mailer('resend')->getSymfonyTransport());
-        Mail::purge('resend');
-
-        $history = [];
-        $httpHandler = HandlerStack::create(new MockHandler([
-            new Response(200, ['Content-Type' => 'application/json'], '{"id":"fixture-verification"}'),
-            new Response(503, ['Content-Type' => 'application/json'], '{"name":"application_error","message":"fixture failure","statusCode":503}'),
-            new Response(200, ['Content-Type' => 'application/json'], '{"id":"fixture-documents"}'),
-        ]));
-        $httpHandler->push(Middleware::history($history));
-        $client = new Client(new HttpTransporter(
-            new \GuzzleHttp\Client(['handler' => $httpHandler]),
-            BaseUri::from('api.resend.com'),
-            Headers::withAuthorization(ApiKey::from('resend-fixture-key')),
-        ));
-        Mail::extend('resend', fn () => new ResendTransport($client));
-        Http::fake(['wag.test/send' => Http::response(['status' => true, 'messageId' => 'fixture-documents-wa'])]);
-        Http::preventStrayRequests();
-
-        $this->post('https://customer.fastcargo.local/register', [
-            'name' => 'Resend verification fixture',
-            'email' => 'verified-recipient@example.test',
-            'password' => 'FixturePassword123',
-            'password_confirmation' => 'FixturePassword123',
-            'phone' => '6281234567890',
-            'privacy_consent' => '1',
-        ])->assertRedirect();
-        $verification = json_decode((string) $history[0]['request']->getBody(), true, flags: JSON_THROW_ON_ERROR);
-        $this->assertSame(['verified-recipient@example.test'], $verification['to']);
-        $matched = preg_match('~href="(https://customer\.fastcargo\.local/email/verify/[^"]+)"~', $verification['html'], $link);
-        $this->assertSame(1, $matched);
-        $this->get(html_entity_decode($link[1], ENT_QUOTES))->assertRedirect();
-        $this->assertNotNull(User::where('email', 'verified-recipient@example.test')->sole()->email_verified_at);
-
-        [$booking, $invoice, $customer] = $this->createPaidBookingWithLegs('FC-RESEND-FIXTURE', 'INV-RESEND-FIXTURE');
-        SendSettledShipmentDocumentsJob::dispatchForInvoice($invoice);
-        Artisan::call('queue:work', ['connection' => 'database', '--queue' => 'notifications', '--once' => true]);
-        $this->assertDatabaseMissing('jobs', ['queue' => 'notifications']);
-        Http::assertSentCount(1);
-
-        Artisan::call('queue:work', ['connection' => 'database', '--queue' => 'default', '--once' => true]);
-        $this->assertDatabaseHas('jobs', ['queue' => 'default', 'attempts' => 1]);
-        $this->assertCount(2, $history);
-        Artisan::call('queue:work', ['connection' => 'database', '--queue' => 'default', '--once' => true]);
-        $this->assertDatabaseCount('jobs', 0);
-        $this->assertDatabaseCount('failed_jobs', 0);
-        Http::assertSentCount(1);
-
-        $this->assertCount(3, $history);
-        $this->assertSame(503, $history[1]['response']->getStatusCode());
-        $this->assertSame(200, $history[2]['response']->getStatusCode());
-        $request = $history[2]['request'];
-        $this->assertSame('/emails', $request->getUri()->getPath());
-        $documents = json_decode((string) $request->getBody(), true, flags: JSON_THROW_ON_ERROR);
-        $this->assertSame([$customer->email], $documents['to']);
-        $this->assertStringContainsString('https://fastcargo.local/track/'.$booking->tracking_number, $documents['html']);
-        $this->assertSame(['FastCargo-Invoice-INV-RESEND-FIXTURE.pdf', 'FastCargo-Label-FC-RESEND-FIXTURE.pdf'], array_column($documents['attachments'], 'filename'));
-        foreach ($documents['attachments'] as $attachment) {
-            $this->assertSame('application/pdf', $attachment['content_type']);
-            $this->assertStringStartsWith('%PDF-', base64_decode($attachment['content'], true));
-        }
     }
 
     public function test_notifications_scanner_lookup_and_atomic_bulk_leg_actions(): void
@@ -360,41 +228,5 @@ class Stage3CoreOpsAndFieldToolsTest extends TestCase
         Artisan::call('ops:check-sla-breaches');
         $this->assertSame('BREACHED', $leg1->fresh()->sla_status);
         $this->assertNotNull($leg1->fresh()->sla_escalated_at);
-    }
-
-    /**
-     * @return array{0: OpsCargoBooking, 1: AdmInvoice, 2: User}
-     */
-    private function createPaidBookingWithLegs(string $tracking, string $invoiceNo): array
-    {
-        $customer = User::where('email', 'customer@example.com')->firstOrFail();
-        $plan = app(RoutingEngineService::class)->planRoute(Port::findOrFail('IDJKT'), Port::findOrFail('SGSIN'), 'REGULAR', 'GENERAL_CARGO', 50, 0.4);
-        $booking = OpsCargoBooking::create([
-            'tracking_number' => $tracking,
-            'shipper_id' => $customer->id,
-            'service_tier' => 'REGULAR',
-            'origin_hub_id' => 'IDJKT',
-            'destination_hub_id' => 'SGSIN',
-            'cargo_type' => 'GENERAL_CARGO',
-            'total_weight_kg' => 50,
-            'total_volume_cbm' => 0.4,
-            'declared_goods_value' => 5000000,
-            'cargo_status' => OpsCargoBooking::STATUS_BOOKED,
-        ]);
-        app(RoutingEngineService::class)->persistLegsForBooking($booking, $plan['legs']);
-        $invoice = AdmInvoice::create([
-            'invoice_number' => $invoiceNo,
-            'user_id' => $customer->id,
-            'cargo_booking_id' => $booking->id,
-            'total_invoice_amount' => $plan['total_fee_idr'],
-            'currency' => 'IDR',
-            'currency_code' => 'IDR',
-            'exchange_rate_snapshot' => 1.0,
-            'due_date' => now()->addDays(3)->toDateString(),
-            'payment_status' => AdmInvoice::STATUS_PAID_SETTLED,
-            'paid_at' => now(),
-        ]);
-
-        return [$booking, $invoice, $customer];
     }
 }

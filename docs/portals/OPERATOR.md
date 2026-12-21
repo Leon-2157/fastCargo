@@ -1,6 +1,6 @@
 # Operator portal
 
-Country Operators oversee work within their country. Hub Officers perform assigned terminal and field operations. Sign in through the operator hostname using an active account with the required scope and network access.
+Country Operators oversee work across the hubs in their assigned country. A country has one National Operator profile in the current onboarding flow; legacy Hub Operator accounts are not provisioned. Sign in through the operator hostname with an active country profile and the required network access.
 
 1. Select a serviceable booking and review the pickup cycle. Inspect the cargo and record acceptance or a reason for rework.
 2. Assign eligible legs to an open manifest. Confirm times before sealing. Record departure, handover and arrival as the physical events occur.

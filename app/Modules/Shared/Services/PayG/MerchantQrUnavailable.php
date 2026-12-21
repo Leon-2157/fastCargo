@@ -6,8 +6,8 @@ use RuntimeException;
 
 class MerchantQrUnavailable extends RuntimeException
 {
-    public function __construct()
+    public function __construct(?string $message = null)
     {
-        parent::__construct(__('Merchant QRIS is currently unavailable.'));
+        parent::__construct($message ?? __('Merchant QRIS is currently unavailable.'));
     }
 }

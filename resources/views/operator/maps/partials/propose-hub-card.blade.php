@@ -13,6 +13,7 @@
     <div id="hubPlaceResults" class="hidden rounded-xl border border-border-subtle bg-surface-1"></div>
     <x-maps.coordinate-picker
       :jurisdiction-country="$countryCode"
+      :preserve-coordinate-input="true"
       id="proposeHubMapPicker"
       lat-input-id="propose_hub_lat"
       lng-input-id="propose_hub_lng"

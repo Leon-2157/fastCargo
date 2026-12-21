@@ -169,6 +169,7 @@
 
                     <x-maps.coordinate-picker
                         :jurisdiction-country="$booking->destinationHub?->country_code ?? $booking->route?->destinationPort?->country_code"
+                        :preserve-coordinate-input="true"
                         id="epodMiniMapPicker"
                         lat-input-id="epodLat"
                         lng-input-id="epodLng"

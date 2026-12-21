@@ -9,6 +9,7 @@ use App\Modules\Shared\Services\PublicPortalContextService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
 
 class TrackingPublicController extends Controller
@@ -48,8 +49,11 @@ class TrackingPublicController extends Controller
 
         return view('landing.tracking', [
             'booking' => $booking,
-            'routeGeometry' => app(RouteGeometryService::class)->buildBookingGeometryPayload($booking, 'detailed', true),
-            'liveSnapshot' => $this->telemetryCache->buildBookingSnapshot($booking, true),
+            'routeGeometry' => Arr::only(
+                app(RouteGeometryService::class)->buildBookingGeometryPayload($booking, maskLocalCoords: true),
+                ['tracking_number', 'detail_level', 'segments', 'hubs', 'full_coordinates'],
+            ),
+            'liveSnapshot' => $this->publicSnapshot($booking),
             'waSupportPhone' => $waSupportPhone,
             'demoTrackingNumber' => $demoTrackingNumber,
         ]);
@@ -61,6 +65,25 @@ class TrackingPublicController extends Controller
             ->with(['shipmentLegs', 'originHub', 'destinationHub', 'route.originPort', 'route.destinationPort'])
             ->firstOrFail();
 
-        return response()->json($this->telemetryCache->buildBookingSnapshot($booking, true));
+        return response()->json($this->publicSnapshot($booking));
+    }
+
+    private function publicSnapshot(OpsCargoBooking $booking): array
+    {
+        $snapshot = Arr::only($this->telemetryCache->buildBookingSnapshot($booking, maskLocalCoords: true), [
+            'tracking_number', 'cargo_status', 'active_leg_id', 'active_mode', 'live', 'legs', 'events',
+        ]);
+
+        // Cache frames are shared with private telemetry; publish only the public map fields.
+        if ($snapshot['live'] !== null) {
+            $snapshot['live'] = Arr::only($snapshot['live'], [
+                'tracking_number', 'position_source', 'leg_id', 'sequence_order', 'leg_type',
+                'transport_mode', 'carrier_name', 'corridor', 'latitude', 'longitude',
+                'is_local_delivery', 'speed_knots', 'heading_degrees', 'geometry', 'started_at',
+                'duration_ms', 'fraction', 'step', 'total_steps', 'status', 'recorded_at',
+            ]);
+        }
+
+        return $snapshot;
     }
 }

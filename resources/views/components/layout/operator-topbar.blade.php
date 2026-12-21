@@ -80,12 +80,13 @@
         type="button"
         data-bs-toggle="modal"
         data-bs-target="#hubShiftHandoverModal"
-        aria-label="{{ __('Go Off Duty') }}"
+        aria-describedby="operatorTopbarDutyAction"
         class="min-h-[44px] [@media(pointer:fine)]:min-h-[38px] rounded-full px-3 inline-flex items-center gap-1.5 text-xs font-semibold bg-[#22C55E]/15 text-[#4ADE80] border border-[#22C55E]/35 hover:bg-[#22C55E]/25 transition cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
       >
         <span class="h-2 w-2 rounded-full bg-[#22C55E] shrink-0" aria-hidden="true"></span>
         <span>{{ __('On Duty') }}</span>
       </button>
+      <span id="operatorTopbarDutyAction" class="sr-only">{{ __('Go Off Duty') }}</span>
     @else
       <form
         method="POST"
@@ -143,7 +144,7 @@
         data-fc-toggle="dropdown"
         aria-expanded="false"
         aria-haspopup="menu"
-        aria-label="{{ __('Account menu') }}"
+
         class="min-h-[40px] inline-flex items-center gap-2 rounded-full border border-white/[0.10] bg-[#13161B] px-1.5 sm:px-2.5 py-1 text-sm font-medium text-[#F3F4F6] hover:border-white/[0.22] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1A73FF]"
       >
         <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#1A73FF]/20 border border-[#1A73FF]/45 text-[11px] font-bold text-[#F3F4F6]">
@@ -153,6 +154,7 @@
           {{ $displayName }}
         </span>
         <x-icon name="chevron-down" :size="14" class="text-[#A1A7B3] shrink-0" />
+        <span class="sr-only">{{ __('Account menu') }}</span>
       </button>
 
       <div

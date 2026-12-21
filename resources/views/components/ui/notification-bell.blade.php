@@ -28,10 +28,11 @@
     data-fc-toggle="dropdown"
     data-notification-bell-trigger
     aria-expanded="false"
-    aria-label="{{ __('notifications.title') }}"
+
     class="relative min-h-[44px] min-w-[44px] sm:min-h-[36px] sm:min-w-[36px] inline-flex items-center justify-center rounded-xl border border-border-hairline bg-surface-2/85 text-ink-primary hover:border-border-strong hover:text-cyan-glow transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-glow"
   >
     <x-icon name="bell" :size="17" />
+    <span class="sr-only">{{ __('notifications.title') }}</span>
     <span
       data-notification-badge
       class="{{ $unreadCount > 0 ? 'inline-flex' : 'hidden' }} absolute -top-1 -right-1 min-w-[18px] h-[18px] items-center justify-center rounded-full bg-crimson-deep px-1 font-mono text-[10px] font-bold text-white shadow-hud tabular-nums"

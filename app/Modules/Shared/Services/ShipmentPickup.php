@@ -82,6 +82,8 @@ class ShipmentPickup
                 throw ValidationException::withMessages(['pickup' => __('pickup.processing_blocked')]);
             }
 
+            app(CustomsDocumentPrerequisite::class)->assertReady($booking);
+
             if ($outcome === 'accepted') {
                 $booking->update([
                     'cargo_status' => OpsCargoBooking::STATUS_PICKED_UP,

@@ -171,7 +171,7 @@ func (m *Manager) SettleTransaction(ctx context.Context, ref string, rawDetails 
 	}
 
 	if tx.Engine == core.EngineDirectQRIS || tx.Engine == "sgpay" {
-		m.directqris.ReleaseUniqueAmount(tx.PayableAmount)
+		m.directqris.RemoveActiveOrder(ref)
 	}
 
 	_ = m.store.RecordTransaction(tx)
@@ -227,7 +227,7 @@ func (m *Manager) FailTransaction(ctx context.Context, ref string, status string
 	}
 
 	if tx.Engine == core.EngineDirectQRIS || tx.Engine == "sgpay" {
-		m.directqris.ReleaseUniqueAmount(tx.PayableAmount)
+		m.directqris.RemoveActiveOrder(ref)
 	}
 
 	_ = m.store.RecordTransaction(tx)

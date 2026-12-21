@@ -38,23 +38,27 @@ class ComplianceScreeningService
         }
     }
 
-    public function requiredDocuments(OpsCargoBooking $booking): array
+    public function forBooking(OpsCargoBooking $booking): array
     {
         $booking->loadMissing(['items', 'shipmentLegs', 'destinationHub', 'route.destinationPort']);
-        $special = match ($booking->cargo_type) {
-            'HAZMAT', 'DANGEROUS_GOODS' => ['MSDS'],
-            'REEFER_PERISHABLE' => ['QUARANTINE'],
-            default => [],
-        };
 
-        $findings = $this->screen(
+        return $this->screen(
             (string) $booking->hs_code,
             $booking->items->pluck('item_name')->all(),
             $booking->shipmentLegs->pluck('transport_mode')->push($booking->route?->transport_mode)->filter()->all(),
             $booking->destinationHub?->country_code ?? $booking->route?->destinationPort?->country_code,
         );
+    }
 
-        $this->assertAllowed($findings, 'manifest');
+    public function requiredDocuments(OpsCargoBooking $booking, array $findings): array
+    {
+        $special = [];
+        if (in_array($booking->cargo_type, ['HAZMAT', 'DANGEROUS_GOODS'], true) || $booking->items->contains('is_dangerous_good', true)) {
+            $special[] = 'MSDS';
+        }
+        if ($booking->cargo_type === 'REEFER_PERISHABLE') {
+            $special[] = 'QUARANTINE';
+        }
 
         return array_unique([...$special, ...collect($findings)->where('action', 'WARN_REQUIRE_DOC')->pluck('required_doc_type')->filter()->all()]);
     }

@@ -5,6 +5,7 @@ namespace App\Modules\Shared\Services;
 use App\Modules\Shared\Models\CustomerCreditLedger;
 use App\Modules\Shared\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class CustomerCreditWalletService
 {
@@ -28,7 +29,14 @@ class CustomerCreditWalletService
         }
 
         DB::transaction(function () use ($userId, $bookingId, $amount, $description, $type): void {
-            $this->post(User::lockForUpdate()->findOrFail($userId), $bookingId, $type, round($amount, 2), $description);
+            $user = User::lockForUpdate()->findOrFail($userId);
+            if ($user->anonymized_at) {
+                throw ValidationException::withMessages([
+                    'credit_wallet' => __('Credit cannot be added to a closed account.'),
+                ]);
+            }
+
+            $this->post($user, $bookingId, $type, round($amount, 2), $description);
         });
     }
 

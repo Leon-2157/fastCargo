@@ -6,12 +6,10 @@ use App\Modules\Customer\Livewire\Concerns\HandlesCargoCalculation;
 use App\Modules\Customer\Livewire\Concerns\HandlesCustomsScreening;
 use App\Modules\Customer\Livewire\Concerns\HandlesQrisCheckout;
 use App\Modules\Customer\Livewire\Concerns\HandlesRouteGeocoding;
-use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Services\ExchangeRateService;
 use App\Modules\Shared\Services\ManifestCapacityService;
-use App\Modules\Shared\Services\PayGPaymentGatewayService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -349,30 +347,7 @@ class BookingWizard extends Component
 
     public function render()
     {
-        $user = Auth::guard('customer')->user();
-        $step3Invoice = null;
-        $qrisData = null;
-
-        if ($this->currentStep === 3 && $this->createdInvoiceId && $user) {
-            $step3Invoice = AdmInvoice::where('id', $this->createdInvoiceId)
-                ->where('user_id', $user->id)
-                ->with(['booking.shipmentLegs', 'booking.items', 'booking.originHub', 'booking.destinationHub', 'paymentTransactions'])
-                ->first();
-
-            if ($step3Invoice) {
-                if ($step3Invoice->payment_status === AdmInvoice::STATUS_PAID_SETTLED) {
-                    $this->isPaid = true;
-                } elseif (in_array($step3Invoice->payment_status, [
-                    AdmInvoice::STATUS_CANCELLED,
-                    AdmInvoice::STATUS_REFUNDED,
-                    AdmInvoice::STATUS_PARTIALLY_REFUNDED,
-                ], true)) {
-                    $this->isCheckoutTerminated = true;
-                } else {
-                    $qrisData = app(PayGPaymentGatewayService::class)->currentCheckout($step3Invoice);
-                }
-            }
-        }
+        [$step3Invoice, $qrisData, $documentsBlocked] = $this->step3CheckoutState();
 
         $addressesReady = $this->originPortId !== null
             && $this->destinationPortId !== null
@@ -395,6 +370,7 @@ class BookingWizard extends Component
             'landedCost' => $this->currentStep === 3 || $this->reviewingCheckout ? $this->landedCostEstimate() : null,
             'checkoutPreview' => ($this->currentStep === 2 && $this->reviewingPayment) ? $this->checkoutPreview() : null,
             'qrisData' => $qrisData,
+            'documentsBlocked' => $documentsBlocked,
         ]);
     }
 

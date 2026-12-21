@@ -171,7 +171,7 @@ class OperatorSecurityAndBulkOpsTest extends TestCase
         $this->assertSame(OpsManifest::STATUS_LOCKED_SEALED, $manifest->fresh()->status);
         $this->assertNull($leg->fresh()->departed_at);
         $this->confirmTestPickup($booking, $originOperator);
-        $this->actingAs($originOperator, 'operator')->post($manifestUrl.'/depart')->assertSessionHasNoErrors();
+        $this->actingAs($originOperator, 'operator')->post($manifestUrl.'/depart')->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame(OpsManifest::STATUS_SAILING, $manifest->fresh()->status);
         $this->assertSame(OpsShipmentLeg::STATUS_IN_TRANSIT, $leg->fresh()->status);
         $this->post($manifestUrl.'/arrive')->assertForbidden();

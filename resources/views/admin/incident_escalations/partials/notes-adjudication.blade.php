@@ -6,7 +6,15 @@
     <h2 class="font-display text-sm font-semibold text-slate-100">{{ __('Incident Log & Resolution Notes') }}</h2>
   </header>
 
-  <pre class="adm-panel-elevated p-3.5 text-xs text-slate-300 whitespace-pre-wrap break-words font-sans leading-relaxed">{{ $incident->admin_notes ?: __('No field or administrative notes recorded yet.') }}</pre>
+  @php
+    $fieldReport = $incident->reported_by_role === 'OPERATOR' ? $incident->claim_description : null;
+  @endphp
+  @if (filled($fieldReport))
+    <pre class="adm-panel-elevated p-3.5 text-xs text-slate-300 whitespace-pre-wrap break-words font-sans leading-relaxed">{{ $fieldReport }}</pre>
+  @endif
+  @if (filled($incident->admin_notes) || blank($fieldReport))
+    <pre class="adm-panel-elevated mt-2 p-3.5 text-xs text-slate-300 whitespace-pre-wrap break-words font-sans leading-relaxed">{{ $incident->admin_notes ?: __('No field or administrative notes recorded yet.') }}</pre>
+  @endif
 </section>
 
 <section class="adm-panel p-5 min-w-0" aria-label="{{ __('Executive Governance Decision') }}">

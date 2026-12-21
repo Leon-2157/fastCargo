@@ -7,7 +7,6 @@ use App\Modules\Shared\Models\AdmSystemSetting;
 use App\Modules\Shared\Models\PaymentTransaction;
 use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Services\EmvcoQrisService;
-use App\Modules\Shared\Services\ExchangeRateService;
 use App\Modules\Shared\Services\PayGPaymentGatewayService;
 use App\Modules\Shared\Services\PilotAudience;
 use App\Modules\Shared\Services\UnpaidBookingExpirationService;
@@ -16,14 +15,16 @@ use BaconQrCode\Renderer\ImageRenderer;
 use BaconQrCode\Renderer\RendererStyle\RendererStyle;
 use BaconQrCode\Writer;
 use Carbon\Carbon;
+use Closure;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use LogicException;
 use RuntimeException;
 
 class QrisCheckoutBuilder
 {
-    private const ISSUANCE_LOCK = 'payg:qris:issue';
+    public const ISSUANCE_LOCK = 'payg:qris:issue';
 
     public function __construct(
         protected EmvcoQrisService $emvco,
@@ -36,30 +37,67 @@ class QrisCheckoutBuilder
      */
     public function generateCheckout(AdmInvoice $invoice, User $customer, array $options = []): array
     {
-        return Cache::lock(self::ISSUANCE_LOCK, 60)->block(10, fn (): array => $this->issueCheckout($invoice, $customer, $options));
+        return $this->lockedCheckout($invoice, $customer, $options);
+    }
+
+    /**
+     * @template T
+     *
+     * @param  Closure(): T  $callback
+     * @return T
+     */
+    public static function withIssuanceTransaction(Closure $callback, int $attempts = 1): mixed
+    {
+        // Laravel's test transaction manager treats its isolation wrapper as outside the application transaction.
+        $level = DB::transactionLevel();
+        if ($level !== 0 && ! app('db.transactions')->afterCommitCallbacksShouldBeExecuted($level)) {
+            throw new LogicException('The QRIS issuance lock must be acquired before opening a database transaction.');
+        }
+
+        // Enter before taking DB row locks, and release only after the outer transaction finishes.
+        return Cache::lock(self::ISSUANCE_LOCK, 60)->block(10, fn () => DB::transaction($callback, $attempts));
+    }
+
+    /**
+     * @param  Closure(): (AdmInvoice|null)  $prepareInvoice  Locks booking then invoice, or returns null to skip QRIS.
+     */
+    public function checkoutWithPreparation(User $customer, bool $regenerate, Closure $prepareInvoice): ?array
+    {
+        return self::withIssuanceTransaction(function () use ($customer, $regenerate, $prepareInvoice): ?array {
+            $invoice = $prepareInvoice();
+            if (! $invoice) {
+                return null;
+            }
+
+            $checkout = fn (): array => $this->checkoutForLockedInvoice($invoice, $customer, []);
+
+            return $regenerate ? $checkout() : $this->resolveCheckout($invoice, $customer, $checkout);
+        }, 3);
     }
 
     private function issueCheckout(AdmInvoice $invoice, User $customer, array $options): array
     {
-        if (! PilotAudience::allowsEmail($customer->email)) {
-            throw new MerchantQrUnavailable;
+        $currency = $invoice->currency ?? 'IDR';
+        $storedAmount = (string) $invoice->total_invoice_amount;
+        if ($currency !== 'IDR' || ! preg_match('/\A[1-9][0-9]{0,12}\.00\z/', $storedAmount)) {
+            throw new MerchantQrUnavailable(__('QRIS requires a positive whole-rupiah invoice total. Contact support for payment.'));
         }
-        $amount = (float) $invoice->total_invoice_amount;
-        $baseAmount = (int) round($amount);
-        $reservedAmounts = $this->reservedPayableAmounts($baseAmount);
+        $amount = (float) $storedAmount;
         $expiresAt = now()->startOfSecond()->addMinutes(10);
-        if ($invoice->payment_status === AdmInvoice::STATUS_UNPAID && $invoice->created_at) {
-            $deadline = $invoice->created_at->copy()->addHours(UnpaidBookingExpirationService::EXPIRY_HOURS);
+        if ($deadline = app(UnpaidBookingExpirationService::class)->paymentDeadline($invoice)) {
             $expiresAt = $expiresAt->min($deadline);
         }
         if ($expiresAt->lte(now())) {
             throw new RuntimeException('The invoice payment window has expired.');
         }
-        $currency = $invoice->currency ?? 'IDR';
         $staticQr = $this->resolveStaticQrPayload();
         $staticMeta = $this->emvco->parseEmvcoMetadata($staticQr);
         if (! $this->emvco->isPilotMerchantQr($staticMeta)) {
             throw new MerchantQrUnavailable;
+        }
+        $tags = $this->emvco->parseEmvcoTlv($staticQr);
+        if (array_intersect_key($tags, array_flip([55, 56, 57])) !== []) {
+            throw new MerchantQrUnavailable(__('Merchant QRIS with a convenience fee cannot be used for exact invoice payment.'));
         }
         $merchant = [
             'merchant_name' => $staticMeta['merchant_name'],
@@ -79,7 +117,6 @@ class QrisCheckoutBuilder
             'engine_preference' => $options['engine'] ?? AdmSystemSetting::get('payg_active_mode', 'direct_qris'),
             'channel_preference' => $options['channel'] ?? 'qris',
             'merchant_name' => $merchant['merchant_name'],
-            'excluded_amounts' => $reservedAmounts,
             'expires_at' => $expiresAt->toIso8601String(),
         ]);
 
@@ -89,23 +126,22 @@ class QrisCheckoutBuilder
             $data = null;
             $remoteExpiresAt = $expiresAt;
         }
-        $code = filter_var($data['unique_code'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 999]]);
-        $remote = $code !== false && $remoteExpiresAt->gt(now()) && is_string($data['transaction_ref'] ?? null)
-            && filled($data['transaction_ref']) && (float) ($data['payable_amount'] ?? 0) === (float) ($baseAmount + $code)
-            && ! in_array($baseAmount + $code, $reservedAmounts, true)
+        $qrString = $this->emvco->injectDynamicAmountIntoStaticQris($staticQr, $amount);
+        $remote = in_array($data['unique_code'] ?? null, [0, '0'], true)
+            && is_numeric($data['amount'] ?? null) && (float) $data['amount'] === $amount
+            && is_numeric($data['payable_amount'] ?? null) && (float) $data['payable_amount'] === $amount
+            && ($data['qr_string'] ?? null) === $qrString && ($data['is_mock'] ?? null) === false
+            && $remoteExpiresAt->gt(now()) && is_string($data['transaction_ref'] ?? null)
+            && filled($data['transaction_ref'])
             && ! PaymentTransaction::where('transaction_ref', $data['transaction_ref'])->exists();
-        if (! $remote) {
-            $code = $this->pickUniqueCode($baseAmount, $reservedAmounts);
-        }
         if ($expiresAt->lte(now())) {
             throw new RuntimeException('The invoice payment window has expired.');
         }
-        $payableAmount = (float) ($baseAmount + $code);
-        $qrString = $this->emvco->injectDynamicAmountIntoStaticQris($staticQr, $payableAmount);
 
         return $this->persistAndFormat($invoice, $customer, $merchant + [
-            'transaction_ref' => $remote ? $data['transaction_ref'] : 'QRIS-'.now()->format('YmdHis').'-'.sprintf('%03d', $code).'-'.Str::upper(Str::random(8)),
-            'amount' => $amount, 'payable_amount' => $payableAmount, 'unique_code' => $code,
+            'transaction_ref' => $remote ? $data['transaction_ref'] : 'QRIS-'.now()->format('YmdHis').'-'.Str::upper(Str::random(16)),
+            'amount' => $amount, 'payable_amount' => $amount, 'unique_code' => 0,
+            'is_active' => true,
             'currency' => $currency, 'qr_string' => $qrString, 'qr_svg' => $this->renderQrSvg($qrString),
             'expires_at' => $remote ? $expiresAt->min($remoteExpiresAt) : $expiresAt,
             'payment_url' => '', 'is_mock' => false, 'engine' => 'direct_qris', 'channel' => 'QRIS',
@@ -120,6 +156,11 @@ class QrisCheckoutBuilder
      */
     public function resolveOrGenerateCheckout(AdmInvoice $invoice, User $customer, array $options = []): ?array
     {
+        return $this->resolveCheckout($invoice, $customer, fn (): array => $this->lockedCheckout($invoice, $customer, $options));
+    }
+
+    private function resolveCheckout(AdmInvoice $invoice, User $customer, Closure $checkout): ?array
+    {
         if (in_array($invoice->payment_status, [AdmInvoice::STATUS_PAID_SETTLED, AdmInvoice::STATUS_CANCELLED], true) || $invoice->isRefundedOrPartial()) {
             return null;
         }
@@ -131,7 +172,7 @@ class QrisCheckoutBuilder
             return null;
         }
         try {
-            return $this->lockedCheckout($invoice, $customer, $options, reuse: true);
+            return $checkout();
         } catch (MerchantQrUnavailable) {
             return null;
         }
@@ -144,7 +185,7 @@ class QrisCheckoutBuilder
         $amount = (float) ($transaction->payable_override_amount ?? $transaction->amount);
 
         return in_array($transaction->payment_channel, PaymentTransaction::QRIS_CHANNELS, true)
-            && empty($payload['is_mock']) && $amount > 0
+            && empty($payload['is_mock']) && $amount > 0 && floor($amount) === $amount
             && $this->emvco->isPilotMerchantQr($this->emvco->parseEmvcoMetadata($static))
             && ($payload['qr_string'] ?? '') === $this->emvco->injectDynamicAmountIntoStaticQris($static, $amount);
     }
@@ -154,19 +195,9 @@ class QrisCheckoutBuilder
         if (config('pilot.enabled') && ! PilotAudience::allowsEmail($invoice->user?->email)) {
             return null;
         }
-        $transaction = $this->latestCheckoutTransaction($invoice);
+        $transaction = QrisCheckoutTransactions::active($invoice) ?? QrisCheckoutTransactions::latest($invoice);
 
         return $transaction && $this->matchesMerchant($transaction) ? $this->formatCheckout($invoice, $transaction) : null;
-    }
-
-    private function latestCheckoutTransaction(AdmInvoice $invoice): ?PaymentTransaction
-    {
-        return $invoice->paymentTransactions()
-            ->whereIn('payment_channel', PaymentTransaction::QRIS_CHANNELS)
-            ->orderByRaw('CASE WHEN payment_status = ? THEN 0 ELSE 1 END', [PaymentTransaction::STATUS_PENDING])
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->first();
     }
 
     private function formatCheckout(AdmInvoice $invoice, PaymentTransaction $transaction): array
@@ -177,8 +208,8 @@ class QrisCheckoutBuilder
         $meta = $this->emvco->parseEmvcoMetadata($qrString);
         $baseAmount = (float) $invoice->total_invoice_amount;
         $expiresAt = $transaction->qrisExpiresAt() ?? $transaction->created_at->copy()->addMinutes(10);
-        if ($invoice->payment_status === AdmInvoice::STATUS_UNPAID && $invoice->created_at) {
-            $expiresAt = $expiresAt->min($invoice->created_at->copy()->addHours(UnpaidBookingExpirationService::EXPIRY_HOURS));
+        if ($deadline = app(UnpaidBookingExpirationService::class)->paymentDeadline($invoice)) {
+            $expiresAt = $expiresAt->min($deadline);
         }
 
         return [
@@ -204,66 +235,51 @@ class QrisCheckoutBuilder
 
     public function regenerateCheckout(AdmInvoice $invoice, User $customer, array $options = []): array
     {
-        return $this->lockedCheckout($invoice, $customer, $options, reuse: false);
+        return $this->lockedCheckout($invoice, $customer, $options);
     }
 
-    private function lockedCheckout(AdmInvoice $invoice, User $customer, array $options, bool $reuse): array
+    private function lockedCheckout(AdmInvoice $invoice, User $customer, array $options): array
     {
-        return Cache::lock(self::ISSUANCE_LOCK, 60)->block(10, fn (): array => DB::transaction(function () use ($invoice, $customer, $options, $reuse): array {
-            $lockedInvoice = AdmInvoice::query()->lockForUpdate()->findOrFail($invoice->id);
-            if (in_array($lockedInvoice->payment_status, [AdmInvoice::STATUS_PAID_SETTLED, AdmInvoice::STATUS_CANCELLED], true)
-                || $lockedInvoice->isRefundedOrPartial()) {
-                throw new RuntimeException('This invoice can no longer be paid.');
-            }
-            if ($reuse) {
-                $existing = $this->currentCheckout($lockedInvoice);
-                if ($existing['is_active'] ?? false) {
-                    return $existing;
-                }
-            }
-            $checkout = $this->issueCheckout($lockedInvoice, $customer, $options);
-            $lockedInvoice->paymentTransactions()
-                ->whereIn('payment_channel', PaymentTransaction::QRIS_CHANNELS)
-                ->where('payment_status', PaymentTransaction::STATUS_PENDING)
-                ->where('transaction_ref', '!=', $checkout['transaction_ref'])
-                ->update(['payment_status' => PaymentTransaction::STATUS_EXPIRED]);
-
-            return $checkout;
-        }));
-    }
-
-    public function allocateUniqueCode(int $baseAmount): int
-    {
-        return $this->pickUniqueCode($baseAmount, $this->reservedPayableAmounts($baseAmount));
-    }
-
-    private function reservedPayableAmounts(int $baseAmount): array
-    {
-        $range = [$baseAmount + 1, $baseAmount + 999];
-
-        return PaymentTransaction::query()
-            ->where('created_at', '>=', now()->subHours(24))
-            ->whereIn('payment_channel', PaymentTransaction::QRIS_CHANNELS)
-            ->where(fn ($query) => $query->whereBetween('amount', $range)->orWhereBetween('payable_override_amount', $range))
-            ->get(['amount', 'payable_override_amount'])
-            ->flatMap(static fn (PaymentTransaction $tx): array => [(int) round((float) $tx->amount), (int) round((float) $tx->payable_override_amount)])
-            ->merge(app(DiscardedQrisCheckouts::class)->reservedAmounts())
-            ->filter(static fn (int $amount): bool => $amount >= $range[0] && $amount <= $range[1])
-            ->unique()
-            ->values()
-            ->all();
-    }
-
-    private function pickUniqueCode(int $baseAmount, array $reservedAmounts): int
-    {
-        $taken = array_fill_keys($reservedAmounts, true);
-        for ($offset = 1; $offset <= 999; $offset++) {
-            if (! isset($taken[$baseAmount + $offset])) {
-                return $offset;
-            }
+        if (! PilotAudience::allowsEmail($customer->email)) {
+            throw new MerchantQrUnavailable;
         }
 
-        throw new RuntimeException('No unique QRIS amount is available.');
+        return self::withIssuanceTransaction(function () use ($invoice, $customer, $options): array {
+            $lockedInvoice = AdmInvoice::query()->lockForUpdate()->findOrFail($invoice->id);
+
+            return $this->checkoutForLockedInvoice($lockedInvoice, $customer, $options);
+        });
+    }
+
+    private function checkoutForLockedInvoice(AdmInvoice $invoice, User $customer, array $options): array
+    {
+        if (! PilotAudience::allowsEmail($customer->email)) {
+            throw new MerchantQrUnavailable;
+        }
+        if ($invoice->awaiting_customs_review
+            || in_array($invoice->payment_status, [AdmInvoice::STATUS_PAID_SETTLED, AdmInvoice::STATUS_CANCELLED], true)
+            || $invoice->isRefundedOrPartial()) {
+            throw new RuntimeException('This invoice can no longer be paid.');
+        }
+        // Do not replace a QR already shown to a payer, including legacy amounts.
+        $transaction = QrisCheckoutTransactions::active($invoice);
+        if ($transaction) {
+            if (! $this->matchesMerchant($transaction)) {
+                throw new MerchantQrUnavailable;
+            }
+            $existing = $this->formatCheckout($invoice, $transaction);
+            if ($existing['is_active']) {
+                return $existing;
+            }
+        }
+        $checkout = $this->issueCheckout($invoice, $customer, $options);
+        $invoice->paymentTransactions()
+            ->whereIn('payment_channel', PaymentTransaction::QRIS_CHANNELS)
+            ->where('payment_status', PaymentTransaction::STATUS_PENDING)
+            ->where('transaction_ref', '!=', $checkout['transaction_ref'])
+            ->update(['payment_status' => PaymentTransaction::STATUS_EXPIRED]);
+
+        return $checkout;
     }
 
     public function buildEmvcoPayload(string $ref, float $amount, string $merchantName): string
@@ -286,23 +302,7 @@ class QrisCheckoutBuilder
      */
     public function recordPendingTransaction(AdmInvoice $invoice, User $customer, string $ref, float $payableAmount, string $engine, string $channel, array $rawPayload): PaymentTransaction
     {
-        $fx = app(ExchangeRateService::class);
-        $displayCurrency = $fx->normalizeCurrency((string) ($invoice->currency_code ?? $fx->activeCurrency()));
-        $fxSnapshot = $fx->convertFromIdr($payableAmount, $displayCurrency);
-
-        return PaymentTransaction::create([
-            'transaction_ref' => $ref,
-            'invoice_id' => $invoice->id,
-            'payer_user_id' => $customer->id,
-            'payment_gateway' => strtoupper($engine),
-            'payment_channel' => strtoupper($channel),
-            'amount' => $payableAmount,
-            'currency_code' => $displayCurrency,
-            'exchange_rate_snapshot' => $fxSnapshot['rate_to_idr'],
-            'display_amount' => $fxSnapshot['amount'],
-            'payment_status' => 'PENDING',
-            'raw_gateway_payload' => $rawPayload,
-        ]);
+        return QrisCheckoutTransactions::recordPending($invoice, $customer, $ref, $payableAmount, $engine, $channel, $rawPayload);
     }
 
     private function resolveStaticQrPayload(): string

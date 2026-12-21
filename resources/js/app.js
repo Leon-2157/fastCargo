@@ -15,6 +15,7 @@ import { initEpodTerminal } from './operator/epod-terminal.js';
 import { initOperatorDashboardTabs } from './operator/dashboard-tabs.js';
 import { syncWizardQrisCountdown } from './qris/wizard-countdown.js';
 import * as FastCargoQris from './qris/decoder.js';
+import { scheduleLandingGlobe } from './maps/landing-globe-loader.js';
 
 const MAP_SELECTOR = [
     '#shipmentMap',
@@ -34,7 +35,6 @@ const MAP_SELECTOR = [
 ].join(', ');
 
 let mapsPromise = null;
-let landingPromise = null;
 let settingsPromise = null;
 
 function loadAdminSettings() {
@@ -117,16 +117,7 @@ function detectAndBootMaps() {
         return;
     }
 
-    if (document.querySelector('#landingGlobeMap, [data-landing-globe]')) {
-        if (!landingPromise) {
-            landingPromise = import('./maps/landing-globe.js').then((mod) => {
-                mod.initLandingGlobe();
-                return mod;
-            });
-        } else {
-            landingPromise.then((mod) => mod.initLandingGlobe());
-        }
-    }
+    scheduleLandingGlobe(document.querySelector('#landingGlobeMap, [data-landing-globe]'));
 
     if (document.querySelector(MAP_SELECTOR)) {
         loadMapsModule();

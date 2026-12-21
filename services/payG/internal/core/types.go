@@ -53,7 +53,7 @@ type CheckoutRequest struct {
 	EnginePreference  string  `json:"engine_preference"`  // "direct_qris", "auto"
 	ChannelPreference string  `json:"channel_preference"` // e.g. "qris", "va_bca", "gopay", "shopeepay"
 	MerchantName      string  `json:"merchant_name"`
-	ExcludedAmounts   []int64 `json:"excluded_amounts,omitempty"`
+	ExcludedAmounts   []int64 `json:"excluded_amounts,omitempty"` // Legacy field; does not affect exact checkout totals.
 	ExpiresAt         string  `json:"expires_at,omitempty"`
 }
 

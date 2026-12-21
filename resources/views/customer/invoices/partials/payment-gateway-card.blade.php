@@ -9,6 +9,7 @@
   $settledViaWalletOnly = $invoice->payment_status === 'PAID_SETTLED' && $netPayable <= 0 && $creditUsed > 0;
   $settledViaPromoOnly = $invoice->payment_status === 'PAID_SETTLED' && $netPayable <= 0 && $creditUsed <= 0 && $promoDiscount > 0;
   $cardTitle = $settledViaWalletOnly ? __('Credit Wallet Settlement') : __('Direct QRIS Gateway');
+  $paymentDeadline = app(\App\Modules\Shared\Services\UnpaidBookingExpirationService::class)->paymentDeadline($invoice);
 @endphp
 
 <x-ui.card :title="$cardTitle" icon="shield" class="flex h-full min-h-0 flex-col" padding="p-3 sm:p-3.5 flex-1 min-h-0 overflow-y-auto">
@@ -19,12 +20,18 @@
       <x-ui.badge data-qris-status-badge tone="cyan" size="xs" dot>{{ __('Escrow Refund') }}</x-ui.badge>
     @elseif($invoice->payment_status === 'CANCELLED')
       <x-ui.badge data-qris-status-badge tone="crimson" size="xs" dot>{{ __('Cancelled') }}</x-ui.badge>
+    @elseif($documentsBlocked)
+      <x-ui.badge data-qris-status-badge tone="amber" size="xs" dot>{{ __('Document verification required') }}</x-ui.badge>
     @elseif(empty($qrisData))
       <x-ui.badge data-qris-status-badge tone="amber" size="xs" dot>{{ __('QRIS unavailable') }}</x-ui.badge>
     @else
       <x-ui.badge data-qris-status-badge tone="emerald" size="xs" dot>{{ __('Direct QRIS Live') }}</x-ui.badge>
     @endif
   </x-slot:actions>
+
+  @if($paymentDeadline)
+    <p class="mb-3 text-xs text-ink-muted">{{ __('Payment deadline: :date', ['date' => $tz->format($paymentDeadline, $customerViewer, 'd M Y, H:i T')]) }}</p>
+  @endif
 
   @if($invoice->payment_status === 'PAID_SETTLED')
     <div class="space-y-4 text-center">
@@ -130,20 +137,12 @@
       </div>
     </div>
   @elseif($invoice->payment_status === 'CANCELLED')
-    <div class="space-y-4 text-center">
-      <div class="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-rose-200 bg-rose-50 text-rose-700">
-        <x-icon name="alert" :size="26" />
-      </div>
-      <div>
-        <h3 class="font-display text-base font-semibold text-rose-700">{{ __('Invoice Cancelled') }}</h3>
-        <p class="mt-1 text-xs text-ink-muted">
-          {{ __('Unpaid invoices not settled within 24 hours are automatically cancelled along with their booking.') }}
-        </p>
-      </div>
-      <x-ui.button :href="route('customer.bookings.create')" variant="primary" size="sm" icon="plus" class="w-full">
-        {{ __('Create New Booking') }}
-      </x-ui.button>
-    </div>
+    @include('customer.invoices.partials.payment-gateway-cancelled')
+  @elseif($documentsBlocked)
+    <p class="mb-3 text-sm">{{ $invoice->awaiting_customs_review
+        ? __('Your 24-hour payment window starts once all mandatory documents are verified.')
+        : __('Checkout opens once all mandatory documents are verified.') }}</p>
+    <x-ui.button :href="route('customer.bookings.show', $invoice->cargo_booking_id).'#customs'" size="sm">{{ __('View document status') }}</x-ui.button>
   @elseif(empty($qrisData))
     <p>{{ __('Merchant QRIS is currently unavailable.') }}</p>
   @else

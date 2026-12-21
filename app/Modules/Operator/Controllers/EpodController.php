@@ -14,6 +14,7 @@ use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\OpsTrackingEvent;
 use App\Modules\Shared\Services\AuditLogService;
 use App\Modules\Shared\Services\CargoPhotoService;
+use App\Modules\Shared\Services\CustomsDocumentPrerequisite;
 use App\Modules\Shared\Services\EscrowSettlementService;
 use App\Modules\Shared\Services\Geo\IslandReachabilityService;
 use App\Modules\Shared\Services\LiveTelemetryCacheService;
@@ -92,16 +93,17 @@ class EpodController extends Controller
             ];
         }
 
-        $isPaid = $booking->invoices->contains(
-            fn ($inv): bool => $inv->payment_status === AdmInvoice::STATUS_PAID_SETTLED
-        );
-        if (! $isPaid) {
+        if (! $booking->invoices->contains(fn ($inv): bool => $inv->payment_status === AdmInvoice::STATUS_PAID_SETTLED)) {
             return [
                 'level' => 'error',
                 'message' => __('ePOD capture blocked: customer invoice for :tracking must reach PAID_SETTLED before delivery confirmation.', [
                     'tracking' => $booking->tracking_number,
                 ]),
             ];
+        }
+
+        if (! app(CustomsDocumentPrerequisite::class)->status($booking)['ready']) {
+            return ['level' => 'error', 'message' => __('Mandatory customs documents must be verified before delivery confirmation.')];
         }
 
         if (! $booking->hasPickupOrLegacyProgress()) {
@@ -139,10 +141,7 @@ class EpodController extends Controller
             if ($finalLeg->manifest_id !== null
                 && (! in_array($finalLeg->manifest?->status, [OpsManifest::STATUS_ARRIVED, OpsManifest::STATUS_UNLOADED], true)
                     || $finalLeg->manifest->seal_status === 'SEALED_INTACT')) {
-                return [
-                    'level' => 'error',
-                    'message' => __('Record manifest arrival and verify the seal before confirming handover.'),
-                ];
+                return ['level' => 'error', 'message' => __('Record manifest arrival and verify the seal before confirming handover.')];
             }
         }
 

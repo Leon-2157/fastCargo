@@ -4,6 +4,7 @@
     'lngInputId',
     'radiusInputId' => null,
     'jurisdictionCountry' => null,
+    'preserveCoordinateInput' => false,
     'centerLat' => -6.2088,
     'centerLng' => 106.8456,
     'centerZoom' => 6,
@@ -31,6 +32,7 @@
       data-lng-input="{{ $lngInputId }}"
       @if ($radiusInputId) data-radius-input="{{ $radiusInputId }}" @endif
       data-jurisdiction-country="{{ $jurisdictionCountry }}"
+      @if ($preserveCoordinateInput) data-preserve-coordinate-input="true" @endif
       data-center-lat="{{ $centerLat }}"
       data-center-lng="{{ $centerLng }}"
       data-center-zoom="{{ $centerZoom }}"
