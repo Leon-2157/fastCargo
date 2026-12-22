@@ -11,26 +11,6 @@
   $isSailingStatus = in_array(strtoupper($booking->cargo_status ?? ''), ['SAILING', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'], true);
   $customerPortalUrl = rtrim((string) config('app.portal_urls.customer', 'http://customer.fastcargo.local:8080'), '/');
 
-  // Mask residential coordinates on public tracking: always anchor map strictly to approved Hub stations.
-  $originLat = (float) ($pubOriginHub?->latitude ?? -6.1050);
-  $originLng = (float) ($pubOriginHub?->longitude ?? 106.8847);
-  $destLat = (float) ($pubDestHub?->latitude ?? 3.0020);
-  $destLng = (float) ($pubDestHub?->longitude ?? 101.3980);
-
-  $publicSegments = [];
-  foreach ($booking->shipmentLegs as $leg) {
-      if (! $leg->fromHub || ! $leg->toHub) {
-          continue;
-      }
-      $publicSegments[] = [
-          'from' => [(float) $leg->fromHub->latitude, (float) $leg->fromHub->longitude],
-          'to' => [(float) $leg->toHub->latitude, (float) $leg->toHub->longitude],
-          'mode' => $leg->transport_mode,
-      ];
-  }
-  $pubInTransitLeg = $booking->shipmentLegs->firstWhere('status', 'IN_TRANSIT');
-  $pubDefaultMode = $pubInTransitLeg?->transport_mode
-      ?? ($isSailingStatus ? ($booking->route?->transport_mode ?? ($booking->service_tier === 'EXPRESS' ? 'AIR' : 'SEA')) : null);
 @endphp
 
 @section('content')
@@ -77,8 +57,36 @@
 @endsection
 
 @push('scripts')
-  @include('components.maps.corridor-map-init', [
-      'publicMap' => true,
-      'pollUrl' => route('tracking.public.live', $booking->tracking_number, false),
-  ])
+  @php
+    $directory = app(\App\Modules\Shared\Services\CountryDirectoryService::class);
+    $origin = [(float) ($pubOriginHub?->latitude ?? 0), (float) ($pubOriginHub?->longitude ?? 0)];
+    $destination = [(float) ($pubDestHub?->latitude ?? $origin[0]), (float) ($pubDestHub?->longitude ?? $origin[1])];
+    $live = $liveSnapshot['live'];
+    $activeLeg = $booking->shipmentLegs->firstWhere('status', 'IN_TRANSIT')
+        ?? $booking->shipmentLegs->firstWhere('status', 'ARRIVED_HUB');
+    $mapOptions = [
+        'mapElementId' => 'shipmentMap',
+        'trackingNumber' => $booking->tracking_number,
+        'bookingStatus' => $booking->cargo_status,
+        'origin' => $origin,
+        'destination' => $destination,
+        'currentPos' => [(float) ($live['latitude'] ?? $origin[0]), (float) ($live['longitude'] ?? $origin[1])],
+        'originLabel' => $directory->formatHubLabel($pubOriginHub),
+        'destinationLabel' => $directory->formatHubLabel($pubDestHub),
+        'routeGeometry' => $routeGeometry,
+        'defaultMovingMode' => $activeLeg?->transport_mode ?? $booking->shipmentLegs->first()?->transport_mode ?? $booking->route?->transport_mode ?? 'TRUCK',
+        'initialSnapshot' => $liveSnapshot,
+        'maskLocalCoords' => true,
+        'pollUrl' => route('tracking.public.live', $booking->tracking_number, false),
+    ];
+  @endphp
+  <script>
+    (() => {
+      const options = @js($mapOptions);
+      const boot = () => window.FastCargoLiveCorridorMap?.init(options);
+      if (window.__fcMapsReady) boot();
+      else if (window.FastCargo?.onMapsReady) window.FastCargo.onMapsReady(boot);
+      else document.addEventListener('fastcargo:maps-ready', boot, { once: true });
+    })();
+  </script>
 @endpush

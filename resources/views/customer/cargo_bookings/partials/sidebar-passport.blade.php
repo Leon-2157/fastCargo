@@ -6,6 +6,7 @@
 @if ($booking->invoices->isNotEmpty())
     @php
         $invoice = $booking->invoices->first();
+        $deadline = app(\App\Modules\Shared\Services\UnpaidBookingExpirationService::class)->paymentDeadline($invoice);
         $invoicePaid = $invoice->payment_status === 'PAID_SETTLED';
         $invoiceRefunded = in_array($invoice->payment_status, ['REFUNDED', 'PARTIALLY_REFUNDED'], true);
         $invoiceTone = $invoicePaid ? 'emerald' : ($invoiceRefunded ? 'cyan' : ($invoice->payment_status === 'CANCELLED' ? 'crimson' : 'amber'));
@@ -23,7 +24,12 @@
                     {{ $fx->convertFromIdr((float) $invoice->total_invoice_amount, $activeCurrency)['formatted'] }}
                 </div>
                 <p class="mt-1 font-mono text-xs text-ink-muted">
-                    {{ $invoice->invoice_number }} &bull; {{ __('Due:') }} {{ \Carbon\Carbon::parse($invoice->due_date)->format('d M Y') }}
+                    {{ $invoice->invoice_number }}
+                    @if ($invoice->payment_status === 'UNPAID' && $invoice->awaiting_customs_review)
+                        &bull; {{ __('Awaiting document approval') }}
+                    @elseif ($deadline)
+                        &bull; {{ __('Payment deadline: :date', ['date' => app(\App\Modules\Shared\Services\UserTimezoneService::class)->format($deadline, auth('customer')->user(), 'd M Y, H:i T')]) }}
+                    @endif
                 </p>
             </div>
 

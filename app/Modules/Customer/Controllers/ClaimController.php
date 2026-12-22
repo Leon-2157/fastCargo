@@ -35,6 +35,8 @@ class ClaimController
                 $booking = OpsCargoBooking::with(['escrowLedger', 'invoices', 'customerClaims', 'epod', 'shipmentLegs'])
                     ->lockForUpdate()
                     ->findOrFail($owned->id);
+                $lockedCustomer = User::lockForUpdate()->findOrFail($customer->id);
+                abort_unless($lockedCustomer->isActive() && ! $lockedCustomer->anonymized_at, 403);
                 if (! $booking->canFileCustomerClaim()) {
                     throw ValidationException::withMessages([
                         'category' => __('This shipment is outside the claim window, already refunded, or already has an active claim.'),

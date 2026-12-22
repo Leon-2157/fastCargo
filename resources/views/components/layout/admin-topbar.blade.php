@@ -72,7 +72,7 @@
         data-fc-toggle="dropdown"
         aria-expanded="false"
         aria-haspopup="menu"
-        aria-label="{{ __('Account menu') }}"
+
         class="min-h-[44px] inline-flex items-center gap-2 rounded-xl border border-slate-400/15 bg-[#0B1222] px-2 sm:px-3 py-1.5 text-sm font-medium text-slate-100 hover:border-sky-400/40 hover:bg-[#111B33] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
       >
         <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-400/15 border border-sky-400/35 text-[11px] font-mono font-bold text-sky-300">
@@ -82,6 +82,7 @@
           {{ $displayName }}
         </span>
         <x-icon name="chevron-down" :size="14" class="text-slate-400 shrink-0" />
+        <span class="sr-only">{{ __('Account menu') }}</span>
       </button>
 
       <div

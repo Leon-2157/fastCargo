@@ -2,8 +2,8 @@
 
 namespace App\Modules\Operator\Controllers;
 
-use App\Jobs\DispatchLegTelemetryJob;
 use App\Events\FleetLocationUpdated;
+use App\Jobs\DispatchLegTelemetryJob;
 use App\Modules\Operator\Services\DepartureForecast;
 use App\Modules\Operator\Services\LegExecutionService;
 use App\Modules\Operator\Services\Legs\LegAuthorizationGuard;
@@ -24,9 +24,9 @@ use App\Modules\Shared\Services\CustomsDocumentVault;
 use App\Modules\Shared\Services\EscrowSettlementService;
 use App\Modules\Shared\Services\Geo\IslandReachabilityService;
 use App\Modules\Shared\Services\LiveTelemetryCacheService;
-use App\Modules\Shared\Services\ShipmentGps;
 use App\Modules\Shared\Services\ManifestCapacityService;
 use App\Modules\Shared\Services\ShipmentEta;
+use App\Modules\Shared\Services\ShipmentGps;
 use App\Modules\Shared\Services\UserTimezoneService;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
 use App\Notifications\ShipmentStatusNotification;
@@ -895,7 +895,7 @@ class ManifestController extends Controller
                     __('Manifest :manifest departed with Leg #:seq (:mode).', [
                         'manifest' => $manifest->manifest_number,
                         'seq' => $freshLeg->sequence_order,
-                        'mode' => $mode,
+                        'mode' => $freshLeg->transport_mode,
                     ]),
                     route('customer.bookings.show', $booking->id, false)
                 ));

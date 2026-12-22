@@ -18,8 +18,10 @@ jobs:
 
   deploy:
     name: Deploy to Production VPS
+    if: github.ref == 'refs/heads/main'
     needs: verify
     runs-on: ubuntu-latest
+    environment: production
     concurrency:
       group: production-deploy
       cancel-in-progress: false

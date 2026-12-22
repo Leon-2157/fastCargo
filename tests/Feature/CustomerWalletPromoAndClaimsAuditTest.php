@@ -91,7 +91,9 @@ class CustomerWalletPromoAndClaimsAuditTest extends TestCase
         $gross = (float) $wizard->get('grandTotal');
         $this->assertSame(round($gross * 0.2, 2), $discount);
         $this->assertSame(2500.0, (float) $invoice->credit_used_idr);
-        $this->assertSame(round($gross - $discount - 2500, 2), $net);
+        $unroundedNet = round($gross - $discount - 2500, 2);
+        $this->assertSame(round($unroundedNet), $net);
+        $this->assertSame(round($net - $unroundedNet, 2), (float) $invoice->rounding_adjustment_idr);
         $this->assertSame(0.0, (float) $customer->fresh()->credit_balance_idr);
         $this->assertDatabaseHas('customer_credit_ledgers', ['cargo_booking_id' => $booking->id, 'entry_type' => 'CHECKOUT_DEBIT', 'amount_idr' => -2500]);
 

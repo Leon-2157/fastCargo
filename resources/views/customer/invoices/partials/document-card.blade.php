@@ -11,7 +11,8 @@
   $netPayable = (float) $invoice->total_invoice_amount;
   $promoDiscount = (float) ($invoice->promo_discount_idr ?? 0);
   $creditUsed = (float) ($invoice->credit_used_idr ?? 0);
-  $grossTotal = round($netPayable + $promoDiscount + $creditUsed, 2);
+  $rounding = (float) ($invoice->rounding_adjustment_idr ?? 0);
+  $grossTotal = round($netPayable + $promoDiscount + $creditUsed - $rounding, 2);
   $legsTotal = (float) $legs->sum('leg_fee_idr');
   $ancillary = $legs->isNotEmpty() ? max(0.0, round($grossTotal - $legsTotal, 2)) : 0.0;
   $statusTone = match ($invoice->payment_status) {
@@ -39,7 +40,7 @@
       </span>
       <div>
         <h2 class="font-display text-base font-semibold text-ink-primary">FastCargo Enterprise</h2>
-        <p class="text-xs text-ink-muted">{{ __('Issued') }} {{ $tz->format($invoice->created_at, $customerViewer, 'd M Y') }} &middot; {{ __('Due') }} {{ \Carbon\Carbon::parse($invoice->due_date)->format('d M Y') }}</p>
+        <p class="text-xs text-ink-muted">{{ __('Issued') }} {{ $tz->format($invoice->created_at, $customerViewer, 'd M Y') }}</p>
       </div>
     </div>
 
@@ -160,6 +161,12 @@
     </div>
   @endif
 
+  @if ($rounding !== 0.0)
+    <p class="mt-2 flex justify-between gap-2 text-xs text-ink-secondary">
+      <span>{{ __('Invoice rounding') }}</span>
+      <span>{{ $rounding < 0 ? '−' : '+' }} IDR {{ number_format(abs($rounding), 2, ',', '.') }}</span>
+    </p>
+  @endif
   <div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/80 px-4 py-3 shrink-0">
     <span class="text-xs font-semibold uppercase tracking-wider text-slate-700">{{ __('Grand Total Payable') }}</span>
     <div class="text-right">

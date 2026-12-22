@@ -12,6 +12,7 @@ use App\Modules\Shared\Services\PayGPaymentGatewayService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 class PayGPaymentGatewayTest extends TestCase
@@ -28,6 +29,8 @@ class PayGPaymentGatewayTest extends TestCase
     {
         parent::setUp();
         $this->configureTestMerchant();
+        Http::preventStrayRequests();
+        Http::fake(['*/api/checkout/create' => Http::response([], 503)]);
 
         $this->customer = User::create([
             'id' => Str::uuid()->toString(),
@@ -88,10 +91,14 @@ class PayGPaymentGatewayTest extends TestCase
         $this->assertArrayHasKey('qr_svg', $checkout);
         $this->assertStringContainsString('<svg', $checkout['qr_svg']);
         $this->assertEquals(15000000, $checkout['amount']);
+        $this->assertSame($checkout['amount'], $checkout['payable_amount']);
+        $this->assertSame('15000000', $service->parseEmvcoTlv($checkout['qr_string'])[54]);
 
         $this->assertDatabaseHas('payment_transactions', [
             'invoice_id' => $this->invoice->id,
             'payment_status' => 'PENDING',
+            'amount' => 15000000,
+            'payable_override_amount' => null,
             'transaction_ref' => $checkout['transaction_ref'],
         ]);
     }
@@ -261,22 +268,7 @@ class PayGPaymentGatewayTest extends TestCase
             'status' => 'SETTLEMENT',
         ];
 
-        $content = json_encode($payload);
-        $secret = config('payg.secret');
-        $signature = hash_hmac('sha256', $content, $secret);
-
-        $response = $this->call(
-            'POST',
-            'http://fastcargo.local/api/internal/payg/webhook',
-            [],
-            [],
-            [],
-            [
-                'CONTENT_TYPE' => 'application/json',
-                'HTTP_X_PAYG_SIGNATURE' => 'sha256='.$signature,
-            ],
-            $content
-        );
+        $response = $this->postSignedPaygWebhook($payload);
 
         $response->assertStatus(400);
         $response->assertJson([
@@ -295,22 +287,7 @@ class PayGPaymentGatewayTest extends TestCase
             'status' => 'FAILED',
         ];
 
-        $content = json_encode($payload);
-        $secret = config('payg.secret');
-        $signature = hash_hmac('sha256', $content, $secret);
-
-        $response = $this->call(
-            'POST',
-            'http://fastcargo.local/api/internal/payg/webhook',
-            [],
-            [],
-            [],
-            [
-                'CONTENT_TYPE' => 'application/json',
-                'HTTP_X_PAYG_SIGNATURE' => 'sha256='.$signature,
-            ],
-            $content
-        );
+        $response = $this->postSignedPaygWebhook($payload);
 
         $response->assertStatus(200);
         $response->assertJson([
@@ -339,22 +316,7 @@ class PayGPaymentGatewayTest extends TestCase
             'status' => 'EXPIRED',
         ];
 
-        $content = json_encode($payload);
-        $secret = config('payg.secret');
-        $signature = hash_hmac('sha256', $content, $secret);
-
-        $response = $this->call(
-            'POST',
-            'http://fastcargo.local/api/internal/payg/webhook',
-            [],
-            [],
-            [],
-            [
-                'CONTENT_TYPE' => 'application/json',
-                'HTTP_X_PAYG_SIGNATURE' => 'sha256='.$signature,
-            ],
-            $content
-        );
+        $response = $this->postSignedPaygWebhook($payload);
 
         $response->assertStatus(200);
         $response->assertJson([
@@ -373,22 +335,7 @@ class PayGPaymentGatewayTest extends TestCase
             'status' => 'FAILED',
         ];
 
-        $content = json_encode($payload);
-        $secret = config('payg.secret');
-        $signature = hash_hmac('sha256', $content, $secret);
-
-        $response = $this->call(
-            'POST',
-            'http://fastcargo.local/api/internal/payg/webhook',
-            [],
-            [],
-            [],
-            [
-                'CONTENT_TYPE' => 'application/json',
-                'HTTP_X_PAYG_SIGNATURE' => 'sha256='.$signature,
-            ],
-            $content
-        );
+        $response = $this->postSignedPaygWebhook($payload);
 
         $response->assertStatus(404);
     }
@@ -442,18 +389,34 @@ class PayGPaymentGatewayTest extends TestCase
 
     public function test_payg_standalone_fallback_for_direct_qris_when_daemon_unreachable(): void
     {
-        // Mock daemon failure by setting unreachable service URL
-        config(['payg.service_url' => 'http://unreachable-daemon-host.invalid:9999']);
-        config(['payg.timeout' => 1]);
 
         $service = app(PayGPaymentGatewayService::class);
 
         $directQrisResult = $service->generateCheckout($this->invoice, $this->customer, ['engine' => 'direct_qris']);
         $this->assertEquals('direct_qris', $directQrisResult['engine']);
-        $this->assertGreaterThan(0, $directQrisResult['unique_code']);
-        $this->assertLessThanOrEqual(999, $directQrisResult['unique_code']);
-        $this->assertEquals($directQrisResult['amount'] + $directQrisResult['unique_code'], $directQrisResult['payable_amount']);
+        $this->assertSame(0, $directQrisResult['unique_code']);
+        $this->assertSame($directQrisResult['amount'], $directQrisResult['payable_amount']);
         $this->assertNotEmpty($directQrisResult['qr_string']);
         $this->assertNotEmpty($directQrisResult['qr_svg']);
+    }
+
+    private function postSignedPaygWebhook(array $payload): TestResponse
+    {
+        $content = json_encode($payload);
+        $secret = config('payg.secret');
+        $signature = hash_hmac('sha256', $content, $secret);
+
+        return $this->call(
+            'POST',
+            'http://fastcargo.local/api/internal/payg/webhook',
+            [],
+            [],
+            [],
+            [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_X_PAYG_SIGNATURE' => 'sha256='.$signature,
+            ],
+            $content
+        );
     }
 }

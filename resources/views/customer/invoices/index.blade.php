@@ -160,7 +160,8 @@
 
           @forelse($invoices as $inv)
             @php
-              $isOverdue = \Carbon\Carbon::parse($inv->due_date)->isPast() && $inv->payment_status === 'UNPAID';
+              $deadline = app(\App\Modules\Shared\Services\UnpaidBookingExpirationService::class)->paymentDeadline($inv);
+              $isOverdue = $deadline?->lte(now()) ?? false;
               $invOrigHub = $inv->booking?->originHub ?? $inv->booking?->route?->originPort;
               $invDestHub = $inv->booking?->destinationHub ?? $inv->booking?->route?->destinationPort;
               $invOrigLabel = $directory->formatHubLabel($invOrigHub) ?: ($invOrigHub?->name ?? '-');
@@ -193,11 +194,7 @@
                   <span class="text-ink-muted">-</span>
                 @endif
               </td>
-              <td data-label="{{ __('Due Date') }}">
-                <span class="font-mono text-xs tabular-nums {{ $isOverdue ? 'font-semibold text-rose-700' : 'text-ink-secondary' }}">
-                  {{ \Carbon\Carbon::parse($inv->due_date)->format('d M Y') }}
-                </span>
-              </td>
+              @include('customer.invoices.partials.invoice-due-date-cell')
               <td data-label="{{ __('Total Amount') }}">
                 <span class="font-mono font-semibold text-ink-primary tabular-nums whitespace-nowrap">
                   {{ $fx->convertFromIdr((float) $inv->total_invoice_amount, $activeCurrency)['formatted'] }}

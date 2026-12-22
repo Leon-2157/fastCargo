@@ -138,10 +138,9 @@ class WizardGeocodingTrackingAiTest extends TestCase
         $this->assertGreaterThanOrEqual(4, $booking->shipmentLegs()->count());
 
         $invoice = AdmInvoice::where('cargo_booking_id', $booking->id)->firstOrFail();
-        $this->assertSame(
-            round((float) $component->get('grandTotal'), 2),
-            round((float) $invoice->total_invoice_amount, 2)
-        );
+        $quotedAmount = round((float) $component->get('grandTotal'), 2);
+        $this->assertSame(round($quotedAmount), (float) $invoice->total_invoice_amount);
+        $this->assertSame(round(round($quotedAmount) - $quotedAmount, 2), (float) $invoice->rounding_adjustment_idr);
         $this->assertSame('UNPAID', $invoice->payment_status);
 
         $component->assertDontSee('Simulate Instant Pay')
@@ -167,11 +166,11 @@ class WizardGeocodingTrackingAiTest extends TestCase
         $this->assertSame(2, $invoice->paymentTransactions()->count());
         $replacement = $invoice->paymentTransactions()->where('payment_status', PaymentTransaction::STATUS_PENDING)->sole();
         $component->call('regenerateQris')->assertHasNoErrors()->assertSee('10:00')->assertSee('data-qris-active="1"', false);
-        $this->assertSame(3, $invoice->paymentTransactions()->count());
+        $this->assertSame(2, $invoice->paymentTransactions()->count());
         $replacement->update(['payment_status' => PaymentTransaction::STATUS_FAILED]);
         $this->assertFalse(app(PayGPaymentGatewayService::class)->processSettlement($replacement->transaction_ref)['success']);
-
-        // Settlement via PayG gateway updates invoice to PAID_SETTLED and polling opens the confirmation pop-up
+        $component->call('regenerateQris')->assertHasNoErrors();
+        $this->assertSame(3, $invoice->paymentTransactions()->count());
         $pendingTx = PaymentTransaction::where('invoice_id', $invoice->id)->where('payment_status', PaymentTransaction::STATUS_PENDING)->sole();
         $result = app(PayGPaymentGatewayService::class)->processSettlement($pendingTx->transaction_ref);
         $this->assertTrue($result['success']);

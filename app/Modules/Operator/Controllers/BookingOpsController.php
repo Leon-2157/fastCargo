@@ -15,9 +15,9 @@ use App\Modules\Shared\Models\OpsOperatorProfile;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\OpsTrackingEvent;
 use App\Modules\Shared\Models\PaymentTransaction;
-use App\Modules\Shared\Services\ShipmentPickup;
 use App\Modules\Shared\Services\AuditLogService;
 use App\Modules\Shared\Services\CustomerCreditWalletService;
+use App\Modules\Shared\Services\CustomsDocumentPrerequisite;
 use App\Modules\Shared\Services\Documents\ShipmentDocumentGenerator;
 use App\Modules\Shared\Services\EscrowSettlementService;
 use App\Modules\Shared\Services\LiveTelemetryCacheService;
@@ -25,6 +25,7 @@ use App\Modules\Shared\Services\ManifestCapacityService;
 use App\Modules\Shared\Services\Maps\BaseMapBuilder;
 use App\Modules\Shared\Services\Maps\RouteGeometryService;
 use App\Modules\Shared\Services\Routing\SmartRerouteService;
+use App\Modules\Shared\Services\ShipmentPickup;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
 use App\Notifications\ShipmentStatusNotification;
 use Illuminate\Database\Eloquent\Builder;
@@ -344,6 +345,8 @@ class BookingOpsController extends Controller
                 ]);
             }
 
+            app(CustomsDocumentPrerequisite::class)->assertReady($locked);
+
             $before = ['cargo_status' => $locked->cargo_status, 'customs_channel' => $locked->customs_channel];
             $locked->update([
                 'cargo_status' => OpsCargoBooking::STATUS_BOOKED,
@@ -375,10 +378,7 @@ class BookingOpsController extends Controller
             );
         }, 3);
 
-        WaNotificationService::notifyBookingStatusUpdated(
-            $booking->fresh(),
-            "Booking Approved (Customs Channel: {$customsChannel})"
-        );
+        WaNotificationService::notifyBookingStatusUpdated($booking->fresh(), "Booking Approved (Customs Channel: {$customsChannel})");
 
         return back()->with('success', __('Booking :tracking approved successfully.', ['tracking' => $booking->tracking_number]));
     }

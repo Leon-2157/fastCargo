@@ -111,6 +111,8 @@ Route::middleware(['auth:operator', 'auth.session', 'operator.scope:country'])->
 
     Route::prefix('bookings')->name('operator.bookings.')->group(function () {
         Route::get('/', [BookingOpsController::class, 'index'])->name('index');
+        Route::get('/customs-review', [CustomsDocumentController::class, 'operatorIndex'])->name('customs.index');
+        Route::get('/{booking}/customs', [CustomsDocumentController::class, 'operatorShow'])->name('customs.show');
         Route::get('/{booking}', [BookingOpsController::class, 'show'])->name('show');
         Route::post('/{booking}/pickup', [BookingOpsController::class, 'inspectPickup'])->name('pickup');
         Route::get('/{booking}/eta', [BookingEtaController::class, 'edit'])->name('eta.edit');

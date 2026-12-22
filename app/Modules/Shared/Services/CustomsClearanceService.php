@@ -42,6 +42,9 @@ class CustomsClearanceService
 
             $now = now();
             $holding = $data['customs_status'] === 'CUSTOMS_HOLD';
+            if (! $holding) {
+                app(CustomsDocumentPrerequisite::class)->assertReady($booking);
+            }
             $wasHeld = $leg->customs_status === 'CUSTOMS_HOLD';
             $otherHold = in_array($booking?->cargo_status, [OpsCargoBooking::STATUS_WEATHER_HOLD, OpsCargoBooking::STATUS_CLAIM_HOLD], true);
             $newHold = $holding && ! $wasHeld;

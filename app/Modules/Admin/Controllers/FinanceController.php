@@ -4,6 +4,7 @@ namespace App\Modules\Admin\Controllers;
 
 use App\Jobs\SendWhatsAppNotification;
 use App\Modules\Admin\Services\RefundDisbursementService;
+use App\Modules\Shared\Models\AdmCorporateCreditLedger;
 use App\Modules\Shared\Models\AdmEscrowLedger;
 use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\AdmLegPayout;
@@ -30,9 +31,6 @@ class FinanceController extends Controller
         private readonly EscrowSettlementService $escrowService
     ) {}
 
-    /**
-     * Financial cockpit & turnover metrics.
-     */
     public function index(Request $request): View|StreamedResponse
     {
         if ($request->query('export') === 'splits') {
@@ -92,6 +90,8 @@ class FinanceController extends Controller
             'totalRefunded' => $totalRefunded,
             'pendingRefunds' => $pendingRefunds,
             'legacyRefundCount' => $legacyRefundCount,
+            'corporateCredits' => AdmCorporateCreditLedger::latest()->orderByDesc('id')
+                ->paginate(15, ['*'], 'corporate_credits_page')->appends(['tab' => 'corporate-credits']),
             'canRecordRefund' => app(RefundDisbursementService::class)->authorizes($request->user('admin')),
             'refundTimezone' => app(UserTimezoneService::class)->resolve($request->user('admin')),
             'totalDemurrage' => $totalDemurrage,

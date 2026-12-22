@@ -2,8 +2,8 @@
 
 namespace App\Modules\Operator\Services;
 
-use App\Jobs\DispatchLegTelemetryJob;
 use App\Events\FleetLocationUpdated;
+use App\Jobs\DispatchLegTelemetryJob;
 use App\Modules\Customer\Services\CustomerDashboardActivity;
 use App\Modules\Operator\Services\Legs\LegAuthorizationGuard;
 use App\Modules\Operator\Services\Legs\LegTransitionCoordinator;
@@ -14,8 +14,9 @@ use App\Modules\Shared\Models\OpsManifest;
 use App\Modules\Shared\Models\OpsOperatorProfile;
 use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\OpsTrackingEvent;
-use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Models\Port;
+use App\Modules\Shared\Models\User;
+use App\Modules\Shared\Services\CustomsDocumentPrerequisite;
 use App\Modules\Shared\Services\DeliveryPreferenceService;
 use App\Modules\Shared\Services\EscrowSettlementService;
 use App\Modules\Shared\Services\TelemetrySimulation;
@@ -76,10 +77,9 @@ class LegExecutionService
         if ($booking->shipmentLegs->isEmpty()
             || $this->guard->isExecutionBlocked($booking)
             || $booking->cargo_status === 'CUSTOMS_HOLD'
-            || $booking->shipmentLegs->contains('customs_status', 'CUSTOMS_HOLD')) {
-            return null;
-        }
-        if (! $booking->invoices->contains('payment_status', AdmInvoice::STATUS_PAID_SETTLED)) {
+            || $booking->shipmentLegs->contains('customs_status', 'CUSTOMS_HOLD')
+            || ! $booking->invoices->contains('payment_status', AdmInvoice::STATUS_PAID_SETTLED)
+            || ! app(CustomsDocumentPrerequisite::class)->status($booking)['ready']) {
             return null;
         }
 
@@ -525,7 +525,7 @@ class LegExecutionService
                     || $this->guard->isCustomsHeld($leg, $booking)) {
                     return null;
                 }
-                $this->guard->assertInternationalCustomsDocumentsReady($leg, $booking);
+                app(CustomsDocumentPrerequisite::class)->assertReady($booking);
                 $actor = $this->assignmentService->resolveAssigneeForHub($leg->from_hub_id ?? $leg->to_hub_id ?? '');
 
                 return $this->coordinator->startLegInternal($leg, $booking, $actor, $verb);

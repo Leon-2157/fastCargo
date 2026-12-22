@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -30,20 +31,15 @@ func (h *CheckoutHandler) CreateCheckout(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	if req.Amount <= 0 {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusBadRequest)
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"success": false,
-			"error":   "Amount must be greater than zero",
-		})
-		return
-	}
-
 	resp, err := h.mgr.CreateCheckout(r.Context(), req)
 	if err != nil {
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusInternalServerError)
+		status := http.StatusInternalServerError
+		var appErr *core.AppError
+		if errors.As(err, &appErr) && appErr.Code == core.CodeInvalidRequest {
+			status = http.StatusBadRequest
+		}
+		w.WriteHeader(status)
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"success": false,
 			"error":   err.Error(),

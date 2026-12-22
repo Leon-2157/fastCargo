@@ -6,6 +6,7 @@ use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\PaymentTransaction;
 use App\Modules\Shared\Services\AuditLogService;
+use App\Modules\Shared\Services\CustomsDocumentPrerequisite;
 use App\Modules\Shared\Services\EscrowSettlementService;
 use App\Modules\Shared\Services\PayG\SettlementNotifier;
 use Illuminate\Contracts\View\View;
@@ -101,6 +102,8 @@ class InvoiceAdminController extends Controller
                 || $booking?->cargo_status === OpsCargoBooking::STATUS_CANCELLED) {
                 return back()->with('warning', __('Invoice :invoice cannot be settled for this shipment.', ['invoice' => $invoice->invoice_number]));
             }
+
+            app(CustomsDocumentPrerequisite::class)->assertReady($booking);
 
             $previousStatus = $invoice->payment_status;
             $now = now();

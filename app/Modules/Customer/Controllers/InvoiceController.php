@@ -5,6 +5,8 @@ namespace App\Modules\Customer\Controllers;
 use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\CustomerCreditLedger;
 use App\Modules\Shared\Models\PaymentTransaction;
+use App\Modules\Shared\Services\CustomsDocumentCheckout;
+use App\Modules\Shared\Services\CustomsDocumentPrerequisite;
 use App\Modules\Shared\Services\Documents\ShipmentDocumentGenerator;
 use App\Modules\Shared\Services\PayG\MerchantQrUnavailable;
 use App\Modules\Shared\Services\PayGPaymentGatewayService;
@@ -17,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 
 class InvoiceController extends Controller
 {
@@ -107,12 +110,24 @@ class InvoiceController extends Controller
             ->firstOrFail();
 
         app(UnpaidBookingExpirationService::class)->cancelIfExpired($invoice);
-        $qrisData = $this->paygService->resolveOrGenerateCheckout($invoice, $user);
+        $qrisData = null;
+        $documentsBlocked = false;
+        if (in_array($invoice->payment_status, AdmInvoice::OUTSTANDING, true)) {
+            try {
+                $qrisData = app(CustomsDocumentCheckout::class)->open($invoice, $user);
+            } catch (ValidationException $error) {
+                if (! isset($error->errors()['customs_documents'])) {
+                    throw $error;
+                }
+                $documentsBlocked = true;
+            }
+        }
 
         return view('customer.invoices.show', [
             'role' => 'customer',
             'invoice' => $invoice,
             'qrisData' => $qrisData,
+            'documentsBlocked' => $documentsBlocked,
         ]);
     }
 
@@ -144,12 +159,16 @@ class InvoiceController extends Controller
             AdmInvoice::STATUS_PARTIALLY_REFUNDED,
         ], true);
         $expiresAt = $latestTx?->qrisExpiresAt();
-        if ($expiresAt && $invoice->payment_status === AdmInvoice::STATUS_UNPAID && $invoice->created_at) {
-            $expiresAt = $expiresAt->min($invoice->created_at->copy()->addHours(UnpaidBookingExpirationService::EXPIRY_HOURS));
+        $paymentDeadline = app(UnpaidBookingExpirationService::class)->paymentDeadline($invoice);
+        if ($expiresAt && $paymentDeadline) {
+            $expiresAt = $expiresAt->min($paymentDeadline);
         }
         $isQrisExpired = $isTerminal || ($latestTx ? ($latestTx->hasExpiredQris() || ($expiresAt !== null && $expiresAt->lte(now()))) : false);
 
-        $checkout = $isTerminal ? null : $this->paygService->currentCheckout($invoice);
+        $documentStatus = ! $isTerminal && $invoice->booking
+            ? app(CustomsDocumentPrerequisite::class)->status($invoice->booking) : null;
+        $documentsBlocked = $documentStatus !== null && ! $documentStatus['ready'];
+        $checkout = $isTerminal || $documentsBlocked ? null : $this->paygService->currentCheckout($invoice);
         $qrString = ($checkout['is_active'] ?? false) ? $checkout['qr_string'] : '';
         $payableAmount = $latestTx
             ? (float) ($latestTx->payable_override_amount ?? $latestTx->amount)
@@ -171,6 +190,10 @@ class InvoiceController extends Controller
             'qris_hash' => $qrString !== '' ? md5($qrString) : null,
             'qr_svg' => $qrSvg,
             'qris_available' => $checkout !== null,
+            'documents_block_checkout' => $documentsBlocked,
+            'customs_documents_url' => $invoice->cargo_booking_id
+                ? route('customer.bookings.show', $invoice->cargo_booking_id, false).'#customs' : null,
+            'payment_deadline_at' => $paymentDeadline?->toIso8601String(),
             'expires_at' => $expiresAt?->toIso8601String(),
             'expires_ts' => $expiresAt?->timestamp,
             'is_qris_expired' => $isQrisExpired,
@@ -230,12 +253,13 @@ class InvoiceController extends Controller
         }
 
         try {
-            $this->paygService->regenerateCheckout($invoice, $user);
+            app(CustomsDocumentCheckout::class)->open($invoice, $user, regenerate: true);
         } catch (MerchantQrUnavailable $error) {
             return back()->with('error', $error->getMessage());
         }
 
         return redirect()->route('customer.invoices.show', $invoice->id)
-            ->with('success', __('Fresh Dynamic QRIS code generated successfully.'));
+            ->with('success', $invoice->payment_status === AdmInvoice::STATUS_PAID_SETTLED
+                ? __('Payment Settled') : __('Fresh Dynamic QRIS code generated successfully.'));
     }
 }

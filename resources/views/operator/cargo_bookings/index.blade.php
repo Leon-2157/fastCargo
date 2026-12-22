@@ -41,6 +41,9 @@
 
 <div class="w-full min-w-0 flex flex-col lg:flex-1 lg:min-h-0">
     <h1 class="sr-only">{{ __('All Terminal Consignments') }}</h1>
+    <div class="mb-2">
+        <x-ui.button :href="route('operator.bookings.customs.index')" variant="secondary" size="sm">{{ __('Pre-payment document review') }}</x-ui.button>
+    </div>
 
     <section class="rounded-2xl bg-[#0B0D10] border border-white/[0.08] overflow-hidden min-w-0 flex flex-col lg:flex-1 lg:min-h-0" aria-label="{{ __('All Terminal Consignments') }}">
         {{-- Single-Row Toolbar: Status Filter Pills (Left) + Waybill Search (Right) --}}

@@ -3,6 +3,7 @@ package manager
 import (
 	"context"
 	"testing"
+	"time"
 
 	"fastcargo/payg/internal/config"
 	"fastcargo/payg/internal/core"
@@ -107,7 +108,7 @@ func TestDirectQrisCheckoutPreservesRealMerchantNameFromStaticQR(t *testing.T) {
 	}
 }
 
-func TestDirectQrisPendingUniqueAmountsSurviveRestart(t *testing.T) {
+func TestDirectQrisLegacyPendingOrderSurvivesRestartWithoutChangingNewAmounts(t *testing.T) {
 	dir := t.TempDir()
 	st1, err := store.NewStore(dir)
 	if err != nil {
@@ -124,15 +125,14 @@ func TestDirectQrisPendingUniqueAmountsSurviveRestart(t *testing.T) {
 	if err := st1.SetQRISStaticPayload("00020101021126610014COM.GO-JEK.WWW01189360091400001234560210GOPAY123450303UMI51440014ID.CO.QRIS.WWW0215ID10200300400500303UMI5204541153033605802ID5914TOKO MAJU JAYA6015JAKARTA SELATAN6105121906304822D"); err != nil {
 		t.Fatal(err)
 	}
-	mgr1 := NewManager(cfg, st1)
-	res1, err := mgr1.CreateCheckout(context.Background(), core.CheckoutRequest{
-		InvoiceNumber:    "INV-RESTART-01",
-		Amount:           100000,
-		Currency:         "IDR",
-		EnginePreference: core.EngineDirectQRIS,
-	})
-	if err != nil {
-		t.Fatalf("CreateCheckout 1 failed: %v", err)
+	legacy := &core.Transaction{
+		ID: "QRIS-LEGACY-RESTART", TransactionRef: "QRIS-LEGACY-RESTART", InvoiceNumber: "INV-RESTART-01",
+		Engine: core.EngineDirectQRIS, Status: core.StatusPending, Currency: "IDR",
+		BaseAmount: 99999, UniqueCode: 1, PayableAmount: 100000,
+		CreatedAt: time.Now(), ExpiresAt: time.Now().Add(5 * time.Minute),
+	}
+	if err := st1.RecordTransaction(legacy); err != nil {
+		t.Fatal(err)
 	}
 
 	// Simulate daemon restart from same storage directory
@@ -152,8 +152,12 @@ func TestDirectQrisPendingUniqueAmountsSurviveRestart(t *testing.T) {
 		t.Fatalf("CreateCheckout 2 after restart failed: %v", err)
 	}
 
-	if int64(res2.PayableAmount) == int64(res1.PayableAmount) {
-		t.Fatalf("expected restarted directqris engine to avoid taken payable amount %.0f", res1.PayableAmount)
+	if res2.Amount != 100000 || res2.PayableAmount != 100000 || res2.UniqueCode != 0 || res2.TransactionRef == legacy.TransactionRef {
+		t.Fatalf("legacy payable amount changed the new checkout: %+v", res2)
+	}
+	old, ok := st2.GetTransaction(legacy.TransactionRef)
+	if !ok || old.BaseAmount != legacy.BaseAmount || old.PayableAmount != legacy.PayableAmount || old.UniqueCode != legacy.UniqueCode || old.Status != core.StatusPending {
+		t.Fatalf("legacy checkout changed after restart: %+v", old)
 	}
 }
 

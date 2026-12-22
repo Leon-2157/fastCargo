@@ -16,7 +16,7 @@
     @if ($creditBalanceIdr > 0)
         <div role="status" class="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
             <strong>{{ __('Credit Wallet notice:') }}</strong>
-            {{ __('You have :balance in your Credit Wallet. Permanent account closure forfeits any unused wallet credit.', ['balance' => $fx->convertFromIdr($creditBalanceIdr, $activeCurrency)['formatted']]) }}
+            {{ __('You have :balance in your Credit Wallet. If you close your account, any remaining credit goes to FastCargo’s internal ledger. You won’t receive a bank transfer or payout.', ['balance' => $fx->convertFromIdr($creditBalanceIdr, $activeCurrency)['formatted']]) }}
         </div>
     @endif
     @if ($isPrivacyError && ($errors->has('anonymize') || $errors->has('password') || $errors->has('confirm_deletion')))
@@ -27,11 +27,7 @@
         <form method="POST" action="{{ route('customer.profile.anonymize') }}" class="grid gap-3 pt-2">
             @csrf
             <input type="hidden" name="_form_scope" value="account_closure">
-            @if ($creditBalanceIdr > 0)
-                <p class="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs font-medium text-amber-900">
-                    {{ __('Warning: Closing your account will permanently forfeit your :balance Credit Wallet balance.', ['balance' => $fx->convertFromIdr($creditBalanceIdr, $activeCurrency)['formatted']]) }}
-                </p>
-            @endif
+            <p class="text-xs text-slate-700">{{ __('You can close your account once pending refund transfers and incident reviews are resolved.') }}</p>
             <x-ui.input
                 id="privacy-current-password"
                 name="password"
@@ -44,9 +40,7 @@
             <label class="flex items-start gap-2 text-sm text-slate-700">
                 <input type="checkbox" name="confirm_deletion" value="1" class="mt-1" required>
                 <span>
-                    {{ $creditBalanceIdr > 0
-                        ? __('I understand that account closure is permanent and any remaining Credit Wallet balance will be forfeited.')
-                        : __('I understand that account closure is permanent.') }}
+                    {{ __('I understand that closure is permanent and any remaining Credit Wallet balance goes to FastCargo’s internal ledger, not to me.') }}
                 </span>
             </label>
             <div><x-ui.button type="submit" variant="danger">{{ __('Close my account') }}</x-ui.button></div>

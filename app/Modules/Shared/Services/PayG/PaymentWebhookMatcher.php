@@ -3,13 +3,14 @@
 namespace App\Modules\Shared\Services\PayG;
 
 use App\Modules\Shared\Models\AdmInvoice;
+use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\PaymentTransaction;
 use App\Modules\Shared\Services\AuditLogService;
+use App\Modules\Shared\Services\CustomsDocumentPrerequisite;
 use App\Modules\Shared\Services\EscrowSettlementService;
 use App\Modules\Shared\Services\PayGPaymentGatewayService;
 use App\Modules\Shared\Services\PilotAudience;
 use App\Modules\Shared\Services\UnpaidBookingExpirationService;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -35,10 +36,13 @@ class PaymentWebhookMatcher
     {
         return DB::transaction(function () use ($transactionRef, $gatewayData, $requireMerchantQr) {
             $lookup = PaymentTransaction::where('transaction_ref', $transactionRef);
-            $invoice = AdmInvoice::with('booking')
-                ->where('id', '=', (clone $lookup)->select('invoice_id'))
-                ->lockForUpdate()
-                ->first();
+            $invoiceQuery = AdmInvoice::where('id', '=', (clone $lookup)->select('invoice_id'));
+            $bookingId = (clone $invoiceQuery)->value('cargo_booking_id');
+            $booking = $bookingId ? OpsCargoBooking::lockForUpdate()->find($bookingId) : null;
+            $invoice = $invoiceQuery->lockForUpdate()->first();
+            if ($invoice) {
+                $invoice->setRelation('booking', $booking);
+            }
             $transaction = $lookup->lockForUpdate()->first();
             if (! $transaction) {
                 $discarded = app(DiscardedQrisCheckouts::class)->find($transactionRef);
@@ -73,7 +77,8 @@ class PaymentWebhookMatcher
                 return ['success' => false, 'message' => __('QRIS merchant could not be verified. Manual reconciliation is required.')];
             }
 
-            if (isset($gatewayData['matched_amount']) && (float) $gatewayData['matched_amount'] !== (float) ($transaction->payable_override_amount ?? $transaction->amount)) {
+            $reportedAmount = $gatewayData['matched_amount'] ?? $gatewayData['payable_amount'] ?? null;
+            if ($reportedAmount !== null && (! is_numeric($reportedAmount) || (float) $reportedAmount !== (float) ($transaction->payable_override_amount ?? $transaction->amount))) {
                 return ['success' => false, 'message' => __('QRIS amount changed. Manual reconciliation is required.')];
             }
 
@@ -102,6 +107,15 @@ class PaymentWebhookMatcher
                     'success' => false,
                     'message' => __('Invoice expired and cancelled after the 24-hour payment window.'),
                 ];
+            }
+
+            if ($invoice?->booking && ! app(CustomsDocumentPrerequisite::class)->status($invoice->booking)['ready']) {
+                AuditLogService::record('PAYG_WEBHOOK_RECONCILIATION_REQUIRED', 'PaymentTransaction', (string) $transaction->id, null, [
+                    'reason' => 'customs_documents_not_ready',
+                    'invoice_id' => $invoice->id,
+                ], actorType: 'SYSTEM');
+
+                return ['success' => false, 'message' => __('Shipment documents are not approved. Manual reconciliation is required.')];
             }
 
             $now = now();
@@ -141,7 +155,7 @@ class PaymentWebhookMatcher
      */
     public function findPendingTransactionsByAmount(int $amount, bool $lockForUpdate = false): Collection
     {
-        $query = $this->pendingAmountBaseQuery($amount)
+        $query = QrisNotificationAmountLookup::pending($amount)
             ->orderByDesc('created_at')
             ->orderByDesc('id');
 
@@ -154,42 +168,9 @@ class PaymentWebhookMatcher
 
     public function countDistinctPendingInvoicesByAmount(int $amount): int
     {
-        return $this->pendingAmountBaseQuery($amount)
+        return QrisNotificationAmountLookup::pending($amount)
             ->distinct('invoice_id')
             ->count('invoice_id');
-    }
-
-    /**
-     * @return Builder<PaymentTransaction>
-     */
-    private function pendingAmountBaseQuery(int $amount): Builder
-    {
-        return $this->recentTransactionsByAmount($amount)
-            ->whereIn('payment_channel', PaymentTransaction::QRIS_CHANNELS)
-            ->where('payment_status', PaymentTransaction::STATUS_PENDING)
-            ->whereHas('invoice', static function (Builder $query): void {
-                $query->whereNotIn('payment_status', [
-                    AdmInvoice::STATUS_PAID_SETTLED,
-                    AdmInvoice::STATUS_CANCELLED,
-                    AdmInvoice::STATUS_REFUNDED,
-                    AdmInvoice::STATUS_PARTIALLY_REFUNDED,
-                ]);
-            });
-    }
-
-    private function recentTransactionsByAmount(int $amount, bool $includeOriginalAmount = false): Builder
-    {
-        return PaymentTransaction::query()
-            ->where(function (Builder $q) use ($amount, $includeOriginalAmount): void {
-                $q->where('payable_override_amount', (float) $amount)
-                    ->orWhere(function (Builder $q2) use ($amount, $includeOriginalAmount): void {
-                        $q2->where('amount', (float) $amount);
-                        if (! $includeOriginalAmount) {
-                            $q2->whereNull('payable_override_amount');
-                        }
-                    });
-            })
-            ->where('created_at', '>=', now()->subHours(24));
     }
 
     /**
@@ -226,7 +207,8 @@ class PaymentWebhookMatcher
             ], 422);
         }
 
-        return DB::transaction(function () use (
+        // Do not let checkout issuance race the amount-only reconciliation decision.
+        return QrisCheckoutBuilder::withIssuanceTransaction(function () use (
             $request,
             $paygService,
             $matchedAmount,
@@ -234,10 +216,11 @@ class PaymentWebhookMatcher
             $notificationTitle,
             $appPackage
         ): JsonResponse {
-            $expiredRefs = $this->recentTransactionsByAmount($matchedAmount, includeOriginalAmount: true)
+            $recent = QrisNotificationAmountLookup::recent($matchedAmount, includeOriginalAmount: true)
                 ->whereIn('payment_channel', PaymentTransaction::QRIS_CHANNELS)
+                ->get();
+            $expiredRefs = $recent
                 ->whereIn('payment_status', [PaymentTransaction::STATUS_PENDING, PaymentTransaction::STATUS_EXPIRED, PaymentTransaction::STATUS_FAILED, 'CANCELLED'])
-                ->get()
                 ->filter(fn (PaymentTransaction $transaction): bool => $transaction->hasExpiredQris())
                 ->pluck('transaction_ref')
                 ->all();
@@ -274,7 +257,9 @@ class PaymentWebhookMatcher
                 ], 404);
             }
 
-            $distinctInvoiceIds = $candidates->pluck('invoice_id')->filter()->unique()->values();
+            // A replay or late notification could still refer to another invoice's
+            // QR even if that invoice is no longer eligible for settlement.
+            $distinctInvoiceIds = $recent->pluck('invoice_id')->unique()->values();
             if ($distinctInvoiceIds->count() > 1) {
                 Log::warning('PayG notification webhook ambiguous amount match across multiple invoices', [
                     'matched_amount' => $matchedAmount,
@@ -283,14 +268,14 @@ class PaymentWebhookMatcher
                 AuditLogService::record('PAYG_WEBHOOK_AMBIGUOUS_MATCH', 'PaymentWebhook', null, null, [
                     'matched_amount' => $matchedAmount,
                     'candidate_invoice_ids' => $distinctInvoiceIds->all(),
-                    'candidate_transaction_refs' => $candidates->pluck('transaction_ref')->all(),
+                    'candidate_transaction_refs' => $recent->pluck('transaction_ref')->all(),
                     'notification_text' => $notificationText,
                     'app_package' => $appPackage,
                 ], $request, null, 'SYSTEM');
 
                 return response()->json([
                     'success' => false,
-                    'message' => __('Ambiguous match: multiple unpaid invoices share the exact pending amount within 24 hours.'),
+                    'message' => __('Amount matches QRIS checkouts for multiple invoices within 24 hours. Manual reconciliation is required.'),
                     'matched_amount' => $matchedAmount,
                     'candidate_count' => $distinctInvoiceIds->count(),
                 ], 409);

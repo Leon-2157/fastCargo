@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Modules\Shared\Services\PilotAudience;
 use App\Modules\Shared\WhatsApp\WaGatewayClient;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -26,25 +27,30 @@ class SendWhatsAppNotification implements ShouldQueue
 
     public function handle(WaGatewayClient $client): void
     {
-        $normalized = WaGatewayClient::normalizePhone($this->phone);
-        if (strlen($normalized) < 8 || trim($this->message) === '') {
+        if (! config('wagateway.enabled')) {
+            Log::info('WhatsApp notification skipped: gateway disabled', ['tag' => $this->contextTag]);
+
             return;
         }
 
-        $sent = $client->sendText($normalized, $this->message);
+        $normalized = WaGatewayClient::normalizePhone($this->phone);
+        if (strlen($normalized) < 8 || trim($this->message) === '' || ! PilotAudience::allowsPhone($normalized)) {
+            return;
+        }
 
-        if (! $sent) {
-            Log::warning('WhatsApp notification dispatch failed', [
-                'tag' => $this->contextTag,
-                'phone' => substr($normalized, 0, 5).'***'.substr($normalized, -2),
-                'attempt' => $this->attempts(),
-            ]);
-
+        if (! $client->status()['connected']) {
             if (config('queue.default') === 'sync' || $this->attempts() >= $this->tries) {
-                $this->fail('WhatsApp gateway did not confirm the send.');
+                $this->fail('WhatsApp gateway was not ready; no send was attempted.');
             } else {
                 $this->release($this->backoff[max(0, $this->attempts() - 1)] ?? 30);
             }
+
+            return;
+        }
+
+        if (! $client->sendText($normalized, $this->message)) {
+            // After dispatch, a lost response is indistinguishable from a failed send.
+            $this->fail('WhatsApp send was not confirmed. Check delivery before retrying.');
         }
     }
 }

@@ -39,6 +39,8 @@ class ManifestCapacityService
             || round($loaded->sum('total_volume_cbm'), 4) > (float) $manifest->max_volume_cbm) {
             throw ValidationException::withMessages(['manifest' => __('This load would exceed the manifest weight or volume limit.')]);
         }
+
+        app(CustomsDocumentPrerequisite::class)->assertReady($booking, 'manifest');
     }
 
     public function totals(OpsManifest $manifest): array

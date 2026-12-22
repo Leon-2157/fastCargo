@@ -6,24 +6,23 @@ use App\Modules\Customer\Services\BookingOrderService;
 use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsCargoItem;
-use App\Modules\Shared\Models\OpsShipmentLeg;
-use App\Modules\Shared\Models\OpsTrackingEvent;
-use App\Modules\Shared\Models\PaymentTransaction;
 use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\PromoCode;
-use App\Modules\Shared\Services\PayG\DiscardedQrisCheckouts;
+use App\Modules\Shared\Services\CustomsDocumentCheckout;
+use App\Modules\Shared\Services\CustomsDocumentPrerequisite;
 use App\Modules\Shared\Services\PayGPaymentGatewayService;
-use App\Modules\Shared\Services\PromoCheckoutService;
 use App\Modules\Shared\Services\RoutingEngineService;
 use App\Modules\Shared\Services\UnpaidBookingExpirationService;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 trait HandlesQrisCheckout
 {
+    use CancelsWizardCheckout;
+
     public ?string $promoCode = null;
 
     public ?string $promoAppliedCode = null;
@@ -116,7 +115,7 @@ trait HandlesQrisCheckout
 
         $remainingAfterPromo = max(0.0, round($gross - $promoDiscount, 2));
         $walletApplied = $this->applyCreditWallet ? min($walletBalance, $remainingAfterPromo) : 0.0;
-        $netPayable = max(0.0, round($remainingAfterPromo - $walletApplied, 2));
+        $netPayable = BookingOrderService::finalPayableIdr(round($remainingAfterPromo - $walletApplied, 2));
 
         return [
             'gross_idr' => $gross,
@@ -262,7 +261,8 @@ trait HandlesQrisCheckout
         $this->recalculateSummary();
         $this->isCheckoutTerminated = false;
         $this->isPaid = $invoice->payment_status === AdmInvoice::STATUS_PAID_SETTLED;
-        if (! $this->isPaid && app(PayGPaymentGatewayService::class)->currentCheckout($invoice) === null) {
+        if (! $this->isPaid && app(CustomsDocumentPrerequisite::class)->status($booking)['ready']
+            && app(PayGPaymentGatewayService::class)->currentCheckout($invoice) === null) {
             $this->regenerateQris();
         }
         $this->showSuccessModal = $this->isPaid;
@@ -344,7 +344,7 @@ trait HandlesQrisCheckout
             $this->createdInvoiceId = $createdInvoice->id;
             $this->createdTrackingNumber = $createdBooking->tracking_number;
             $this->isPaid = $createdInvoice->payment_status === AdmInvoice::STATUS_PAID_SETTLED;
-            if (! $this->isPaid) {
+            if (! $this->isPaid && app(CustomsDocumentPrerequisite::class)->status($createdBooking)['ready']) {
                 $this->regenerateQris();
             }
             $this->showSuccessModal = $this->isPaid;
@@ -415,7 +415,12 @@ trait HandlesQrisCheckout
 
         $this->resetErrorBag('payment');
         try {
-            app(PayGPaymentGatewayService::class)->regenerateCheckout($invoice, $user);
+            app(CustomsDocumentCheckout::class)->open($invoice, $user, regenerate: true);
+            if ($invoice->payment_status === AdmInvoice::STATUS_PAID_SETTLED) {
+                $this->markCheckoutPaid();
+            }
+        } catch (ValidationException $exception) {
+            $this->addError('payment', $exception->getMessage());
         } catch (Throwable $exception) {
             report($exception);
             $this->pollPaymentStatus();
@@ -425,69 +430,41 @@ trait HandlesQrisCheckout
         }
     }
 
-    // Discard an uncommitted UNPAID Step 3 booking so editing items leaves zero orphan invoices.
-    public function cancelAndEditConsignment(): void
+    /**
+     * @return array{?AdmInvoice, ?array, bool}
+     */
+    protected function step3CheckoutState(): array
     {
-        if (! $this->createdBookingId || ! $this->createdInvoiceId) {
-            $this->currentStep = 2;
+        $user = Auth::guard('customer')->user();
+        $step3Invoice = null;
+        $qrisData = null;
+        $documentsBlocked = false;
 
-            return;
+        if ($this->currentStep === 3 && $this->createdInvoiceId && $user) {
+            $step3Invoice = AdmInvoice::where('id', $this->createdInvoiceId)
+                ->where('user_id', $user->id)
+                ->with(['booking.shipmentLegs', 'booking.items', 'booking.originHub', 'booking.destinationHub', 'paymentTransactions'])
+                ->first();
+
+            if ($step3Invoice) {
+                if ($step3Invoice->payment_status === AdmInvoice::STATUS_PAID_SETTLED) {
+                    $this->isPaid = true;
+                } elseif (in_array($step3Invoice->payment_status, [
+                    AdmInvoice::STATUS_CANCELLED,
+                    AdmInvoice::STATUS_REFUNDED,
+                    AdmInvoice::STATUS_PARTIALLY_REFUNDED,
+                ], true)) {
+                    $this->isCheckoutTerminated = true;
+                } else {
+                    $documentsBlocked = $step3Invoice->booking && ! app(CustomsDocumentPrerequisite::class)->status($step3Invoice->booking)['ready'];
+                    if (! $documentsBlocked) {
+                        $qrisData = app(PayGPaymentGatewayService::class)->currentCheckout($step3Invoice);
+                    }
+                }
+            }
         }
 
-        $userId = Auth::guard('customer')->id();
-
-        DB::transaction(function () use ($userId): void {
-            $invoice = AdmInvoice::where('id', $this->createdInvoiceId)->where('user_id', $userId)->lockForUpdate()->first();
-            $booking = OpsCargoBooking::where('id', $this->createdBookingId)->where('shipper_id', $userId)->lockForUpdate()->first();
-
-            if ($invoice && $invoice->payment_status === AdmInvoice::STATUS_PAID_SETTLED) {
-                $this->markCheckoutPaid();
-
-                return;
-            }
-
-            if ($invoice && in_array($invoice->payment_status, [
-                AdmInvoice::STATUS_REFUNDED,
-                AdmInvoice::STATUS_PARTIALLY_REFUNDED,
-            ], true)) {
-                $this->isCheckoutTerminated = true;
-                $this->addError('payment', __('Refunded invoices cannot be edited or deleted.'));
-
-                return;
-            }
-
-            if ($invoice && $invoice->payment_status === AdmInvoice::STATUS_CANCELLED) {
-                $this->reset('createdBookingId', 'createdInvoiceId', 'createdTrackingNumber', 'isPaid', 'isCheckoutTerminated', 'showSuccessModal');
-                $this->currentStep = 2;
-
-                return;
-            }
-
-            if ($invoice) {
-                if (in_array($invoice->payment_status, [
-                    AdmInvoice::STATUS_UNPAID,
-                    AdmInvoice::STATUS_OVERDUE,
-                    AdmInvoice::STATUS_PARTIALLY_PAID,
-                ], true)) {
-                    app(PromoCheckoutService::class)->release($invoice);
-                }
-                app(DiscardedQrisCheckouts::class)->retain($invoice);
-                PaymentTransaction::where('invoice_id', $invoice->id)->delete();
-                $invoice->delete();
-            }
-
-            if ($booking && $booking->cargo_status === 'BOOKED') {
-                foreach ([OpsTrackingEvent::class, OpsCargoItem::class, OpsShipmentLeg::class] as $childModel) {
-                    $childModel::where('cargo_booking_id', $booking->id)->delete();
-                }
-                $booking->delete();
-            }
-
-            $this->reset('createdBookingId', 'createdInvoiceId', 'createdTrackingNumber', 'isPaid', 'isCheckoutTerminated', 'showSuccessModal');
-            $this->currentStep = 2;
-        });
-
-        $this->dispatch('wizard-step-changed', step: $this->currentStep);
+        return [$step3Invoice, $qrisData, $documentsBlocked];
     }
 
     private function markCheckoutPaid(): void

@@ -4,29 +4,25 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"math"
 	"strings"
 	"sync"
 	"time"
 
 	"fastcargo/payg/internal/core"
-	"fastcargo/payg/internal/directqris/allocator"
 	"fastcargo/payg/internal/directqris/qris"
 )
 
 type Engine struct {
 	mu           sync.RWMutex
-	allocator    *allocator.Allocator
 	staticQRIS   string
 	activeOrders map[string]*core.Transaction // ref -> tx
-	takenAmounts map[int64]bool               // payableAmount -> true
 }
 
 func NewEngine(staticQR string) *Engine {
 	return &Engine{
-		allocator:    allocator.NewAllocator(999),
 		staticQRIS:   staticQR,
 		activeOrders: make(map[string]*core.Transaction),
-		takenAmounts: make(map[int64]bool),
 	}
 }
 
@@ -65,6 +61,11 @@ func merchantQR(payload string) (qris.EmvTlvMap, bool) {
 	if err != nil || !qris.IsValidQRISChecksum(payload) || tags["01"] != "11" || tags["53"] != "360" || tags["58"] != "ID" || tags["59"] == "" {
 		return nil, false
 	}
+	for _, tag := range []string{"55", "56", "57"} {
+		if _, present := tags[tag]; present {
+			return nil, false
+		}
+	}
 	for i := 26; i <= 50; i++ {
 		account, err := qris.ParseEmv(tags[fmt.Sprint(i)])
 		if err == nil && account["01"] != "" && (strings.Contains(strings.ToUpper(account["00"]), "GO-JEK") || strings.Contains(strings.ToUpper(account["00"]), "GOPAY")) {
@@ -74,26 +75,17 @@ func merchantQR(payload string) (qris.EmvTlvMap, bool) {
 	return nil, false
 }
 
-// CreateCheckout generates an EMVCo dynamic QRIS with unique code
+// CreateCheckout generates an EMVCo dynamic QRIS for the exact invoice amount.
 func (e *Engine) CreateCheckout(ctx context.Context, req core.CheckoutRequest) (*core.CheckoutResponse, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
-	baseAmount := int64(req.Amount)
-	takenAmounts := make(map[int64]bool, len(e.takenAmounts)+len(req.ExcludedAmounts))
-	for amount, taken := range e.takenAmounts {
-		takenAmounts[amount] = taken
+	if req.Amount < 1 || req.Amount > 9_999_999_999_999 || req.Amount != math.Trunc(req.Amount) ||
+		(req.Currency != "" && req.Currency != "IDR") {
+		return nil, core.NewAppError(core.CodeInvalidRequest, "QRIS requires a positive whole-rupiah invoice total")
 	}
-	for _, amount := range req.ExcludedAmounts {
-		takenAmounts[amount] = true
-	}
-	offset, err := e.allocator.Allocate(baseAmount, takenAmounts)
-	if err != nil {
-		return nil, err
-	}
-
-	payableAmount := baseAmount + offset
-	ref := fmt.Sprintf("QRIS-%s-%03d-%s", time.Now().Format("20060102150405"), offset, rand.Text())
+	payableAmount := int64(req.Amount)
+	ref := fmt.Sprintf("QRIS-%s-%s", time.Now().Format("20060102150405"), rand.Text())
 	merchant, ok := merchantQR(e.staticQRIS)
 	if !ok {
 		return nil, core.NewAppError(core.CodeQRISParseError, "GoPay merchant QRIS is unavailable")
@@ -122,8 +114,7 @@ func (e *Engine) CreateCheckout(ctx context.Context, req core.CheckoutRequest) (
 		InvoiceNumber:  req.InvoiceNumber,
 		Engine:         core.EngineDirectQRIS,
 		Channel:        "QRIS_DYNAMIC",
-		BaseAmount:     float64(baseAmount),
-		UniqueCode:     offset,
+		BaseAmount:     req.Amount,
 		PayableAmount:  float64(payableAmount),
 		Currency:       "IDR",
 		QRString:       qrPayload,
@@ -137,11 +128,10 @@ func (e *Engine) CreateCheckout(ctx context.Context, req core.CheckoutRequest) (
 	}
 
 	e.activeOrders[ref] = tx
-	e.takenAmounts[payableAmount] = true
 
 	instructions := []string{
-		fmt.Sprintf("Scan the dynamic QRIS with any e-wallet or banking app (ShopeePay, GoPay, BCA, Mandiri, etc.)"),
-		fmt.Sprintf("Transfer EXACTLY Rp %s (including unique verification digits Rp %d)", formatNumber(payableAmount), offset),
+		"Scan the dynamic QRIS with a supported e-wallet or banking app.",
+		fmt.Sprintf("Pay the exact invoice total of Rp %s.", formatNumber(payableAmount)),
 	}
 
 	return &core.CheckoutResponse{
@@ -149,8 +139,7 @@ func (e *Engine) CreateCheckout(ctx context.Context, req core.CheckoutRequest) (
 		InvoiceNumber:  req.InvoiceNumber,
 		Engine:         core.EngineDirectQRIS,
 		Channel:        "QRIS",
-		Amount:         float64(baseAmount),
-		UniqueCode:     offset,
+		Amount:         req.Amount,
 		PayableAmount:  float64(payableAmount),
 		Currency:       "IDR",
 		QRString:       qrPayload,
@@ -161,26 +150,24 @@ func (e *Engine) CreateCheckout(ctx context.Context, req core.CheckoutRequest) (
 	}, nil
 }
 
-func (e *Engine) ReleaseUniqueAmount(payableAmount float64) {
+func (e *Engine) RemoveActiveOrder(ref string) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	delete(e.takenAmounts, int64(payableAmount))
+	delete(e.activeOrders, ref)
 }
 
-// RestorePendingOrder re-populates activeOrders and takenAmounts for non-expired pending orders after restart.
+// RestorePendingOrder restores a non-expired pending order after restart.
 func (e *Engine) RestorePendingOrder(tx *core.Transaction) {
 	if tx == nil || tx.Status != core.StatusPending || time.Now().After(tx.ExpiresAt) {
 		return
 	}
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.activeOrders[tx.TransactionRef] = tx
-	if tx.PayableAmount > 0 {
-		e.takenAmounts[int64(tx.PayableAmount)] = true
-	}
+	order := *tx
+	e.activeOrders[tx.TransactionRef] = &order
 }
 
-// CleanExpiredOrders cleans pending orders past their expiration and frees taken amounts
+// CleanExpiredOrders removes pending orders past their expiration.
 func (e *Engine) CleanExpiredOrders() []string {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -190,7 +177,7 @@ func (e *Engine) CleanExpiredOrders() []string {
 	for ref, tx := range e.activeOrders {
 		if tx.Status == core.StatusPending && now.After(tx.ExpiresAt) {
 			tx.Status = core.StatusExpired
-			delete(e.takenAmounts, int64(tx.PayableAmount))
+
 			delete(e.activeOrders, ref)
 			expiredRefs = append(expiredRefs, ref)
 		}

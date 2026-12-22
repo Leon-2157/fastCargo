@@ -8,6 +8,7 @@ use App\Modules\Shared\Models\OpsShipmentLeg;
 use App\Modules\Shared\Models\OpsTrackingEvent;
 use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Services\AuditLogService;
+use App\Modules\Shared\Services\CustomsDocumentPrerequisite;
 use App\Modules\Shared\WhatsApp\WaNotificationService;
 use App\Notifications\ShipmentStatusNotification;
 use Illuminate\Http\Request;
@@ -48,6 +49,8 @@ class TrackingMilestoneService
                 || $booking->shipmentLegs->contains(fn ($leg) => $leg->status === OpsShipmentLeg::STATUS_FAILED || $leg->customs_status === 'CUSTOMS_HOLD')) {
                 return null;
             }
+            app(CustomsDocumentPrerequisite::class)->assertReady($booking);
+
             if (($validated['current_status'] ?? $booking->cargo_status) !== $booking->cargo_status) {
                 throw ValidationException::withMessages([
                     'current_status' => __('Use leg execution to change the shipment status.'),

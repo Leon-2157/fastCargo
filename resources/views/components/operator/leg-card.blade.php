@@ -63,7 +63,7 @@
   </div>
 
   @if (isset($actions) && trim((string) $actions) !== '')
-    <div class="pt-1 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 [&>form]:flex-1 [&>form]:min-w-0 [&>form>button]:w-full [&>form>button]:min-h-[44px] [&>a]:flex-1 [&>a]:min-h-[44px] [&>button]:min-h-[44px]">
+    <div class="pt-1 flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2 [&>form]:flex-auto [&>form]:max-w-full [&>form>button]:w-full [&>form>button]:whitespace-normal [&>form>button]:min-h-[44px] [&>a]:flex-1 [&>a]:min-h-[44px] [&>button]:min-h-[44px]">
       {{ $actions }}
     </div>
   @elseif (isset($slot) && trim((string) $slot) !== '')

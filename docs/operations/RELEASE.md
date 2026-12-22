@@ -5,7 +5,14 @@
 - Select the commit on the branch you intend to deploy. Include the published documentation, collection and runtime changes in that commit. Review the exact Git tree for private material, keep deployment credentials in GitHub secrets and the private VPS environment, and record the prior deployed SHA.
 - Check available disk space for staged dependencies, assets and two database backups. The VPS launcher needs Bash, Git, Docker Compose, Node/npm, PHP 8.4 CLI, gzip and flock. MySQL must already be running in the FastCargo Compose project. Use the same project name and volumes as the running stack.
 - Preflight the active integration profile against the private dotenv. Close competing SSH/manual deploy sessions. Keep a private copy of the previous dotenv and preserve application storage and the PayG/waG state volumes. Do not use `docker compose down -v`.
-- Dispatch **CI/CD FastCargo Deploy** on the selected branch and pick whether to use Cloudflare Tunnel. The verify job checks out the workflow SHA. The SSH launcher fetches that exact object and runs its deploy script from a temporary file. It stages the commit tree, locked dependencies and Vite assets separately. Manifest validation derives the expected entries from Vite. The VPS builds from the tested source SHA. Its generated asset bytes are independently validated.
+- Open a pull request into `main` and wait for the quality gate before merging. Configure the GitHub `production` environment to allow only `main` and require a reviewer if your plan supports it. Dispatch **CI/CD FastCargo Deploy** on `main` and pick whether to use Cloudflare Tunnel. The verify job checks out the workflow SHA. The SSH launcher fetches that exact object and runs its deploy script from a temporary file. It stages the commit tree, locked dependencies and Vite assets separately. Manifest validation derives the expected entries from Vite. The VPS builds from the tested source SHA. Its generated asset bytes are independently validated.
+
+## Invoice and QRIS cutover
+
+- Review unpaid bookings that already have mandatory documents awaiting approval. The migration does not rewrite legacy invoices: their 24-hour clock still uses invoice creation time. Resolve or plan a controlled transition for affected invoices before running the new scheduler on live data.
+- Review outstanding legacy balances with fractional amounts and previously issued QR codes before opening the new checkout. New invoices round the payable balance to whole rupiah before QR issuance.
+- Arrange manual reconciliation before enabling real payments. Same-amount notifications without a trusted checkout reference can be ambiguous, including after QR regeneration. Reconcile against the authorized merchant’s payment history instead of marking an invoice paid from the amount alone. Never scan a QA-fixture QR with a payment app.
+- Review production customs-rule overrides before reference seeding. Keep worker and scheduler queues isolated from test data, and configure merchant, WhatsApp, mail and AI credentials only in the intended environment.
 
 ## Release order and smoke
 

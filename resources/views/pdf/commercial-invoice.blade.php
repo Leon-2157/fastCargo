@@ -39,7 +39,8 @@
     $netPayable = (float) $invoice->total_invoice_amount;
     $promoDiscount = (float) ($invoice->promo_discount_idr ?? 0);
     $creditUsed = (float) ($invoice->credit_used_idr ?? 0);
-    $grossTotal = round($netPayable + $promoDiscount + $creditUsed, 2);
+    $rounding = (float) ($invoice->rounding_adjustment_idr ?? 0);
+    $grossTotal = round($netPayable + $promoDiscount + $creditUsed - $rounding, 2);
     $legsTotal = (float) $legs->sum('leg_fee_idr');
     $ancillary = $legs->isNotEmpty() ? max(0.0, round($grossTotal - $legsTotal, 2)) : 0.0;
     $origHub = $booking?->originHub ?? $booking?->route?->originPort;
@@ -171,6 +172,12 @@
             <td class="text-right" style="color: #059669;">- IDR {{ number_format($creditUsed, 2, ',', '.') }}</td>
           </tr>
         @endif
+      @endif
+      @if ($rounding !== 0.0)
+        <tr>
+          <td>{{ __('Invoice rounding') }}</td>
+          <td class="text-right">{{ $rounding < 0 ? '−' : '+' }} IDR {{ number_format(abs($rounding), 2, ',', '.') }}</td>
+        </tr>
       @endif
       <tr>
         <td><strong>{{ __('Total Settlement (IDR):') }}</strong></td>

@@ -2,8 +2,6 @@
 
 namespace App\Modules\Customer\Services;
 
-use App\Jobs\SendSettledShipmentDocumentsJob;
-use App\Modules\Operator\Services\LegExecutionService;
 use App\Modules\Operator\Services\OperatorAssignmentService;
 use App\Modules\Shared\Models\AdmInvoice;
 use App\Modules\Shared\Models\OpsCargoBooking;
@@ -12,11 +10,11 @@ use App\Modules\Shared\Models\Port;
 use App\Modules\Shared\Models\Route;
 use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Services\ComplianceScreeningService;
-use App\Modules\Shared\Services\EscrowSettlementService;
+use App\Modules\Shared\Services\CustomsDocumentCheckout;
+use App\Modules\Shared\Services\CustomsDocumentPrerequisite;
 use App\Modules\Shared\Services\ExchangeRateService;
 use App\Modules\Shared\Services\PromoCheckoutService;
 use App\Modules\Shared\Services\RoutingEngineService;
-use App\Modules\Shared\WhatsApp\WaNotificationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -30,6 +28,13 @@ class BookingOrderService
         private ComplianceScreeningService $compliance,
         private PromoCheckoutService $promos,
     ) {}
+
+    public static function finalPayableIdr(float $net): float
+    {
+        // Round the open balance before issuing an invoice, never in the QR payload.
+        // A small positive balance must remain payable rather than auto-settle as zero.
+        return $net <= 0 ? 0.0 : max(1.0, round($net));
+    }
 
     public function create(User $user, Port $from, Port $to, array $plan, array $cargo, array $items, int $transitDays = 2, ?string $promoCode = null, bool $useCredit = false, ?User $actor = null): array
     {
@@ -78,13 +83,16 @@ class BookingOrderService
             $displayCurrency = $this->rates->activeCurrency();
             $gross = (float) $plan['total_fee_idr'];
             $reductions = $this->promos->reserve($booking, $gross, $promoCode, $useCredit);
-            $payable = max(0, round($gross - $reductions['promo_discount_idr'] - $reductions['credit_used_idr'], 2));
+            $netBeforeRounding = max(0.0, round($gross - $reductions['promo_discount_idr'] - $reductions['credit_used_idr'], 2));
+            $payable = self::finalPayableIdr($netBeforeRounding);
             $snapshot = $this->rates->convertFromIdr($payable, $displayCurrency);
+            $documentsReady = app(CustomsDocumentPrerequisite::class)->status($booking)['ready'];
             $invoice = AdmInvoice::create([
                 'invoice_number' => 'INV-'.date('Ymd').'-'.Str::upper(Str::random(4)),
                 'user_id' => $user->id,
                 'cargo_booking_id' => $booking->id,
                 'total_invoice_amount' => $payable,
+                'rounding_adjustment_idr' => round($payable - $netBeforeRounding, 2),
                 ...$reductions,
                 'display_amount' => $snapshot['amount'],
                 'currency' => 'IDR',
@@ -92,17 +100,12 @@ class BookingOrderService
                 'exchange_rate_locked' => 1,
                 'exchange_rate_snapshot' => $snapshot['rate_to_idr'],
                 'due_date' => now()->addDays(7)->toDateString(),
-                'payment_status' => $payable > 0 ? AdmInvoice::STATUS_UNPAID : AdmInvoice::STATUS_PAID_SETTLED,
-                'paid_at' => $payable > 0 ? null : now(),
+                'payment_status' => AdmInvoice::STATUS_UNPAID,
+                'awaiting_customs_review' => ! $documentsReady,
             ]);
 
-            if ($payable <= 0) {
-                app(EscrowSettlementService::class)->fundEscrowFromPaidInvoice($invoice);
-                DB::afterCommit(function () use ($booking, $invoice): void {
-                    WaNotificationService::notifyCountryPreAlert($booking);
-                    app(LegExecutionService::class)->notifyBookingReadyForDispatch($booking);
-                    SendSettledShipmentDocumentsJob::dispatchForInvoice($invoice);
-                });
+            if ($payable <= 0 && $documentsReady) {
+                app(CustomsDocumentCheckout::class)->settleCoveredInvoice($booking, $invoice);
             }
 
             return [$booking, $invoice];

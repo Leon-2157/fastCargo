@@ -7,7 +7,7 @@ use App\Modules\Shared\Models\OpsCargoBooking;
 use App\Modules\Shared\Models\OpsManifest;
 use App\Modules\Shared\Models\OpsOperatorProfile;
 use App\Modules\Shared\Models\OpsShipmentLeg;
-use App\Modules\Shared\Services\ComplianceScreeningService;
+use App\Modules\Shared\Services\CustomsDocumentPrerequisite;
 use Illuminate\Validation\ValidationException;
 
 class LegAuthorizationGuard
@@ -66,63 +66,6 @@ class LegAuthorizationGuard
                     OpsShipmentLeg::STATUS_CANCELLED,
                     OpsShipmentLeg::STATUS_FAILED,
                 ], true));
-    }
-
-    public function assertInternationalCustomsDocumentsReady(OpsShipmentLeg $leg, OpsCargoBooking $booking): void
-    {
-        $leg->loadMissing(['fromHub', 'toHub']);
-        if (! $this->isInternationalLeg($leg)) {
-            return;
-        }
-
-        $booking->loadMissing(['customsDocuments', 'items', 'shipmentLegs', 'destinationHub', 'route.destinationPort']);
-        $required = app(ComplianceScreeningService::class)->requiredDocuments($booking);
-        $currentDocuments = $booking->customsDocuments
-            ->sortByDesc(fn ($document) => [$document->created_at?->getTimestamp(), $document->id])
-            ->unique('document_type');
-        $verifiedTypes = $currentDocuments
-            ->where('verification_status', 'VERIFIED')
-            ->pluck('document_type')
-            ->unique()
-            ->all();
-
-        $missing = array_values(array_diff($required, $verifiedTypes));
-        if ($missing !== []) {
-            throw ValidationException::withMessages([
-                'customs_documents' => __('Dispatch blocked: :tracking requires verified customs documents (:docs).', [
-                    'tracking' => $booking->tracking_number,
-                    'docs' => implode(', ', array_map(fn (string $type): string => __(str_replace('_', ' ', $type)), $missing)),
-                ]),
-            ]);
-        }
-
-        $rejectedDocs = $booking->customsDocuments
-            ->where('verification_status', 'REVISION_REQUIRED')
-            ->pluck('document_type')
-            ->unique()
-            ->reject(fn (string $type): bool => in_array($type, $verifiedTypes, true))
-            ->map(fn (string $type): string => __(str_replace('_', ' ', $type)));
-
-        if ($rejectedDocs->isNotEmpty()) {
-            throw ValidationException::withMessages([
-                'customs_documents' => __('Dispatch blocked: customs documents (:docs) for :tracking require customer revision and re-verification.', [
-                    'docs' => $rejectedDocs->implode(', '),
-                    'tracking' => $booking->tracking_number,
-                ]),
-            ]);
-        }
-    }
-
-    private function isInternationalLeg(OpsShipmentLeg $leg): bool
-    {
-        if ($leg->leg_type === OpsShipmentLeg::TYPE_INTERNATIONAL_LINEHAUL || filled($leg->customs_type)) {
-            return true;
-        }
-
-        $fromCountry = strtoupper((string) ($leg->fromHub?->country_code ?? ''));
-        $toCountry = strtoupper((string) ($leg->toHub?->country_code ?? ''));
-
-        return $fromCountry !== '' && $toCountry !== '' && $fromCountry !== $toCountry;
     }
 
     public function assertDispatchPreconditions(OpsShipmentLeg $leg, OpsCargoBooking $booking, OpsOperatorProfile $actor, bool $departingManifest = false): void
@@ -184,7 +127,7 @@ class LegAuthorizationGuard
             throw ValidationException::withMessages(['pickup' => __('pickup.handover_required')]);
         }
 
-        $this->assertInternationalCustomsDocumentsReady($leg, $booking);
+        app(CustomsDocumentPrerequisite::class)->assertReady($booking);
     }
 
     public function assertHandoverPreconditions(OpsShipmentLeg $leg, OpsCargoBooking $booking, OpsOperatorProfile $actor): void
@@ -227,5 +170,7 @@ class LegAuthorizationGuard
                 'leg' => __('Leg must be in transit or arrived before handover confirmation.'),
             ]);
         }
+
+        app(CustomsDocumentPrerequisite::class)->assertReady($booking);
     }
 }

@@ -9,6 +9,7 @@ use App\Modules\Shared\Models\User;
 use App\Modules\Shared\Services\PayG\PayGDaemonClient;
 use App\Modules\Shared\Services\PayG\PaymentWebhookMatcher;
 use App\Modules\Shared\Services\PayG\QrisCheckoutBuilder;
+use Closure;
 
 class PayGPaymentGatewayService
 {
@@ -171,6 +172,14 @@ class PayGPaymentGatewayService
     public function resolveOrGenerateCheckout(AdmInvoice $invoice, User $customer, array $options = []): ?array
     {
         return $this->checkoutBuilder->resolveOrGenerateCheckout($invoice, $customer, $options);
+    }
+
+    /**
+     * @param  Closure(): (AdmInvoice|null)  $prepareInvoice
+     */
+    public function checkoutWithPreparation(User $customer, bool $regenerate, Closure $prepareInvoice): ?array
+    {
+        return $this->checkoutBuilder->checkoutWithPreparation($customer, $regenerate, $prepareInvoice);
     }
 
     public function currentCheckout(AdmInvoice $invoice): ?array
